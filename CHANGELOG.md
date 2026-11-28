@@ -1,5 +1,14 @@
 # Journal des versions — Arcadia
 
+## 5.179 — 28 novembre 2026
+- **Synapse** — Nouveau : épreuves Tracé et Voix, jeu au doigt, Temps large et forme du jour (Nicolas Muratore)
+  - Tracé : suivre d'un grand geste l'anneau qui parcourt une forme et gagner les étoiles
+  - Voix : tenir un son d'une voix forte au-dessus de la ligne ; le micro ne mesure que la force du son, rien n'est enregistré
+  - Tout se joue au toucher ; Double Tempo se joue aussi aux touches 1 à 9
+  - Session du jour : six épreuves de 50 s, toujours 5 minutes
+  - Réglage Temps large ; une erreur remet la série à zéro sans retirer de points
+  - Forme du jour demandée avant la première partie, reportée sur les courbes et l'historique
+
 ## 5.178 — 28 novembre 2026
 - Odyssée 3.9 : Acte 4 Lot P1 (arènes Sud 8-14 & Margot Bourse, combat/stance-change/movesets, donjons/météo, Bourse/Casino, Rival Sud, 4 quêtes & Latias/Diancie) (Amiel)
 
