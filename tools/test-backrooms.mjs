@@ -5469,7 +5469,8 @@ test('Level 1 : coupures variées — jamais deux fois de suite le même genre ;
   }
   assert.equal(sim.cut.kind, 'sector');
   const on0 = sim.map.lights.filter((l) => l.s0 !== 'off').length;
-  const off = () => sim.map.lights.filter((l) => l.s0 !== 'off' && l.state === 'off').length;
+  // (sans les néons que le metteur en scène éteint un instant de lui-même : ils reviennent à leur heure)
+  const off = () => sim.map.lights.filter((l) => l.s0 !== 'off' && l.state === 'off' && !(sim.director ? sim.director.drops : []).some((d) => d.l === l)).length;
   const a = off();
   assert.ok(a > on0 * 0.15 && a < on0 * 0.6, `un tiers de l'entrepôt dans le noir (${a} néons sur ${on0})`);
   assert.equal(sim.blackout, 0, 'ailleurs, le courant tient (le caméscope capte)');
@@ -6400,6 +6401,21 @@ test('⭐ niveau de départ : le sélecteur est dans le salon pour un VIP, et ca
     assert.equal(startOf(n), undefined, `${who || 'sans compte'} : pas de sélecteur`);
     assert.ok(n.HUB_GAMES.find((g) => g.id === 'backrooms').settings.some((x) => x.key === 'difficulty'), 'les autres réglages restent');
   }
+});
+
+test("Level 0 : l'hôte part entre l'ouverture de l'ascenseur et la traque — le nouvel hôte la lance quand même", () => {
+  const two = [{ id: 1, name: 'A' }, { id: 2, name: 'B' }];
+  const host = new BackroomsSim({ seed: 4, difficulty: 'normal', level: 0, players: two, localId: 1 });
+  takeKey(host);
+  host.cassettes = 6;
+  host.startFinale();
+  run(host, 1);
+  assert.ok(host.huntT > 0 && !host.hunt, 'entre les deux');
+  const guest = new BackroomsSim({ seed: 4, difficulty: 'normal', level: 0, players: two, localId: 2 });
+  guest.applySnapshot(JSON.parse(JSON.stringify(host.snapshot())));
+  assert.ok(Math.abs(guest.huntT - host.huntT) < 0.02, "l'invité connaît le temps qui reste");
+  run(guest, HUNT_DELAY);
+  assert.ok(guest.hunt, 'devenu hôte, il lance la traque');
 });
 
 console.log(`\n${count} tests réussis pour The Backrooms !`);

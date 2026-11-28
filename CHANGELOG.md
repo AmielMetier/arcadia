@@ -1,5 +1,8 @@
 # Journal des versions — Arcadia
 
+## 5.180 — 28 novembre 2026
+- **The Backrooms** — Level 0 : si l'hôte quitte la partie juste après l'ouverture de l'ascenseur, la traque finale se déclenche quand même chez le joueur qui prend sa place.
+
 ## 5.179 — 28 novembre 2026
 - **Synapse** — Nouveau : épreuves Tracé et Voix, jeu au doigt, Temps large et forme du jour (Nicolas Muratore)
   - Tracé : suivre d'un grand geste l'anneau qui parcourt une forme et gagner les étoiles

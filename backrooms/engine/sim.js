@@ -3775,6 +3775,7 @@ export class BackroomsSim {
       lk: this.liftShut ? 1 : 0,
       fw: r2(this.finaleT),
       hu: this.hunt ? 1 : 0,
+      hw: this.huntT > 0 ? r2(this.huntT) : undefined, // (un invité qui deviendrait l'hôte lancera la traque à l'heure)
       sl: this.slide,
       fm: this.film > 0 ? r2(this.film) : undefined, // Level 17 : le film qui passe
       wd: this.word,
@@ -3881,6 +3882,7 @@ export class BackroomsSim {
     this.liftShut = !!snap.lk;
     this.finaleT = snap.fw || 0;
     this.hunt = !!snap.hu;
+    this.huntT = snap.hw || 0;
     this.slide = snap.sl ?? -1;
     this.film = snap.fm || 0;
     if (snap.wd) this.word = snap.wd;
