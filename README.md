@@ -203,16 +203,20 @@ Des manches de 2 à 4 minutes, de 3 à 12 invités (bots compris), et un mode D�
 - `?debug` expose `__mystery` ; `?autostart`, `?seed`, `?role=m|s|i`, `?mode=explore`, `?bots=4`, `?lag=150`, `?q=bas`.
 
 ## Synapse
-Jeu de réflexes et de rythme (`synapse/`), à jouer chacun de son côté : quatre épreuves de 90 s et une Session du jour de 5 minutes qui les enchaîne.
+Jeu de réflexes et de rythme (`synapse/`), à jouer chacun de son côté : six épreuves de 90 s et une Session du jour de 5 minutes qui les enchaîne (50 s chacune).
 
 - **Pulse** : frapper pile sur le temps les signaux annoncés, laisser passer les leurres
 - **Aiguillage** : trier des figures selon la couleur ou la forme, la règle change sans prévenir
 - **Réseau** : retenir une séquence de nœuds, trouver un intrus, puis refaire la séquence
-- **Double Tempo** : tenir le tempo même quand le métronome se tait, tout en cliquant les bonnes pastilles
+- **Double Tempo** : tenir le tempo même quand le métronome se tait, tout en choisissant les bonnes pastilles (clic, doigt ou touches 1 à 9)
+- **Tracé** : suivre au doigt ou à la souris un anneau qui parcourt une grande forme (cercle, huit, vague, carré) et gagner les étoiles
+- **Voix** : tenir un son d'une voix forte au-dessus d'une ligne ; le micro ne mesure que la force du son, rien n'est enregistré
+- **Au doigt** : tout se joue au toucher sur une tablette, ou au clavier (sauf Tracé)
 - **Difficulté** : dix niveaux par épreuve, qui montent au-dessus de 85 % de réussite et redescendent sous 75 %
-- **Tableau de bord** : série de jours, historique, quatre courbes (temps de réaction, leurres évités, changement de règle, précision rythmique), export et import ; tout reste dans le navigateur
-- **Réglages** : filtre des doubles appuis, calage du son (casque sans fil), animations réduites
-- `?debug` expose `__synapse` (`start('pulse' | 'aiguillage' | 'reseau' | 'double' | 'session')`, `state()`, `end()`) ; `?seed`.
+- **Forme du jour** : une question avant la première partie du jour (jour sans, comme d'habitude, en forme), reportée sur les courbes
+- **Tableau de bord** : série de jours, historique, six courbes (temps de réaction, leurres évités, changement de règle, précision rythmique, précision du tracé, force de la voix), export et import ; tout reste dans le navigateur
+- **Réglages** : filtre des doubles appuis, Temps large (plus de temps, tempos plus lents), calage du son (casque sans fil), animations réduites ; une erreur remet la série à zéro sans retirer de points
+- `?debug` expose `__synapse` (`start('pulse' | 'aiguillage' | 'reseau' | 'double' | 'trace' | 'voix' | 'session')`, `state()`, `end()`) ; `?seed` ; `?fakemic` remplace le micro, `__synapse.say(dB)` règle sa force.
 
 ## Pour les développeurs
 - Site statique (GitHub Pages), sans étape de build.

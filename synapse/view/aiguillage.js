@@ -21,7 +21,7 @@ export const Aiguillage = {
     [shapeSvg('rond', SORT_COLORS[0].hex, { size: 44 }) + shapeSvg('carré', SORT_COLORS[1].hex, { size: 44, striped: true }),
       'Une figure au centre', `Un rond ou un carré, ${SORT_COLORS[0].name} plein ou ${SORT_COLORS[1].name} rayé.`],
     ['<kbd>←</kbd><kbd>→</kbd>', 'L\'envoyer du bon côté',
-      'Règle <b>Couleur</b> : bleu à gauche, ambre à droite. Règle <b>Forme</b> : rond à gauche, carré à droite. Les deux côtés se cliquent aussi.'],
+      'Règle <b>Couleur</b> : bleu à gauche, ambre à droite. Règle <b>Forme</b> : rond à gauche, carré à droite. Les deux côtés se touchent ou se cliquent aussi.'],
     [`<span class="ico-swap">${RULES.color.ico()}<i aria-hidden="true">⇄</i>${RULES.shape.ico()}</span>`, 'La règle change sans prévenir',
       'Un bandeau et un son l\'annoncent. Répondre avant que l\'anneau autour de la figure se vide.'],
   ],

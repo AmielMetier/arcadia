@@ -1,4 +1,4 @@
-// Écrans hors partie : menu, consigne, bilan, bilan de session, demande de confirmation.
+// Écrans hors partie : menu, forme du jour, consigne, bilan, bilan de session, demande de confirmation.
 import { startLevel } from '../engine/levels.js';
 import { streak, dayKey } from '../engine/days.js';
 import { store } from './store.js';
@@ -12,7 +12,7 @@ const DAY_LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 // Niveau sur dix crans, dans la couleur de l'épreuve.
 const pips = (lv) => `<span class="pips" role="img" aria-label="Niveau ${lv} sur 10">${Array.from({ length: 10 }, (_, i) => `<i${i < lv ? ' class="on"' : ''}></i>`).join('')}</span>`;
 
-export function menuHtml(modes) {
+export function menuHtml(modes, sessionDur) {
   const today = dayKey(new Date()), hist = store.data.history;
   const played = new Set(hist.map((g) => g.day)), s = dayStreak();
   const week = Array.from({ length: 7 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() - 6 + k); return d; });
@@ -24,14 +24,14 @@ export function menuHtml(modes) {
       <span class="tile-lv">${pips(store.data.levels[M.id])}<span>Niveau ${store.data.levels[M.id]}</span></span></button>`;
   return `<section class="menu">
     <header class="menu-head">
-      <div><h1>Synapse</h1><p>Quatre épreuves de réflexes et de rythme, une difficulté qui suit le niveau.</p></div>
+      <div><h1>Synapse</h1><p>Six épreuves de réflexes et de rythme, une difficulté qui suit le niveau.</p></div>
       <div class="week"><div class="week-days" role="img" aria-label="Jours joués cette semaine">${week.map((d) => {
         const k = dayKey(d);
         return `<i class="${played.has(k) ? 'on' : ''}${k === today ? ' today' : ''}">${DAY_LETTERS[d.getDay()]}</i>`;
       }).join('')}</div><b>${s ? `Série : ${plural(s, 'jour', 'jours')}` : 'Aucune série en cours'}</b></div>
     </header>
     <button type="button" class="card hero" data-go="session">
-      <span class="hero-txt"><span class="card-t">Session du jour ${status}</span><span class="card-d">Les quatre épreuves enchaînées, 70 s chacune : 5 minutes en tout.</span></span>
+      <span class="hero-txt"><span class="card-t">Session du jour ${status}</span><span class="card-d">Les ${modes.length} épreuves enchaînées, ${sessionDur} s chacune : ${Math.round(modes.length * sessionDur / 60)} minutes en tout.</span></span>
       <span class="hero-modes">${modes.map((M) => `<span style="--m:${M.color}">${GLYPHS[M.id]}</span>`).join('')}</span>
       <span class="hero-go">Commencer</span>
     </button>
@@ -41,6 +41,20 @@ export function menuHtml(modes) {
   </section>`;
 }
 
+// Comment on se sent aujourd'hui : une fois par jour, avant de jouer ; revient sur les courbes.
+export function formHtml() {
+  const b = (v, t, d) => `<button type="button" class="card form-b" data-go="form" data-form="${v}"><span class="form-ico" aria-hidden="true">${FORM_ICO[v]}</span><span class="card-t">${t}</span><span class="card-d">${d}</span></button>`;
+  return `<section class="form">
+    <header><p class="kicker">Avant de jouer</p><h2>Comment vous sentez-vous aujourd'hui ?</h2>
+      <p>Une seule réponse par jour. Elle s'affiche sur les courbes du tableau de bord, pour comparer les jours.</p></header>
+    <div class="form-row">${b(1, 'Jour sans', 'Un peu de fatigue')}${b(2, 'Comme d\'habitude', 'Un jour normal')}${b(3, 'En forme', 'Un bon jour')}</div>
+    <div class="row"><button type="button" data-go="form" data-form="0">Passer</button></div></section>`;
+}
+// Petits visages : bouche tombante, droite, souriante.
+const face = (mouth) => `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="8.5" cy="9.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="9.5" r=".6" fill="currentColor"/><path d="${mouth}"/></svg>`;
+export const FORM_ICO = { 1: face('M8 16.5q4-3 8 0'), 2: face('M8 15.5h8'), 3: face('M8 14.5q4 3.5 8 0') };
+export const FORM_NAMES = { 1: 'Jour sans', 2: 'Comme d\'habitude', 3: 'En forme' };
+
 export function briefHtml(M, setup, { dur, session }) {
   const lv = startLevel(store.data.levels[M.id]);
   const actions = session
@@ -49,8 +63,9 @@ export function briefHtml(M, setup, { dur, session }) {
   const steps = M.steps(setup).map(([ico, t, sub], i) => `<li><span class="st-ico">${ico}</span><span class="st-n">${i + 1}</span><b>${t}</b><span class="st-sub">${sub}</span></li>`).join('');
   return `<section class="brief" style="--m:${M.color}">
     <header class="brief-head">${GLYPHS[M.id]}<div>${session ? `<p class="kicker">Session du jour · épreuve ${session.i + 1} sur ${session.n}</p>` : '<p class="kicker">Comment jouer</p>'}<h2>${M.title}</h2></div>
-      <div class="chips"><span class="chip">${dur} s</span><span class="chip">Départ : niveau ${lv}</span><span class="chip"><kbd>Échap</kbd> pause</span></div></header>
+      <div class="chips"><span class="chip">${dur} s</span><span class="chip">Départ : niveau ${lv}</span><span class="chip"><kbd>Échap</kbd> pause</span>${store.data.settings.wide ? '<span class="chip">Temps large</span>' : ''}</div></header>
     <ol class="steps">${steps}</ol>
+    ${M.prepare ? '<p class="brief-need" aria-live="polite">Autoriser le micro dans la fenêtre du navigateur…</p>' : ''}
     <p class="brief-foot">Une erreur remet la série à zéro. La partie démarre un cran sous le niveau atteint, puis la difficulté s'ajuste toute seule.</p>
     ${actions}</section>`;
 }
@@ -76,16 +91,16 @@ export function reportHtml(r) {
     ${again}</section>`;
 }
 
-export function sessionHtml(results) {
+export function sessionHtml(results, n) {
   const played = results.filter((r) => r.trials);
   const trials = played.reduce((a, r) => a + r.trials, 0);
   const acc = trials ? Math.round(played.reduce((a, r) => a + r.acc * r.trials, 0) / trials) : null;
   const weakest = [...played].sort((a, b) => a.acc - b.acc)[0];
-  const rows = results.map((r) => `<tr style="--m:${r.color}"><th scope="row"><i class="mdot"></i>${esc(r.title)}</th><td>${r.score}</td><td>${r.trials ? r.acc + ' %' : '—'}</td><td>${r.best}</td><td>${r.lv0} → ${r.lv1}</td><td>${r.lines.map(([k, v]) => `${esc(k)} : ${esc(v)}`).join('<br>')}</td></tr>`).join('');
+  const rows = results.map((r) => `<tr style="--m:${r.color}"><th scope="row"><i class="mdot"></i>${esc(r.title)}</th><td>${r.score}</td><td>${r.trials ? r.acc + ' %' : '—'}</td><td>${r.best}</td><td>${r.lv0} → ${r.lv1}</td><td>${r.lines.map(([k, v]) => `${esc(k)} : ${esc(v)}`).join(' · ')}</td></tr>`).join('');
   return `<section class="report wide">
-    <header class="rep-head"><div><p class="kicker">Session du jour</p><h2>Bilan de la session</h2></div>${played.length === 4 ? '<span class="chip done">Session complète</span>' : ''}</header>
+    <header class="rep-head"><div><p class="kicker">Session du jour</p><h2>Bilan de la session</h2></div>${played.length === n ? '<span class="chip done">Session complète</span>' : ''}</header>
     <div class="rep-main"><p class="big">${results.reduce((a, r) => a + r.score, 0)}<small>points</small></p>
-      <dl class="stats inline">${stat('Réussite', acc == null ? '—' : acc + ' %')}${stat('Meilleure série', Math.max(0, ...results.map((r) => r.best)))}${stat('Épreuves jouées', `${played.length} / 4`)}</dl></div>
+      <dl class="stats inline">${stat('Réussite', acc == null ? '—' : acc + ' %')}${stat('Meilleure série', Math.max(0, ...results.map((r) => r.best)))}${stat('Épreuves jouées', `${played.length} / ${n}`)}</dl></div>
     <table class="tbl"><thead><tr><th>Épreuve</th><th>Score</th><th>Réussite</th><th>Série</th><th>Niveau</th><th>Indicateurs</th></tr></thead><tbody>${rows || '<tr><td colspan="6">Aucune épreuve jouée.</td></tr>'}</tbody></table>
     ${tipHtml(weakest ? `${weakest.title} : ${weakest.tip}` : 'Jouer chaque épreuve jusqu\'au bout pour obtenir un bilan complet.')}
     ${again}</section>`;

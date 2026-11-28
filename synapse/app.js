@@ -6,19 +6,23 @@ import { unlock, audioState, sfx, clearQueue } from './view/audio.js';
 import { createBackdrop } from './view/backdrop.js';
 import { store } from './view/store.js';
 import { createRun, emptyResult } from './view/run.js';
-import { menuHtml, briefHtml, reportHtml, sessionHtml } from './view/screens.js';
+import { menuHtml, briefHtml, reportHtml, sessionHtml, formHtml } from './view/screens.js';
+import { dayKey } from './engine/days.js';
 import { showBoard } from './view/dashboard.js';
 import { showCalage } from './view/calage.js';
 import { Pulse } from './view/pulse.js';
 import { Aiguillage } from './view/aiguillage.js';
 import { Reseau } from './view/reseau.js';
 import { Double } from './view/double.js';
+import { Trace } from './view/trace.js';
+import { Voix } from './view/voix.js';
+import { fakeMic } from './view/mic.js';
 
 const H = window.HubBridge || { embedded: false, on() {}, signalReady() {}, shown() {}, exit() {} };
 const V = window.DDVolume;
-const BY_ID = { pulse: Pulse, aiguillage: Aiguillage, reseau: Reseau, double: Double };
+const BY_ID = { pulse: Pulse, aiguillage: Aiguillage, reseau: Reseau, double: Double, trace: Trace, voix: Voix };
 const LIST = MODES.map((id) => BY_ID[id]);
-const FREE_DUR = 90, SESSION_DUR = 70, BRIEF_MS = 5000;
+const FREE_DUR = 90, SESSION_DUR = 50, BRIEF_MS = 5000; // session : six épreuves de 50 s, 5 minutes
 const qs = new URLSearchParams(location.search);
 const seed = qs.has('seed') ? (parseInt(qs.get('seed'), 10) >>> 0) : (Math.random() * 2 ** 32) >>> 0;
 let played = 0;
@@ -45,7 +49,18 @@ function setHud(on, title = '') {
   hud.mode.textContent = title;
 }
 function focusFirst(sel) { const b = main.querySelector(sel); if (b) b.focus({ preventScroll: true }); }
-function leave() { brief = null; calage = null; clearQueue(); setHud(false); quitBtn.hidden = true; }
+function leave() {
+  if (brief && !brief.played && brief.M.release) brief.M.release(brief.setup); // micro ouvert pour une partie qui n'a pas eu lieu
+  brief = null; calage = null; clearQueue(); setHud(false); quitBtn.hidden = true;
+}
+// Forme du jour : demandée une fois par jour, avant la première partie.
+function withForm(next) {
+  if (store.data.form[dayKey(new Date())] !== undefined) return next();
+  leave(); screen = 'forme'; setTint(null); afterForm = next;
+  main.innerHTML = formHtml();
+  focusFirst('[data-form="2"]');
+}
+let afterForm = null;
 // Couleur de l'épreuve en cours (barre du haut, fond) ; celle du jeu hors épreuve.
 let tint = null;
 function setTint(color) { tint = color; document.body.style.setProperty('--m', color || 'var(--accent)'); }
@@ -53,7 +68,7 @@ function setTint(color) { tint = color; document.body.style.setProperty('--m', c
 function showMenu() {
   if (run) { const r = run; run = null; session = null; leaving = true; r.end(); leaving = false; }
   leave(); session = null; screen = 'menu'; setTint(null);
-  main.innerHTML = menuHtml(LIST);
+  main.innerHTML = menuHtml(LIST, SESSION_DUR);
   quitBtn.hidden = !H.embedded; // dans le Hub : retour au salon, depuis le menu
   focusFirst('.card');
 }
@@ -65,10 +80,23 @@ function showBrief(id) {
   brief = { M, setup, rng, dur, deadline: session ? performance.now() + BRIEF_MS : null };
   setTint(M.color);
   focusFirst('.primary');
+  if (M.prepare) { // micro : la partie attend qu'il soit prêt
+    const b = brief, box = main.querySelector('.brief-need'), go = main.querySelector('[data-go="start"]');
+    b.wait = true; go.disabled = true;
+    b.ready = M.prepare(setup).then((err) => {
+      if (brief !== b) { if (!err) M.release(setup); return; }
+      b.wait = false; b.err = err;
+      box.textContent = !err ? 'Micro prêt.' : `Micro indisponible : ${err}.${session ? ' Cette épreuve est passée.' : ' Autoriser le micro pour ce site dans le navigateur, puis rouvrir l\'épreuve.'}`;
+      box.classList.toggle('bad', !!err);
+      go.disabled = !!err;
+      if (!err) go.focus({ preventScroll: true });
+    });
+  }
 }
 
 function play() {
-  if (!brief) return;
+  if (!brief || brief.wait || brief.err) return;
+  brief.played = true;
   const { M, setup, rng, dur } = brief;
   leave(); unlock(); screen = 'jeu';
   main.innerHTML = `<section class="stage" data-mode="${M.id}" style="--m:${M.color}">
@@ -108,7 +136,7 @@ function showReport(r) {
 }
 function showSessionReport() {
   leave(); screen = 'session-bilan'; report = { session: session.results }; setTint(null);
-  main.innerHTML = sessionHtml(session.results);
+  main.innerHTML = sessionHtml(session.results, MODES.length);
   session = null;
   focusFirst('.primary');
 }
@@ -129,8 +157,9 @@ main.addEventListener('click', (e) => {
   const b = e.target.closest('[data-go]');
   if (!b || screen === 'board' || screen === 'calage') return;
   const go = b.dataset.go;
-  if (BY_ID[go] && screen === 'menu') showBrief(go);
-  else if (go === 'session') startSession();
+  if (b.dataset.form && screen === 'forme') { store.data.form[dayKey(new Date())] = +b.dataset.form; store.save(); const n = afterForm; afterForm = null; n(); return; }
+  if (BY_ID[go] && screen === 'menu') withForm(() => showBrief(go));
+  else if (go === 'session') withForm(startSession);
   else if (go === 'board') openBoard();
   else if (go === 'menu') showMenu();
   else if (go === 'start') play();
@@ -177,8 +206,9 @@ function loop(perf) {
   if (calage) calage.frame();
   if (brief && brief.deadline) {
     if (V && V.isOpen()) brief.deadline += dt; // pas de départ pendant qu'on règle
+    if (brief.wait) brief.deadline += dt; // micro pas encore prêt
     const s = Math.ceil((brief.deadline - perf) / 1000), el = main.querySelector('.brief-count');
-    if (s <= 0) play();
+    if (s <= 0) { if (brief.err) nextBlock(); else play(); }
     else if (el && el.textContent !== `Départ dans ${s}`) el.textContent = `Départ dans ${s}`;
   }
   requestAnimationFrame(loop);
@@ -193,12 +223,13 @@ if (V) {
       title: 'Confort de jeu',
       items: [
         { label: 'Filtre des doubles appuis (ms)', options: GAPS.map((g) => [g, String(g)]), get: () => S().gap, set: (v) => { S().gap = v; store.save(); } },
+        { label: 'Temps large', get: () => S().wide, set: (v) => { S().wide = !!v; store.save(); } },
         { label: 'Animations réduites', get: () => S().calm, set: (v) => { S().calm = !!v; store.save(); applyCalm(); } },
         { label: 'Calage du son', options: [['go', 'Lancer le calage'], ['zero', 'Remettre à zéro']], get: () => null, hidden: () => screen === 'jeu',
           set: (v) => { if (v === 'go') { V.close(); openCalage(); } else { S().calib = 0; store.save(); } } },
         { note: () => `Décalage retranché de chaque appui : ${S().calib} ms.` },
       ],
-      hint: 'Le filtre ignore, sans pénalité, un appui trop proche du précédent. Le calage compense le retard du son, par exemple avec un casque sans fil.',
+      hint: 'Le filtre ignore, sans pénalité, un appui trop proche du précédent. Temps large laisse plus de temps pour répondre et ralentit les tempos. Le calage compense le retard du son, par exemple avec un casque sans fil.',
     }],
   });
 }
@@ -209,13 +240,17 @@ if (qs.has('debug')) {
     start(mode = 'pulse') {
       unlock();
       if (mode === 'session') { if (run) return null; startSession(); return 'session'; }
-      if (!BY_ID[mode]) throw new Error('mode inconnu : ' + mode + ' (pulse, aiguillage, reseau, double, session)');
+      if (!BY_ID[mode]) throw new Error('mode inconnu : ' + mode + ' (' + MODES.join(', ') + ', session)');
       if (run) return null;
-      session = null; showBrief(mode); play();
+      session = null; showBrief(mode);
+      if (brief.ready) return brief.ready.then(() => { play(); return mode; });
+      play();
       return mode;
     },
+    // ?fakemic : force du son reçue par l'épreuve Voix, en dB (silence vers -70, voix forte vers -20).
+    say(db) { fakeMic.db = db; return db; },
     // Termine la partie en cours et affiche son bilan. En session : termine l'épreuve en cours (ou saute sa consigne)
-    // et passe à la suivante ; après la quatrième, le bilan de session.
+    // et passe à la suivante ; après la dernière, le bilan de session.
     end() {
       if (run) run.end();
       else if (brief && session) nextBlock();

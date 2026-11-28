@@ -50,3 +50,33 @@ export function dotNumber(rng, rule) {
 }
 // Battements entendus avant chaque silence (le silence dure `silence` temps).
 export const soundRun = (rng) => rng.range(6, 10);
+
+// Tracé : grandes formes fermées, parcourues de u = 0 à u = 1, dans le carré de -1 à 1.
+const TAU = Math.PI * 2;
+export const TRACE_SHAPES = ['cercle', 'huit', 'vague', 'carré'];
+export function tracePoint(shape, u) {
+  const a = TAU * u;
+  switch (shape) {
+    case 'huit': return [Math.sin(a), 1.8 * Math.sin(a) * Math.cos(a)];
+    case 'vague': return [Math.cos(a), 0.8 * Math.sin(3 * a)];
+    case 'carré': { // parcouru à vitesse constante, du milieu du haut, sens horaire
+      const d = (8 * u) % 8;
+      if (d < 1) return [d, -1];
+      if (d < 3) return [1, d - 2];
+      if (d < 5) return [4 - d, 1];
+      if (d < 7) return [-1, 6 - d];
+      return [d - 8, -1];
+    }
+    default: return [Math.cos(a - Math.PI / 2), Math.sin(a - Math.PI / 2)];
+  }
+}
+// Un tour : forme et sens tirés au hasard.
+export const traceLap = (rng) => ({ shape: rng.pick(TRACE_SHAPES), dir: rng.chance(0.5) ? 1 : -1 });
+
+// Voix : temps tenu au-dessus de la ligne. Une courte retombée (grace, en s) ne remet pas le compte à zéro.
+export function holdStep(h, above, dt, grace = 0.3) {
+  if (above) return { held: h.held + dt, gap: 0 };
+  const gap = h.gap + dt;
+  return { held: gap > grace ? 0 : h.held, gap };
+}
+export const VOWELS = ['Aaaah', 'Ooooh', 'Ouuuh', 'Éééé'];
