@@ -18,8 +18,8 @@ export const Reseau = {
     [`<span class="ico-nodes">${[0, 1, 2].map((i) => `<i style="--c:${nodeColor(i)}"${i === 1 ? ' class="on"' : ''}></i>`).join('')}</span>`,
       'Regarder la séquence', 'Des nœuds s\'allument l\'un après l\'autre, chacun avec sa couleur et sa note. Retenir l\'ordre.'],
     [`<span class="ico-odd">${shapeSvg('rond', '#F8FAFC', { size: 30 })}${shapeSvg('carré', '#F8FAFC', { size: 30 })}${shapeSvg('rond', '#F8FAFC', { size: 30 })}</span>`,
-      'Trouver l\'intrus', 'Des pastilles passent un court instant : cliquer celle qui n\'a pas la même forme, ou <kbd>←</kbd> <kbd>→</kbd> puis <kbd>Entrée</kbd>.'],
-    ['<kbd>Espace</kbd>', 'Refaire la séquence', 'Cliquer les nœuds dans l\'ordre, ou les flèches puis <kbd>Espace</kbd>. Chaque nœud a son délai, une erreur arrête la séquence.'],
+      'Trouver l\'intrus', 'Des pastilles passent un court instant : toucher celle qui n\'a pas la même forme, ou <kbd>←</kbd> <kbd>→</kbd> puis <kbd>Entrée</kbd>.'],
+    ['<kbd>Espace</kbd>', 'Refaire la séquence', 'Toucher ou cliquer les nœuds dans l\'ordre, ou les flèches puis <kbd>Espace</kbd>. Chaque nœud a son délai, une erreur arrête la séquence.'],
   ],
 
   create(api) {

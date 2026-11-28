@@ -12,22 +12,23 @@ const dotIco = (n, on) => `<span class="ico-dot${on ? ' on' : ''}">${n}</span>`;
 
 export const Double = {
   id: 'double', title: 'Double Tempo', color: '#A3E635',
-  blurb: 'Tenir le tempo et cliquer les bonnes pastilles en même temps.',
+  blurb: 'Tenir le tempo et choisir les bonnes pastilles en même temps.',
   setup: (rng) => ({ rule: rng.pick(DOT_RULES).id }),
   steps: ({ rule }) => {
     const r = ruleById(rule), yes = [1, 2, 3, 4, 6, 7, 8, 9].find((n) => r.test(n)), no = [1, 2, 3, 4, 6, 7, 8, 9].find((n) => !r.test(n));
     return [
-      ['<span class="ico-ring"></span><kbd>Espace</kbd>', 'Frapper chaque temps', 'Un appui quand l\'aiguille arrive en haut. Les quatre premiers servent à se caler.'],
+      ['<span class="ico-ring"></span><kbd>Espace</kbd>', 'Frapper chaque temps', '<kbd>Espace</kbd> ou toucher le cercle quand l\'aiguille arrive en haut. Les quatre premiers temps servent à se caler.'],
       ['<span class="ico-ring off"></span>', 'Continuer pendant les silences', 'Par moments, le tempo se tait : garder le même rythme jusqu\'à son retour.'],
-      [`${dotIco(yes, true)}${dotIco(no, false)}`, `Cliquer ${r.label}`, 'Avant que leur anneau se vide. Laisser les autres.'],
+      [`${dotIco(yes, true)}${dotIco(no, false)}`, `Choisir ${r.label}`, 'Les cliquer, ou taper leur chiffre au clavier, avant que leur anneau se vide. Laisser les autres.'],
     ];
   },
-  hint: ({ rule }) => `<kbd>Espace</kbd><span>à chaque temps</span><i class="sep"></i><span class="mouse" aria-hidden="true"></span><span>cliquer ${ruleById(rule).label}</span>`,
+  hint: ({ rule }) => `<kbd>Espace</kbd><span>à chaque temps</span><i class="sep"></i><kbd>1</kbd><span>à</span><kbd>9</kbd><span>ou clic : ${ruleById(rule).label}</span>`,
 
   create(api, setup) {
     const rule = ruleById(setup.rule), L = api.layer;
     const beats = [], dots = [];
     let next = api.t0, i = 0, run = soundRun(api.rng), silent = 0, nextDot = 0, flash = { t: -9, ok: true };
+    const ring = { x: 0, y: 0, r: 0 }; // cercle du tempo, pour le toucher au doigt
 
     function plan(now) {
       while (next < now + 1.5) {
@@ -80,19 +81,27 @@ export const Double = {
       } else api.trial(r.verdict);
       flash = { t, ok: r.verdict === 'hit' };
     }
-    const onPointer = (e) => {
-      const el = e.target.closest('.dot');
-      if (!el || e.button !== 0) return;
-      e.preventDefault();
-      const d = dots.find((x) => x.el === el), t = api.press(e, 'pointer');
+    function choose(d, t) {
       if (!d || t == null) return;
       if (d.ok) { api.m.rt.push((t - d.born) * 1000); api.trial('dotok'); } else api.trial('dot');
       drop(d, d.ok ? 'ok' : 'err');
+    }
+    const onPointer = (e) => {
+      if (e.button !== 0) return;
+      const el = e.target.closest('.dot');
+      if (el) { e.preventDefault(); choose(dots.find((x) => x.el === el), api.press(e, 'pointer')); return; }
+      // toucher le cercle du tempo vaut un appui sur Espace (tablette)
+      const b = L.getBoundingClientRect(), z = b.width / L.clientWidth || 1;
+      if (Math.hypot((e.clientX - b.left) / z - ring.x, (e.clientY - b.top) / z - ring.y) <= ring.r + 40) { e.preventDefault(); tap(e); }
     };
     L.addEventListener('pointerdown', onPointer);
 
     return {
-      key(e) { if (e.code === 'Space') { e.preventDefault(); tap(e); } },
+      key(e) {
+        if (e.code === 'Space') { e.preventDefault(); tap(e); return; }
+        const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); // le chiffre d'une pastille la choisit (la plus ancienne s'il y en a deux)
+        if (m) { e.preventDefault(); const d = dots.find((x) => x.n === +m[1]); if (d) choose(d, api.press(e, 'digit')); }
+      },
       nextBeat: (now) => (beats.find((b) => b.t > now) || {}).t ?? null,
       interval: () => 60 / api.p().bpm,
       stop() { L.removeEventListener('pointerdown', onPointer); L.innerHTML = ''; },
@@ -108,7 +117,7 @@ export const Double = {
 
         // tempo central : une aiguille fait le tour en un temps et arrive en haut sur le temps ; muette pendant les silences
         const cx = w / 2, cy = h * 0.54, RR = Math.max(84, Math.min(130, Math.min(w, h) * 0.18)), col = api.color;
-        api.place(cy + RR + 86);
+        api.place(cy + RR + 86); ring.x = cx; ring.y = cy; ring.r = RR;
         const last = beats.filter((b) => b.t <= now).pop(), nb = beats.find((b) => b.t > now);
         const heard = !last || last.audible, sweep = nb && nb.audible;
         const k = last && heard ? Math.exp(-(now - last.t) * 7) : 0;
@@ -153,8 +162,8 @@ export const Double = {
     early: 'Pendant les silences, compter « un, deux, trois, quatre » pour garder le tempo sans accélérer.',
     late: 'Pendant les silences, garder le geste régulier : le tempo ne ralentit pas.',
     miss: 'Garder la main sur Espace et frapper chaque temps, même en regardant les pastilles.',
-    dot: 'Relire la consigne en haut de l\'écran : ne cliquer que les pastilles qui la respectent.',
+    dot: 'Relire la consigne en haut de l\'écran : ne choisir que les pastilles qui la respectent.',
     dotmiss: 'Jeter un œil au pourtour juste après chaque temps frappé.',
-    none: 'Garder le tempo au clavier et laisser la souris travailler seule.',
+    none: 'Une main sur Espace pour le tempo, l\'autre sur les chiffres ou la souris pour les pastilles.',
   }),
 };

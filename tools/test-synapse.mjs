@@ -1,9 +1,9 @@
 // Tests du moteur de Synapse : node tools/test-synapse.mjs
 import assert from 'node:assert/strict';
 import { createRng } from '../synapse/engine/rng.js';
-import { params, startLevel, nextSaved, newAdapt, adapt, MODES } from '../synapse/engine/levels.js';
+import { params, relax, startLevel, nextSaved, newAdapt, adapt, MODES } from '../synapse/engine/levels.js';
 import { filterPress, judge, beatScore, calibrate } from '../synapse/engine/press.js';
-import { pulseTarget, pulseSignal, figure, sideOf, ruleGap, sequence, oddOne, DOT_RULES, dotNumber } from '../synapse/engine/trials.js';
+import { pulseTarget, pulseSignal, figure, sideOf, ruleGap, sequence, oddOne, DOT_RULES, dotNumber, TRACE_SHAPES, tracePoint, traceLap, holdStep } from '../synapse/engine/trials.js';
 import { dayKey, prevDay, streak } from '../synapse/engine/days.js';
 import { median, indicators, series, emptyMetrics } from '../synapse/engine/stats.js';
 import { defaults, validate, parse, MAX_HISTORY } from '../synapse/engine/save.js';
@@ -25,8 +25,23 @@ t('réglages aux niveaux 1 et 10', () => {
   assert.deepEqual([params('double', 1).bpm, params('double', 10).bpm], [60, 100]);
   assert.deepEqual([params('double', 1).silence, params('double', 10).silence], [2, 6]);
   assert.deepEqual([params('double', 1).life, params('double', 10).life], [3, 1.5]);
+  assert.deepEqual([params('trace', 1).lap, params('trace', 10).lap], [10, 5]);
+  assert.deepEqual([params('trace', 1).stars, params('trace', 10).stars], [6, 10]);
+  assert.deepEqual([params('voix', 1).margin, params('voix', 10).margin], [14, 32]);
+  assert.ok(params('voix', 10).window > params('voix', 10).hold, 'le temps laissé dépasse la durée à tenir');
   assert.equal(params('pulse', 0).bpm, 60); assert.equal(params('pulse', 99).bpm, 110);
   assert.throws(() => params('autre', 1));
+});
+
+t('temps large : plus de temps, jamais moins', () => {
+  const more = { pulse: ['tol'], aiguillage: ['time'], reseau: ['node', 'flash', 'step'], double: ['life', 'every'], trace: ['lap', 'tol'], voix: ['window'] };
+  for (const mode of MODES) for (const lv of [1, 10]) {
+    const p = params(mode, lv), r = relax(mode, p);
+    for (const k of more[mode]) assert.ok(r[k] > p[k], `${mode} ${k}`);
+    if ('bpm' in p) assert.ok(r.bpm < p.bpm, `${mode} : tempo plus lent`);
+    for (const k of Object.keys(p)) assert.ok(k in r);
+  }
+  const p = params('voix', 5); assert.equal(relax('voix', p).margin, p.margin, 'la voix doit toujours passer la ligne');
 });
 
 t('niveau de départ et niveau enregistré', () => {
@@ -131,6 +146,33 @@ t('Double Tempo : nombres selon la consigne', () => {
   }
 });
 
+t('Tracé : formes fermées, dans le cadre', () => {
+  for (const shape of TRACE_SHAPES) {
+    const [x0, y0] = tracePoint(shape, 0), [x1, y1] = tracePoint(shape, 1);
+    assert.ok(Math.hypot(x1 - x0, y1 - y0) < 1e-9, `${shape} fermée`);
+    let span = 0;
+    for (let i = 0; i <= 200; i++) {
+      const [x, y] = tracePoint(shape, i / 200);
+      assert.ok(Math.abs(x) <= 1 + 1e-9 && Math.abs(y) <= 1 + 1e-9, `${shape} dans le cadre`);
+      span = Math.max(span, Math.abs(x), Math.abs(y));
+      const [nx, ny] = tracePoint(shape, (i + 1) / 200);
+      assert.ok(Math.hypot(nx - x, ny - y) < 0.15, `${shape} sans saut`);
+    }
+    assert.ok(span > 0.9, `${shape} occupe tout le cadre`);
+  }
+  const rng = createRng(4); const lap = traceLap(rng);
+  assert.ok(TRACE_SHAPES.includes(lap.shape) && [1, -1].includes(lap.dir));
+});
+
+t('Voix : temps tenu et courtes retombées', () => {
+  let h = { held: 0, gap: 0 };
+  for (let i = 0; i < 10; i++) h = holdStep(h, true, 0.1);
+  assert.ok(Math.abs(h.held - 1) < 1e-9);
+  h = holdStep(h, false, 0.2); assert.ok(Math.abs(h.held - 1) < 1e-9, 'retombée courte : le compte reste');
+  h = holdStep(h, true, 0.1); assert.ok(Math.abs(h.held - 1.1) < 1e-9 && h.gap === 0);
+  h = holdStep(holdStep(h, false, 0.2), false, 0.2); assert.equal(h.held, 0, 'retombée longue : on recommence');
+});
+
 t('jours locaux et série', () => {
   assert.equal(dayKey(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
   assert.equal(prevDay('2026-03-01'), '2026-02-28'); assert.equal(prevDay('2026-01-01'), '2025-12-31');
@@ -160,7 +202,10 @@ t('indicateurs et courbes', () => {
   assert.deepEqual(series(h, 'switch'), [{ day: '2026-11-02', v: 300 }]);
   assert.deepEqual(series(h, 'rhythm'), [{ day: '2026-11-01', v: 75 }, { day: '2026-11-02', v: 0 }]);
   assert.equal(indicators([g('d', 'aiguillage', { sw: [300], rep: [500] })]).switch, 0, 'minimum 0');
-  assert.deepEqual(indicators([g('d', 'reseau', {})]), { rt: null, lure: null, switch: null, rhythm: null });
+  assert.deepEqual(indicators([g('d', 'reseau', {})]), { rt: null, lure: null, switch: null, rhythm: null, track: null, voice: null });
+  const tv = [g('2026-11-03', 'trace', { trackOn: 6, trackAll: 8 }), g('2026-11-03', 'trace', { trackOn: 1, trackAll: 2 }), g('2026-11-03', 'voix', { voice: [20, 26, 22] })];
+  assert.deepEqual(series(tv, 'track'), [{ day: '2026-11-03', v: 70 }]);
+  assert.deepEqual(series(tv, 'voice'), [{ day: '2026-11-03', v: 22 }]);
   assert.deepEqual(series([], 'rt'), []);
 });
 
@@ -187,6 +232,26 @@ t('validation de l\'import', () => {
   const extra = JSON.parse(JSON.stringify(d)); extra.intrus = 1; extra.history[0].intrus = 2;
   const r = validate(extra); assert.ok(r.ok); assert.equal('intrus' in r.data, false); assert.equal('intrus' in r.data.history[0], false);
   assert.ok(MODES.every((m) => d.levels[m] === 1));
+  bad((x) => { x.settings.wide = 1; }, 'temps large non booléen');
+  bad((x) => { x.form = { '2026-11-02': 4 }; }, 'forme hors bornes');
+  bad((x) => { x.form = { hier: 2 }; }, 'forme : date');
+  bad((x) => { x.form = []; }, 'forme : type');
+  bad((x) => { x.history[0].m.trackOn = 3; x.history[0].m.trackAll = 2; }, 'tracé incohérent');
+  bad((x) => { x.history[0].m.voice = [-5]; }, 'voix hors bornes');
+  const withForm = JSON.parse(JSON.stringify(d)); withForm.form = { '2026-11-02': 3, '2026-11-03': 0 }; withForm.settings.wide = true;
+  assert.deepEqual(validate(withForm).data.form, { '2026-11-02': 3, '2026-11-03': 0 }); assert.equal(validate(withForm).data.settings.wide, true);
+});
+
+t('anciennes sauvegardes : rien ne se perd', () => {
+  const old = { v: 1, settings: { gap: 160, calib: 12, calm: true }, levels: { pulse: 6, aiguillage: 3, reseau: 7, double: 2 },
+    history: [{ at: 1, day: '2026-11-02', mode: 'pulse', dur: 90, score: 10, best: 2, acc: 80, trials: 10, lv0: 5, lv1: 6, session: false, m: { rt: [], sw: [], rep: [], lureN: 4, lureOk: 3, beatN: 4, beatSum: 3 } }] };
+  const r = validate(old);
+  assert.ok(r.ok, r.error);
+  assert.deepEqual(r.data.levels, { pulse: 6, aiguillage: 3, reseau: 7, double: 2, trace: 1, voix: 1 });
+  assert.deepEqual(r.data.settings, { gap: 160, calib: 12, calm: true, wide: false });
+  assert.deepEqual(r.data.form, {});
+  assert.deepEqual([r.data.history[0].m.trackOn, r.data.history[0].m.trackAll, r.data.history[0].m.voice], [0, 0, []]);
+  assert.equal(r.data.history[0].m.lureOk, 3);
 });
 
 console.log(`\n${n} tests passés.`);

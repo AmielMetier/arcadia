@@ -1,5 +1,16 @@
 # Journal des versions — Arcadia
 
+## 5.178 — 28 novembre 2026
+- **Synapse** — Deux nouvelles épreuves, et le jeu se joue au doigt.
+  - Tracé : suivre d'un grand geste l'anneau qui parcourt une forme (cercle, huit, vague, carré) et gagner les étoiles au passage.
+  - Voix : dire le son affiché d'une voix forte, au-dessus de la ligne, jusqu'à remplir le cercle. Le micro ne mesure que la force du son : rien n'est enregistré ni envoyé.
+  - Tout se joue au toucher sur une tablette. Au clavier, les pastilles de Double Tempo se choisissent avec les touches 1 à 9.
+  - La Session du jour enchaîne maintenant les six épreuves, 50 s chacune : toujours 5 minutes.
+  - Nouveau réglage « Temps large » : plus de temps pour répondre et des tempos plus lents.
+  - Une erreur remet la série à zéro mais ne retire plus de points.
+  - Avant la première partie du jour, une question : jour sans, comme d'habitude ou en forme ? La réponse apparaît sur les courbes et dans l'historique.
+  - Le tableau de bord gagne deux courbes : précision du tracé et force de la voix.
+
 ## 5.177 — 28 novembre 2026
 - Odyssée 3.9 : correctifs Acte 4 Lot P0 (Route 20 15 badges, Surf sud, niveaux troncons, Darkrai/Cresselia, Mélodelfe, exploits Casino, estrades Sud & icônes) (Amiel)
 

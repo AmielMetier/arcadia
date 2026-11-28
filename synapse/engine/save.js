@@ -4,18 +4,24 @@ import { MODES } from './levels.js';
 import { GAPS } from './press.js';
 
 export const VERSION = 1;
-export const MAX_HISTORY = 1000, MAX_SAMPLES = 300, MAX_BYTES = 2_000_000;
+export const MAX_HISTORY = 1000, MAX_SAMPLES = 300, MAX_BYTES = 2_000_000, MAX_DAYS = 400;
+// Forme du jour : 0 = question passée, 1 = jour sans, 2 = comme d'habitude, 3 = en forme.
+export const FORMS = [0, 1, 2, 3];
 
 export const defaults = () => ({
   v: VERSION,
-  settings: { gap: 120, calib: 0, calm: false },
+  settings: { gap: 120, calib: 0, calm: false, wide: false },
   levels: Object.fromEntries(MODES.map((m) => [m, 1])),
   history: [],
+  form: {},
 });
 
 class Invalid extends Error {}
 const fail = (msg) => { throw new Invalid(msg); };
 const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+// Champs ajoutés après les premières sauvegardes : absents, ils prennent leur valeur par défaut.
+const opt = (v, dflt, check) => (v === undefined ? dflt : check(v));
 function num(v, min, max, what, int = false) {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max || (int && !Number.isInteger(v))) fail(`valeur hors bornes : ${what}`);
   return v;
@@ -27,7 +33,7 @@ function samples(a, what) {
 function game(g, i) {
   if (!isObj(g)) fail(`partie n° ${i + 1} illisible`);
   if (!MODES.includes(g.mode)) fail(`mode inconnu dans la partie n° ${i + 1}`);
-  if (typeof g.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(g.day)) fail(`date invalide dans la partie n° ${i + 1}`);
+  if (typeof g.day !== 'string' || !DAY.test(g.day)) fail(`date invalide dans la partie n° ${i + 1}`);
   if (!isObj(g.m)) fail(`indicateurs absents dans la partie n° ${i + 1}`);
   const m = g.m;
   const out = {
@@ -41,10 +47,22 @@ function game(g, i) {
       rt: samples(m.rt, 'temps de réponse'), sw: samples(m.sw, 'temps après changement'), rep: samples(m.rep, 'temps'),
       lureN: num(m.lureN, 0, 1e5, 'leurres', true), lureOk: num(m.lureOk, 0, 1e5, 'leurres évités', true),
       beatN: num(m.beatN, 0, 1e5, 'temps', true), beatSum: num(m.beatSum, 0, 1e5, 'justesse'),
+      trackOn: opt(m.trackOn, 0, (v) => num(v, 0, 1e5, 'tracé')), trackAll: opt(m.trackAll, 0, (v) => num(v, 0, 1e5, 'tracé')),
+      voice: opt(m.voice, [], (v) => samples(v, 'voix')),
     },
   };
-  if (out.m.lureOk > out.m.lureN || out.m.beatSum > out.m.beatN) fail(`indicateurs incohérents dans la partie n° ${i + 1}`);
+  if (out.m.lureOk > out.m.lureN || out.m.beatSum > out.m.beatN || out.m.trackOn > out.m.trackAll) fail(`indicateurs incohérents dans la partie n° ${i + 1}`);
   return out;
+}
+
+function forms(f) {
+  if (!isObj(f)) fail('forme du jour illisible');
+  const days = Object.keys(f).sort().slice(-MAX_DAYS);
+  return Object.fromEntries(days.map((d) => {
+    if (!DAY.test(d)) fail('date invalide dans la forme du jour');
+    if (!FORMS.includes(f[d])) fail('forme du jour hors bornes');
+    return [d, f[d]];
+  }));
 }
 
 // Renvoie { ok: true, data } ou { ok: false, error } (message lisible).
@@ -56,11 +74,13 @@ export function validate(raw) {
     if (!isObj(s) || !isObj(l) || !Array.isArray(raw.history)) fail('structure inattendue');
     if (!GAPS.includes(s.gap)) fail('filtre des doubles appuis invalide');
     if (typeof s.calm !== 'boolean') fail('réglage des animations invalide');
+    const bool = (what) => (v) => (typeof v === 'boolean' ? v : fail(`réglage invalide : ${what}`));
     const data = {
       v: VERSION,
-      settings: { gap: s.gap, calib: num(s.calib, -300, 300, 'calage', true), calm: s.calm },
-      levels: Object.fromEntries(MODES.map((m) => [m, num(l[m], 1, 10, 'niveau ' + m, true)])),
+      settings: { gap: s.gap, calib: num(s.calib, -300, 300, 'calage', true), calm: s.calm, wide: opt(s.wide, false, bool('temps large')) },
+      levels: Object.fromEntries(MODES.map((m) => [m, opt(l[m], 1, (v) => num(v, 1, 10, 'niveau ' + m, true))])),
       history: raw.history.slice(-MAX_HISTORY).map(game),
+      form: opt(raw.form, {}, forms),
     };
     return { ok: true, data };
   } catch (e) {

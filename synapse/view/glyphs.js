@@ -29,4 +29,14 @@ export const GLYPHS = {
     <circle cx="124" cy="36" r="20" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="94 126" transform="rotate(-90 124 36)"/>
     <text x="124" y="43" text-anchor="middle" font-size="20" font-weight="800" fill="#F8FAFC" font-family="system-ui, sans-serif">7</text>
     <circle cx="124" cy="78" r="12" fill="none" stroke="#94A3B8" stroke-opacity="0.35" stroke-width="3"/>`),
+  // une grande forme en huit, l'anneau à suivre et une étoile
+  trace: svg(`<path d="M80 50C60 20 22 20 22 50S60 80 80 50 138 20 138 50 100 80 80 50Z" fill="none" stroke="#94A3B8" stroke-opacity="0.4" stroke-width="3"/>
+    <path d="M80 50C60 20 22 20 22 50S60 80 80 50" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="80" cy="50" r="13" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="80" cy="50" r="4" fill="#F8FAFC"/>
+    <path d="M122 25l3 6.5 7 .7-5.3 4.6 1.6 6.9-6.3-3.6-6.3 3.6 1.6-6.9-5.3-4.6 7-.7Z" fill="#F8FAFC"/>`),
+  // une jauge qui passe la ligne, des ondes de voix
+  voix: svg(`<rect x="62" y="10" width="36" height="80" rx="10" fill="#0B1222" stroke="#475569" stroke-width="2"/>
+    <rect x="69" y="28" width="22" height="55" rx="6" fill="currentColor"/>
+    <path d="M52 38H108" stroke="#F8FAFC" stroke-width="3" stroke-dasharray="6 5"/>
+    <g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity="0.8"><path d="M118 36a20 20 0 0 1 0 28M128 28a32 32 0 0 1 0 44"/><path d="M42 36a20 20 0 0 0 0 28M32 28a32 32 0 0 0 0 44"/></g>`),
 };

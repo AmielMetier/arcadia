@@ -21,11 +21,11 @@ export const Pulse = {
   setup: (rng) => ({ target: pulseTarget(rng) }),
   steps: ({ target }) => [
     [shapeSvg(target.shape, colorHex(target.color), { size: 64, label: `${target.shape} ${colorName(target.color)}` }),
-      `Frapper le ${target.shape} ${colorName(target.color)}`, 'Avec <kbd>Espace</kbd> ou un clic, au moment où il remplit la cible.'],
+      `Frapper le ${target.shape} ${colorName(target.color)}`, 'Avec <kbd>Espace</kbd>, un clic ou un toucher sur l\'écran, au moment où il remplit la cible.'],
     [lures(target), 'Laisser passer les autres', 'Ils n\'ont ni cette forme ni cette couleur : ne rien faire.'],
     ['<span class="ico-ring"></span>', 'Pile sur le temps', 'L\'anneau se referme sur la cible à chaque temps. Les quatre premiers servent à se caler.'],
   ],
-  hint: ({ target }) => `${shapeSvg(target.shape, colorHex(target.color), { size: 28 })}<span>remplit la cible : <kbd>Espace</kbd></span><i class="sep"></i><span>une autre forme : ne rien faire</span>`,
+  hint: ({ target }) => `${shapeSvg(target.shape, colorHex(target.color), { size: 28 })}<span>remplit la cible : <kbd>Espace</kbd> ou toucher</span><i class="sep"></i><span>une autre forme : ne rien faire</span>`,
 
   create(api, { target }) {
     const beats = [], fx = [];

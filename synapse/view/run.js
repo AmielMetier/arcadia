@@ -1,5 +1,5 @@
 // Déroulé d'une partie : chrono, score, série, difficulté qui s'adapte, pause et reprise, bilan enregistré.
-import { params, startLevel, nextSaved, newAdapt, adapt } from '../engine/levels.js';
+import { params, relax, startLevel, nextSaved, newAdapt, adapt } from '../engine/levels.js';
 import { filterPress } from '../engine/press.js';
 import { emptyMetrics, indicators } from '../engine/stats.js';
 import { dayKey } from '../engine/days.js';
@@ -15,6 +15,8 @@ const KINDS = {
   early: ['Trop tôt', false], late: ['Trop tard', false], lure: ['Leurre', false], miss: ['Manqué', false],
   wrong: ['Mauvais côté', false], slow: ['Temps écoulé', false], node: ['Mauvais nœud', false],
   odd: ['Intrus manqué', false], dot: ['Pastille à laisser', false], dotmiss: ['Pastille manquée', false],
+  star: ['Étoile', true], lost: ['Étoile manquée', false],
+  held: ['Voix tenue', true], soft: ['Plus fort', false], short: ['Tenir plus longtemps', false],
 };
 
 export function emptyResult(Mode, session) {
@@ -49,7 +51,8 @@ export function createRun({ Mode, setup, dur, session, rng, els, onEnd }) {
     },
     get level() { return ad.level; },
     get calm() { return document.body.classList.contains('calm'); },
-    p: () => params(id, ad.level),
+    // « Temps large » se lit à chaque fois : il peut changer pendant une pause
+    p: () => (store.data.settings.wide ? relax(id, params(id, ad.level)) : params(id, ad.level)),
     // Heure de jeu d'un appui, ou null s'il est filtré (double appui, répétition automatique).
     press(e, channel) {
       const r = filterPress(last[channel] ?? null, e.timeStamp, store.data.settings.gap, e.repeat);
@@ -62,7 +65,7 @@ export function createRun({ Mode, setup, dur, session, rng, els, onEnd }) {
       const [label, ok] = KINDS[kind];
       trials++;
       if (ok) { oks++; streak++; best = Math.max(best, streak); score += 10 + Math.min(streak, 20); if (!quiet) sfx.ok(); }
-      else { errs[kind] = (errs[kind] || 0) + 1; streak = 0; score = Math.max(0, score - 5); sfx.err(); }
+      else { errs[kind] = (errs[kind] || 0) + 1; streak = 0; sfx.err(); } // une erreur coûte la série, jamais de points
       const before = ad.level;
       ad = adapt(ad, ok);
       if (ad.level !== before) { const el = els.hud.levelBox; el.classList.remove('moved'); void el.offsetWidth; el.classList.add('moved'); }
@@ -147,6 +150,7 @@ export function createRun({ Mode, setup, dur, session, rng, els, onEnd }) {
 // Valeurs à afficher au bilan, communes à plusieurs modes.
 export const fmtMs = (v) => (v == null ? '—' : `${v} ms`);
 export const fmtPct = (v) => (v == null ? '—' : `${v} %`);
+export const fmtDb = (v) => (v == null ? '—' : `${v} dB`);
 export const ind = (m) => indicators([{ m }]);
 // Astuce : celle de l'erreur la plus fréquente, sinon celle par défaut.
 export function pickTip(errs, tips) {
