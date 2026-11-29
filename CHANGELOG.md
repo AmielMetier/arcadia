@@ -1,5 +1,9 @@
 # Journal des versions — Arcadia
 
+## 5.181 — 29 novembre 2026
+- **Odyssée** — Les Chaussures de Course sont dans le Sac dès le début de l'aventure : on peut courir tout de suite. Une partie déjà commencée les reçoit au chargement.
+  - Maman donne toujours ses Baies Oran et rappelle comment courir.
+
 ## 5.180 — 28 novembre 2026
 - **The Backrooms** — Level 0 : si l'hôte quitte la partie juste après l'ouverture de l'ascenseur, la traque finale se déclenche quand même chez le joueur qui prend sa place.
 

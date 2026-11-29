@@ -164,14 +164,8 @@ export async function runNpcScript(g, name, n) {
       await ui.say([
         `Oh, ${st.name} ! Quel magnifique ${sName} !`,
         'Le Professeur Saule a vu juste, vous formez déjà une superbe équipe.',
-        'Avant que tu ne partes explorer la région, tiens ! Ton père et moi t\'avions préparé ceci.'
-      ], { speaker: 'Maman' });
-      g.sound.sfx('item');
-      g.give('running-shoes');
-      await ui.say(`${st.name} reçoit les Chaussures de Course !`);
-      await ui.say([
-        'Enfile-les vite ! Tu peux courir en maintenant la touche Maj, ou appuyer sur R (ou sur le bouton du Pokématos) pour activer la course continue.',
-        'Prends aussi ces quelques baies pour requinquer ton équipe en cas de coup dur sur la route.'
+        'Avant que tu ne partes explorer la région, prends ces quelques baies pour requinquer ton équipe en cas de coup dur sur la route.',
+        'Et n\'oublie pas tes Chaussures de Course : maintiens la touche Maj pour courir, ou appuie sur R pour la course continue.'
       ], { speaker: 'Maman' });
       g.sound.sfx('item');
       st.bag['oran-berry'] = (st.bag['oran-berry'] || 0) + 3;

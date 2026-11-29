@@ -223,7 +223,7 @@ export class Game {
   newState(name, gender) {
     return {
       v: 2, name, gender, id: Math.floor(Math.random() * 65536), money: 3000, badges: Array(BADGES.length).fill(false), flags: {},
-      party: [], box: [], bag: { potion: 1 }, dex: { seen: [], caught: [], seenCount: {} }, time: 0, visited: ['aube'], repel: 0,
+      party: [], box: [], bag: { potion: 1, 'running-shoes': 1 }, dex: { seen: [], caught: [], seenCount: {} }, time: 0, visited: ['aube'], repel: 0,
       cleared: {}, surf: false, explored: [], explores: {}, journal: {},
       pvp: { totalWins: 0, totalLosses: 0, totalDraws: 0, currentStreak: 0, bestStreak: 0, players: {}, trophies: {} },
       lastCenter: { map: 'aube:maison', x: 4, y: 5, dir: 'up' }, ...this.world.start, carte: CARTE_VERSION,
@@ -265,6 +265,8 @@ export class Game {
     // partie d'avant le remaniement de la carte du monde : elle reprend au Centre de la dernière ville visitée
     // (world/migration.js) ; badges, équipe, objets, quêtes et dresseurs battus ne bougent pas
     const repriseVille = migrerCarte(state, this.world);
+    // les Chaussures de Course se portent dès le début : une partie commencée avant les reçoit aussi
+    state.bag ||= {}; if (!state.bag['running-shoes']) state.bag['running-shoes'] = 1;
     // ancienne partie arrêtée sur une carte qui n'existe plus (lieu déplacé sur la carte du monde) ou dans un décor
     // qui a changé (falaise, arbre) : on la reprend sur la case libre la plus proche
     const mv = this.world.moved?.[state.map];
@@ -745,7 +747,7 @@ export class Game {
       if (w && !this.libre && m.gymLock != null && !this.state.badges[m.gymLock] && this.state.flags['IN:' + m.id]) { this.gymLocked(w); return; }
       if (w) { this.warp(w, 'exit'); return; }
     }
-    // courir demande les Chaussures de Course (Maman les donne après le choix du premier Pokémon)
+    // courir demande les Chaussures de Course (dans le Sac dès le début de la partie)
     const isShift = this.input.isDown('run') && this.aChaussures();
     const isRunning = isShift || (this.autoRun && this.aChaussures());
     const isTurbo = (this.autoRun && isShift) || (this.runSpeed === 2 && isRunning);
@@ -1066,7 +1068,7 @@ export class Game {
 
   aChaussures() { return !!(this.libre || this.state?.bag?.['running-shoes']); }
   toggleAutoRun() {
-    if (!this.aChaussures()) { this.sound.sfx('bump'); this.ui.toast('Il te faut des Chaussures de Course pour courir. Maman en a peut-être une paire…', 1800); return; }
+    if (!this.aChaussures()) { this.sound.sfx('bump'); this.ui.toast('Il te faut des Chaussures de Course pour courir.', 1800); return; }
     // Cycle : Désactivé -> Course Rapide (1.7×) -> Turbo (2.5×) -> Désactivé
     if (!this.autoRun) {
       this.autoRun = true;

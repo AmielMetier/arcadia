@@ -36,7 +36,7 @@ const QUESTS = [
       [(f) => f.metProf, (f, g) => `Le Professeur Saule m'a accueilli${g?.state?.gender === 'f' ? 'e' : ''} dans son laboratoire. Il m'invite à choisir mon tout premier compagnon sur la table.`],
       [(f) => f.starter, 'J\'ai choisi mon premier partenaire !'],
       [(f) => f.rival1, (f, g) => `Théo a pris son Pokémon et m'a défié${g?.state?.gender === 'f' ? 'e' : ''} dans notre tout premier combat.`],
-      [(f) => f.starter && f.momGift, (f, g) => `Maman m'a encouragé${g?.state?.gender === 'f' ? 'e' : ''} et m'a offert les Chaussures de Course et des Baies Oran. En route vers la Route 1 et l'Arène de Sylvebourg !`]
+      [(f) => f.starter && f.momGift, (f, g) => `Maman m'a encouragé${g?.state?.gender === 'f' ? 'e' : ''} et m'a offert des Baies Oran. En route vers la Route 1 et l'Arène de Sylvebourg !`]
     ] },
   /* ---------- les voyages : le vélo et le permis bateau ---------- */
   { id: 'velo', cat: 'npc', name: 'Le vélo de Lucien', giver: 'Lucien',
