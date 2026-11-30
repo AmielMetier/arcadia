@@ -1,5 +1,12 @@
 # Journal des versions — Arcadia
 
+## 5.182 — 30 novembre 2026
+- **Cordon** — Nouveau jeu : tenir la ligne face à une foule qui grossit à chaque vague, seul ou jusqu'à 4 (et des chefs IA pour compléter).
+  - Chacun commande sa section : quatre formations (ligne, coin, cercle, colonne), tenir la position ou suivre, charger.
+  - Le bouclier repousse sans casse ; la matraque met les casseurs à terre, mais sur un pacifique c'est une bavure et la tension monte.
+  - Interpelle les casseurs à terre et ramène-les au fourgon, prends le camion à eau, lance des fumigènes.
+  - Entre deux vagues, l'armurerie : agents en renfort, casques, boucliers, grenades, citerne, médiateurs.
+
 ## 5.181 — 29 novembre 2026
 - **Odyssée** — Les Chaussures de Course sont dans le Sac dès le début de l'aventure : on peut courir tout de suite. Une partie déjà commencée les reçoit au chargement.
   - Maman donne toujours ses Baies Oran et rappelle comment courir.

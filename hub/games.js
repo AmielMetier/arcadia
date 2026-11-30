@@ -340,6 +340,21 @@ window.HUB_GAMES = [
     accent: '#38bdf8',
     cover: 'synapse/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
   },
+  {
+    id: 'cordon',
+    title: 'Cordon',
+    tag: 'Tenir la ligne, à 4',
+    desc: 'Chacun commande sa section face à une foule qui grossit à chaque vague : pousse au bouclier, change de formation, interpelle les casseurs, prends le camion à eau, et tiens la ligne sans faire monter la tension.',
+    url: 'cordon/',
+    minPlayers: 1, maxPlayers: 4,
+    accent: '#f3c623',
+    icon: '🛡️', score: 'Vagues tenues',
+    settings: [
+      { key: 'bots', label: 'Chefs IA (Bots)', options: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']], def: 1 },
+      { key: 'level', label: 'Niveau des chefs IA', options: [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'Difficile']], def: 'normal' },
+    ],
+    cover: 'cordon/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+  },
 ];
 
 /* Fiche de présentation de chaque jeu : catégorie, durée d'une partie, commandes et astuces.
@@ -403,6 +418,9 @@ window.HUB_GAME_INFO = {
   mollo: { genre: 'party', time: '5–10 min',
     keys: [['ZQSD', 'Marcher'], ['Espace', 'Sauter · se hisser · soulever'], ['F / clic gauche', 'Frapper · maintiens : gros coup'], ['Maj / C', 'Se protéger'], ['E / clic droit', 'Saisir (maintenu) · lâcher : jeter · ramasser ou lancer un objet'], ['Échap', 'Menu'], ['🎮 Manette', 'A : sauter · X / RT : frapper · B / LT : saisir · Y, LB, RB : se protéger']],
     tips: ['La garde arrête les poings, le gros coup la brise, la saisie passe à travers.', 'Attrape celui qui arme un gros coup : son coup part en fumée.', 'Trois poings d\'affilée éjectent.', 'La barre sous un nom vire au rouge : il est assez sonné pour être soulevé. Saisis-le, saute, lâche au bord.', 'En tenant quelqu\'un, F donne un coup de tête.', 'En tombant, garde E : tes mains attrapent le rebord.', 'Accroché, maintiens Espace pour te hisser. Tes bras lâchent au bout de 7 secondes.', 'En pleine course, saute et frappe : coup de pied sauté.', 'Marteler réveille plus vite.', 'Un pétard ramassé s\'allume aussitôt : lance-le vite.', 'Avec le parapluie, on plane au-dessus du vide.', 'Quand l\'alarme sonne à l\'incinérateur, quitte les trappes.'] },
+  cordon: { genre: 'strategie', time: '10–25 min',
+    keys: [['ZQSD + souris', 'Marcher, viser'], ['Clic · Espace', 'Pousser au bouclier · arroser (camion)'], ['Clic droit · F', 'Matraque'], ['E', 'Interpeller, déposer au fourgon, monter dans le camion'], ['1 à 4', 'Ligne, coin, cercle, colonne'], ['R · C · G', 'Tenir / suivre · charger · fumigène'], ['🎮 Manette', 'Stick gauche : bouger · stick droit : viser · RT : pousser · X : matraque · A : agir']],
+    tips: ['La matraque, c\'est pour les casseurs en noir : sur un pacifique, c\'est une bavure et la tension grimpe.', 'Un agent tourné vers la foule arrête les projectiles avec son bouclier : gare aux casseurs qui prennent de côté.', 'Trois coups mettent un casseur à terre : E pour l\'interpeller, puis E au fourgon pour 30 crédits.', 'R fige ta section là où elle est : pratique pour boucher un trou pendant que tu vas interpeller.', 'Le camion à eau repousse tout un pan de foule, mais sa citerne se vide vite.', 'Les pacifiques finissent par rentrer chez eux : pas besoin de tous les repousser.', 'Entre deux vagues, l\'armurerie partage les crédits de toute l\'équipe.'] },
   synapse: { genre: 'reflexion', time: '5 min',
     keys: [['Espace', 'Frapper sur le temps'], ['← →', 'Trier'], ['Souris ou doigt', 'Toucher les cibles, suivre les formes'], ['1 à 9', 'Choisir une pastille'], ['Micro', 'Épreuve Voix'], ['Échap', 'Pause']],
     tips: ['La Session du jour enchaîne les six épreuves en 5 minutes.', 'Sur une tablette, tout se joue au doigt.', 'Besoin de plus de temps ? Active « Temps large » dans les réglages.', 'La difficulté monte quand tu réussis plus de 85 % des essais, et redescend sous 75 %.', 'Avec un casque sans fil, fais le « Calage du son » dans les réglages.'] },

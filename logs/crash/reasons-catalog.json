@@ -399,6 +399,19 @@
       "expulsionReasons": [
         "EXP_HOST_STOPPED_GAME : l'hôte a ramené le salon à l'accueil"
       ]
+    },
+    {
+      "id": "cordon",
+      "title": "Cordon",
+      "maxPlayers": 4,
+      "engine": "Three.js (WebGL 3D, décor et personnages dessinés dans le code)",
+      "crashReasons": [
+        "CRASH_WEBGL_CONTEXT_LOST : perte de contexte WebGL pendant une vague"
+      ],
+      "expulsionReasons": [
+        "EXP_PEER_LEFT_MIDGAME : un chef quitte pendant une vague (sa section disparaît, les autres continuent)",
+        "EXP_HOST_MIGRATION_RESET : changement d'hôte pendant la partie (reprise au dernier état complet)"
+      ]
     }
   ]
 }

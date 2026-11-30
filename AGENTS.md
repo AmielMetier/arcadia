@@ -1,7 +1,7 @@
 # Consignes pour les assistants de code (Claude, Codex, Copilot, Cursor, Gemini…) et les contributeurs
 
 Ce dépôt est **Arcadia** (anciennement « Game Hub »), le salon de jeux d'Amiel : un site statique (GitHub Pages, sans étape de build) qui réunit plusieurs
-jeux multijoueurs dans le navigateur — Duo Drift, DavidSimulator, Tête de Calcul, Bastion Clash, Outbreak, Fil Rouge, Cyber Kart GP, Convoy Storm, Birdie Party, Mini-Golf Party, Island Rush, Odyssée, Mollo !, Site Noir, Mystère Mystère, Dogfight 3D, The Backrooms, Fief Maudit et Synapse.
+jeux multijoueurs dans le navigateur — Duo Drift, DavidSimulator, Tête de Calcul, Bastion Clash, Outbreak, Fil Rouge, Cyber Kart GP, Convoy Storm, Birdie Party, Mini-Golf Party, Island Rush, Odyssée, Mollo !, Site Noir, Mystère Mystère, Dogfight 3D, The Backrooms, Fief Maudit, Synapse et Cordon.
 
 ## À chaque modification poussée sur `main` : journal + version
 
@@ -40,12 +40,12 @@ Filet de sécurité : si un push sur `main` ne touche pas `CHANGELOG.md`, l'acti
 (`tools/changelog-auto.mjs`) et monte la version. Elle est moins bien écrite qu'une entrée faite à la main :
 préférer l'écrire soi-même. Pour qu'elle soit lisible, écrire des messages de commit clairs, par exemple
 `feat(calcul): mode Éclair` ou `fix(david): la caméra qui suit ne se désactive plus`
-(portées reconnues : `drift`, `david`, `calcul`, `bastion`, `outbreak`, `filrouge`, `kart`, `convoy`, `golf`, `minigolf`, `royale`, `odyssee`, `mollo`, `sitenoir`, `mystery`, `fief`, `synapse`, `hub`, `server`).
+(portées reconnues : `drift`, `david`, `calcul`, `bastion`, `outbreak`, `filrouge`, `kart`, `convoy`, `golf`, `minigolf`, `royale`, `odyssee`, `mollo`, `sitenoir`, `mystery`, `fief`, `synapse`, `cordon`, `hub`, `server`).
 Ajouter `[skip changelog]` dans le message d'un commit purement technique pour qu'il n'apparaisse pas.
 
 ## Repères
 
-- Chaque jeu vit dans son dossier (`drift/`, `david/`, `calcul/`, `bastion/`, `outbreak/`, `filrouge/`, `kart/`, `convoy/`, `golf/`, `minigolf/`, `royale/`, `odyssee/`, `mollo/`, `sitenoir/`, `mystery/`, `backrooms/`, `fief/`, `synapse/`) et tourne dans une iframe du Hub ;
+- Chaque jeu vit dans son dossier (`drift/`, `david/`, `calcul/`, `bastion/`, `outbreak/`, `filrouge/`, `kart/`, `convoy/`, `golf/`, `minigolf/`, `royale/`, `odyssee/`, `mollo/`, `sitenoir/`, `mystery/`, `backrooms/`, `fief/`, `synapse/`, `cordon/`) et tourne dans une iframe du Hub ;
   le Hub (`index.html`, `hub/`) gère le salon, le classement entre potes et le pont `shared/bridge.js`.
 - Multijoueur : relais WebSocket (`shared/net.js`, serveur dans `server/`). `?local` dans l'adresse simule le réseau
   entre onglets du même navigateur pour tester à plusieurs.
@@ -240,4 +240,7 @@ Ajouter `[skip changelog]` dans le message d'un commit purement technique pour q
   (`view/audio.js`), jamais sur `setTimeout`. Moteur : niveaux 1 à 10 et difficulté qui s'adapte (`levels.js`), filtre des doubles appuis et jugement d'un appui (`press.js`), tirages (`trials.js`), indicateurs du tableau de bord (`stats.js`),
   série de jours (`days.js`), validation des données importées (`save.js` : tout champ ajouté est facultatif, une ancienne sauvegarde doit se relire). Réglage Temps large : `relax` de `levels.js`. Forme du jour : `data.form`, demandée avant la première partie du jour (`withForm` d'`app.js`). `node tools/test-synapse.mjs` : à lancer quand on touche au moteur. Interface pensée pour 1280 × 720, mise à l'échelle de la fenêtre par `--z` (`app.js`).
   `?debug` expose `__synapse` (`start('pulse' | 'aiguillage' | 'reseau' | 'double' | 'trace' | 'voix' | 'session')`, `state()`, `end()`, `menu()`, `board()`, `calibrate()`), `?seed` ; `?fakemic` remplace le micro, `say(dB)` règle sa force. Affiche : capture du jeu passée dans `tools/affiche.html` (`t2` vide pour un titre en un mot).
+- Cordon (`cordon/`, moteur sans DOM dans `cordon/engine/`) : coop de 1 à 4 (plus des chefs IA, `engine/bots.js`), chacun commande une section (un chef et ses agents) qui tient une avenue face à une foule, vague après vague ; l'hôte fait autorité.
+  Règles dans `sim.js` : formations (`FORMS`, `formSlots`), tenir / suivre (`hold`, `freeze`), charge, poussée au bouclier (`shove`), matraque (bavure sur un pacifique), interpellation et fourgon (`use`, `VAN`), camion à eau (`stepTruck`, `TRUCK`), fumigènes (`gas`), foule (`CK` pacifique / casseur, `CS` états ; la foule se masse face aux chefs, fait la queue devant le cordon, `ahead` ; les casseurs harcèlent à distance puis visent le plus grand trou, `gapX`), projectiles arrêtés par un bouclier de face, tension (100 % = fin), vagues (`waveMix`), armurerie (`SHOP`, `shopCost`, `buy`). Réseau dans `app.js` : `snapshot` compact 15 fois par seconde, `dump` / `Sim.restore` toutes les 3 s pour la reprise par un nouvel hôte ; le conducteur du camion vaut `null` quand il n'y en a pas (les chefs IA ont des numéros négatifs).
+  `node tools/test-cordon.mjs` (à lancer quand on touche au moteur) ; `tools/cordon-duo.html?n=2&q=debug` fait jouer deux ou trois jeux dans une page (`duo.dropHost()`). `?debug` expose `__cordon` (`run(sec)`), `?autostart`, `?seed`, `?bots=0..3`, `?wave=n`, `?lag=150`. Personnages, décor et sons faits dans le code.
 - Commits : auteur et messages en français, un message qui décrit ce que le joueur gagne.
