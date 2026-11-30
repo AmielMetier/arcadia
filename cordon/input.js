@@ -1,4 +1,4 @@
-// Cordon — clavier + souris, tactile et manette. ZQSD (touches physiques : WASD sur QWERTY) pour marcher, la souris vise.
+// CRS vs Manifs — clavier + souris, tactile et manette. ZQSD (touches physiques : WASD sur QWERTY) pour marcher, la souris vise.
 // Les gestes ponctuels sont des compteurs (sc pousser, bc matraque, ec agir, gc grenade, cc charger) : un appui bref ou un paquet perdu ne fait pas rater l'action.
 // La formation (form) et l'ordre tenir / suivre (hold) sont des états : l'hôte les applique s'ils changent.
 // La caméra regarde vers le nord (-z) : le haut de l'écran est -z, la droite +x.

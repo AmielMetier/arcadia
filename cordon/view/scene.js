@@ -1,8 +1,9 @@
-// Cordon — la 3D (Three.js) : une grande avenue bordée d'immeubles en pierre, la ligne à tenir, la grille, le fourgon et le camion à eau,
+// CRS vs Manifs — la 3D (Three.js) : une grande avenue bordée d'immeubles en pierre, la ligne à tenir, la grille, le fourgon et le camion à eau,
 // et tout le monde en personnages simples (boîtes et sphères) dessinés par lots (InstancedMesh). Rien n'est chargé : tout est fait dans le code.
 // La caméra plonge depuis le sud (le haut de l'écran est -z) et suit son chef.
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
 import { MAP, VAN, TRUCK, PLANTERS, CK, CS } from '../engine/sim.js';
+import { PLACARDS } from './textes.js';
 
 const nz = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
 function canvasTex(draw, w = 256, h = w, repeat = true) {
@@ -185,20 +186,31 @@ export function createScene(stage, { onLost } = {}) {
   mk('helm', helmGeo, std(), 120); mk('visor', visorGeo, new THREE.MeshLambertMaterial({ color: 0x6f8aa6, transparent: true, opacity: 0.75 }), 120, false);
   mk('band', bandGeo, std(), 120, false);
   mk('shield', shieldGeo, new THREE.MeshLambertMaterial({ color: 0xcfe0ee, transparent: true, opacity: 0.55, depthWrite: false }), 120, false);
-  // pancartes : des slogans griffonnés (sans texte lisible), teintés par lot
-  const boardTex = canvasTex((g, w, h) => {
+  // pancartes : un slogan par lot (une texture chacune), au feutre
+  const boardMats = PLACARDS.map(([l1, l2], k) => new THREE.MeshLambertMaterial({ map: canvasTex((g, w, h) => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-    const ink = ['#c2262e', '#1d3f8a', '#1f1f24'];
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) {
-      const x0 = c * w / 2 + 10, y0 = r * h / 4 + 14, k = r * 2 + c;
-      g.strokeStyle = ink[k % 3]; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath();
-      let x = x0; g.moveTo(x, y0 + 10);
-      while (x < x0 + w / 2 - 30) { const sw = 8 + nz(k * 13 + x) * 16; g.quadraticCurveTo(x + sw / 2, y0 - 6 + nz(x + k) * 34, x + sw, y0 + 10 + (nz(x * 3) - 0.5) * 10); x += sw + (nz(x * 7 + k) > 0.8 ? 10 : 0); }
-      g.stroke();
-    }
-  }, 256, 256, false);
-  const boardFace = new THREE.MeshLambertMaterial({ map: boardTex });
-  mk('stick', stickGeo, std({ color: 0x8a6a45 }), 120); mk('board', boardGeo, [std(), std(), std(), std(), boardFace, boardFace], 120); mk('baton', batonGeo, std({ color: 0x15171b }), 40, false);
+    g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8);
+    const ink = ['#c2262e', '#1d3f8a', '#1f1f24', '#0f7a3a'][k % 4];
+    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const fit = (t, y, max) => { let sz = max; g.font = `900 ${sz}px "Comic Sans MS", "Chalkboard SE", Nunito, sans-serif`; while (g.measureText(t).width > w - 24 && sz > 20) { sz -= 2; g.font = `900 ${sz}px "Comic Sans MS", "Chalkboard SE", Nunito, sans-serif`; } g.save(); g.translate(w / 2, y); g.rotate((nz(k * 5 + y) - 0.5) * 0.08); g.fillText(t, 0, 0); g.restore(); };
+    fit(l1, h * 0.32, 58); fit(l2, h * 0.7, 66);
+  }, 256, 160, false) }));
+  const side = std({ color: 0xf2efe6 });
+  PLACARDS.forEach((_, k) => mk('board' + k, boardGeo, [side, side, side, side, boardMats[k], boardMats[k]], 60));
+  mk('stick', stickGeo, std({ color: 0x8a6a45 }), 160); mk('baton', batonGeo, std({ color: 0x15171b }), 40, false);
+  // costumes : béret, bonnet à pompon, casquette, perruque de clown, mégaphone ; yeux blancs des casseurs cagoulés ; dos « CRS »
+  mk('beret', new THREE.CylinderGeometry(0.2, 0.17, 0.07, 14), std(), 120);
+  mk('bonnet', new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), std(), 120);
+  mk('pompon', new THREE.SphereGeometry(0.06, 8, 6), std(), 120, false);
+  mk('cap', new THREE.SphereGeometry(0.172, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), std(), 120);
+  mk('visorCap', new THREE.BoxGeometry(0.22, 0.03, 0.16), std(), 120, false);
+  mk('afro', new THREE.IcosahedronGeometry(0.27, 1), std(), 80);
+  mk('nose', new THREE.SphereGeometry(0.05, 8, 6), std({ color: 0xff2a2a }), 80, false);
+  const megaGeo = new THREE.CylinderGeometry(0.13, 0.04, 0.34, 12, 1, true); megaGeo.rotateX(Math.PI / 2);
+  mk('mega', megaGeo, new THREE.MeshLambertMaterial({ color: 0xf0f0f0, side: THREE.DoubleSide }), 60, false);
+  mk('eyes', new THREE.BoxGeometry(0.2, 0.045, 0.02), new THREE.MeshBasicMaterial({ color: 0xffffff }), 80, false);
+  const crsTex = canvasTex((g, w, h) => { g.fillStyle = '#26314d'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = '900 64px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CRS', w / 2, h / 2 + 4); }, 128, 80, false);
+  mk('crs', new THREE.PlaneGeometry(0.46, 0.26), new THREE.MeshBasicMaterial({ map: crsTex }), 140, false);
   const M = new THREE.Matrix4(), Mb = new THREE.Matrix4(), Ml = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), pv = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
   function put(name, lx, ly, lz, rx = 0, ry = 0, rz = 0, color = null, sx = 1, sy = 1, sz = 1) {
     const P = parts[name]; if (P.n >= P.m.instanceMatrix.count) return;
@@ -213,6 +225,8 @@ export function createScene(stage, { onLost } = {}) {
   const TOPS = ['#e2574c', '#f0b43c', '#4f9bd8', '#5cb85c', '#9b6bd1', '#f08ab4', '#ffffff', '#e8833a', '#3dbdb0', '#d9d24a'];
   const PANTS = ['#2f3b55', '#4b4b4b', '#6b5a43', '#2e4a3a', '#1f2a44'];
   const BOARDS = ['#ffffff', '#fff3a8', '#ffd1dc', '#c8f0ff', '#d8ffc8'];
+  const HATC = ['#c2262e', '#1d3f8a', '#2f8a3a', '#f0b43c', '#7a3fb0', '#1f1f24', '#ff7ab8'];
+  const AFRO = ['#ff3b3b', '#ffd23b', '#3bd1ff', '#ff7ab8', '#7aff6a'];
   const POL = { top: '#26314d', pants: '#1c2438', helm: '#1d2538', skin: '#e9c09c' };
   // une silhouette : pose = { walk (phase), sp (0..1), tilt (couché / sonné), lift (porté), act (bras levé), shield, baton, helmet, board }
   function figure(x, z, yaw, o) {
@@ -223,13 +237,21 @@ export function createScene(stage, { onLost } = {}) {
     put('torso', 0, 1.14, 0, 0, 0, 0, o.top);
     put('head', 0, 1.62, 0, 0, 0, 0, o.skin);
     const armUp = o.act || 0;
-    put('arm', -0.33, 1.42, 0, -s * 0.8 - armUp * 0.3 - (o.shield ? 1.1 : 0), 0, o.shield ? 0.25 : 0, o.top);
-    put('arm', 0.33, 1.42, 0, s * 0.8 - armUp * 2.6, 0, 0, o.top);
-    if (o.helmet) { put('helm', 0, 1.66, 0, 0, 0, 0, o.helmet); put('visor', 0, 1.6, 0.15); }
+    if (!o.flail) {
+      put('arm', -0.33, 1.42, 0, -s * 0.8 - armUp * 0.3 - (o.shield ? 1.1 : 0), 0, o.shield ? 0.25 : 0, o.top);
+      put('arm', 0.33, 1.42, 0, s * 0.8 - armUp * 2.6, 0, 0, o.top);
+    } else { put('arm', -0.33, 1.42, 0, -2.6 + Math.sin(clock * 30) * 0.5, 0, -0.4, o.top); put('arm', 0.33, 1.42, 0, -2.6 - Math.sin(clock * 30) * 0.5, 0, 0.4, o.top); }
+    if (o.helmet) { put('helm', 0, 1.66, 0, 0, 0, 0, o.helmet); put('visor', 0, 1.6, 0.15); put('crs', 0, 1.2, -0.158, 0, Math.PI, 0); }
+    if (o.hat === 1) put('beret', 0.03, 1.77, 0, 0, 0, 0.25, o.hatc);
+    else if (o.hat === 2) { put('bonnet', 0, 1.65, 0, 0, 0, 0, o.hatc); put('pompon', 0, 1.84, 0, 0, 0, 0, '#ffffff'); }
+    else if (o.hat === 3) { put('cap', 0, 1.65, 0, 0, 0, 0, o.hatc); put('visorCap', 0, 1.67, 0.2, 0, 0, 0, o.hatc); }
+    else if (o.hat === 4) { put('afro', 0, 1.72, -0.02, 0, 0, 0, o.hatc); put('nose', 0, 1.6, 0.16); }
+    if (o.mask) put('eyes', 0, 1.65, 0.15);
+    if (o.mega) put('mega', 0.33, 1.62, 0.32, -0.2, 0, 0);
     if (o.band) put('band', 0, 1.3, 0, 0, 0, 0, o.band);
     if (o.shield) put('shield', -0.12, 1.02, 0.42, -0.05 - (o.push || 0) * 0.3, 0.12, 0);
     if (o.baton) put('baton', 0.36, 1.05 + armUp * 0.5, 0.1, -0.6 - armUp * 1.2, 0, 0);
-    if (o.board) { put('stick', 0.33, 1.0, 0.2, -0.05, 0, 0); put('board', 0.33, 2.25, 0.2, 0, 0, Math.sin(o.walk * 0.5) * 0.08, o.board); }
+    if (o.board) { put('stick', 0.33, 1.0, 0.2, -0.05, 0, 0); put('board' + o.slogan, 0.33, 2.25, 0.2, 0, 0, Math.sin(o.walk * 0.5) * 0.08, o.board); }
   }
   function flushParts() {
     for (const P of Object.values(parts)) { P.m.count = P.n; P.m.instanceMatrix.needsUpdate = true; if (P.m.instanceColor) P.m.instanceColor.needsUpdate = true; P.n = 0; }
@@ -363,9 +385,18 @@ export function createScene(stage, { onLost } = {}) {
     let dm = 0;
     for (const c of v.crowd) {
       const an = phaseOf(c.id, c.x, c.z, dt), cas = c.k === CK.CAS;
-      const o = { walk: an.ph, sp: an.sp, top: cas ? '#17181c' : TOPS[c.v % TOPS.length], pants: cas ? '#22242a' : PANTS[c.v % PANTS.length], skin: cas ? '#202126' : SKIN[(c.v >> 1) % SKIN.length] };
-      if (!cas && c.v % 3 === 0) o.board = BOARDS[(c.v >> 2) % BOARDS.length];
-      if (c.st === CS.DOWN) { o.tilt = -1.45; o.y = 0.18; o.sp = 0; o.board = null; if (dm < 60) { M.makeRotationX(-Math.PI / 2).setPosition(c.x, 0.03, c.z); M.scale(v3.set(1 + 0.12 * Math.sin(clock * 6), 1 + 0.12 * Math.sin(clock * 6), 1)); downMark.setMatrixAt(dm++, M); } }
+      const o = { walk: an.ph, sp: an.sp, top: cas ? '#17181c' : TOPS[c.v % TOPS.length], pants: cas ? '#22242a' : PANTS[c.v % PANTS.length], skin: cas ? '#202126' : SKIN[(c.v >> 1) % SKIN.length], y: c.y || 0 };
+      const look = nz(c.id * 7.13);
+      if (cas) o.mask = true;
+      else {
+        if (c.v % 3 === 0) { o.board = BOARDS[(c.v >> 2) % BOARDS.length]; o.slogan = c.id % PLACARDS.length; }
+        o.hat = look < 0.3 ? 0 : look < 0.48 ? 1 : look < 0.66 ? 2 : look < 0.86 ? 3 : 4;
+        o.hatc = o.hat === 4 ? AFRO[c.id % AFRO.length] : HATC[(c.id >> 1) % HATC.length];
+        if (!o.board && nz(c.id * 3.7) < 0.18) o.mega = true;
+      }
+      // en l'air : ça tourne, ça gigote
+      if (o.y > 0.05) { an.spin = (an.spin || 0) + dt * 11; o.tilt = -an.spin; o.flail = true; o.sp = 1; o.walk = clock * 25; o.board = null; } else an.spin = 0;
+      if (c.st === CS.DOWN && o.y <= 0.05) { o.tilt = -1.45; o.y = 0.18; o.sp = 0; o.board = null; if (dm < 60) { M.makeRotationX(-Math.PI / 2).setPosition(c.x, 0.03, c.z); M.scale(v3.set(1 + 0.12 * Math.sin(clock * 6), 1 + 0.12 * Math.sin(clock * 6), 1)); downMark.setMatrixAt(dm++, M); } }
       else if (c.st === CS.CARRIED) { o.tilt = 0.4; o.y = 0.15; o.sp = 0.3; o.board = null; }
       else if (c.st === CS.FLEE || c.st === CS.LEAVE) { o.act = c.gas ? 0.6 : 0; }
       else if (cas && an.sp < 0.3) o.act = 0.5 + 0.5 * Math.sin(clock * 3 + c.id);

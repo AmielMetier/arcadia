@@ -1,4 +1,4 @@
-// Cordon — chefs de section tenus par l'ordinateur : mêmes entrées qu'un joueur (botInput renvoie ce qu'enverrait un clavier).
+// CRS vs Manifs — chefs de section tenus par l'ordinateur : mêmes entrées qu'un joueur (botInput renvoie ce qu'enverrait un clavier).
 // Le bot garde sa place sur la ligne, pousse ce qui arrive, frappe les casseurs, ramène les interpellés au fourgon,
 // lance une grenade quand la foule s'entasse, charge quand la ligne plie. Il évite de frapper les pacifiques.
 import { MAP, VAN, CK, CS } from './sim.js';

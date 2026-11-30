@@ -342,9 +342,9 @@ window.HUB_GAMES = [
   },
   {
     id: 'cordon',
-    title: 'Cordon',
-    tag: 'Tenir la ligne, à 4',
-    desc: 'Chacun commande sa section face à une foule qui grossit à chaque vague : pousse au bouclier, change de formation, interpelle les casseurs, prends le camion à eau, et tiens la ligne sans faire monter la tension.',
+    title: 'CRS vs Manifs',
+    tag: 'Tenez la ligne, à 4',
+    desc: 'Chacun commande sa section de CRS face à une manif qui grossit à chaque vague : repousse la foule au bouclier (elle vole très bien), embarque les casseurs au fourgon, arrose tout le monde au camion à eau, et tiens la ligne sans bavure.',
     url: 'cordon/',
     minPlayers: 1, maxPlayers: 4,
     accent: '#f3c623',

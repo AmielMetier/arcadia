@@ -1,4 +1,4 @@
-// Cordon — moteur sans DOM : une avenue, des sections (un chef joueur et ses agents), une foule qui avance vague après vague.
+// CRS vs Manifs — moteur sans DOM : une avenue, des sections (un chef joueur et ses agents), une foule qui avance vague après vague.
 // Repère : x vers la droite, z vers le sud ; la foule arrive du nord (z négatif), la ligne à tenir est à LINE_Z, la grille à GATE_Z.
 // Une direction se note par un cap `yaw` : (sin yaw, cos yaw). Face au nord : yaw = π.
 // L'hôte fait tourner step() à 60 Hz ; snapshot() part aux invités, dump() / Sim.restore() servent à la reprise par un nouvel hôte.
@@ -22,6 +22,7 @@ export const SHOP = {
   renfort: { name: 'Médiateurs', desc: 'Fait retomber la tension de 25', cost: null },
 };
 export const SHOP_KEYS = Object.keys(SHOP);
+export const CHANT_N = 10, TAUNT_N = 8; // slogans scandés et provocations : le texte est dans la vue, le moteur ne tire que le numéro
 const R = { chef: 0.45, agent: 0.5, crowd: 0.38 };
 const BASE_AGENTS = 4, MAX_AGENTS = 8;
 const BREAK_T = 25, COUNT_T = 3;
@@ -174,7 +175,7 @@ export class Sim {
   }
   addCrowd(k, x, z) {
     const r = this.rng;
-    const c = { id: this.nextId++, k, x: x ?? r.range(-12, 12), z: z ?? (MAP.SPAWN + r.range(-5, 3)), vx: 0, vz: 0, yaw: 0, st: CS.WALK, t: 0,
+    const c = { id: this.nextId++, k, x: x ?? r.range(-12, 12), z: z ?? (MAP.SPAWN + r.range(-5, 3)), vx: 0, vz: 0, y: 0, vy: 0, air: 0, yaw: 0, st: CS.WALK, t: 0,
       tx: r.range(-11, 11), pat: k === CK.PAC ? r.range(28, 48) : r.range(50, 70), hp: k === CK.CAS ? 3 : 1, throwCd: r.range(2, 4),
       mode: 0, modeT: r.range(4, 8), soak: 0, v: (r.next() * 16) | 0, sp: k === CK.CAS ? r.range(2.4, 2.8) : r.range(1.5, 1.9), by: -1 };
     this.crowd.push(c);
@@ -231,7 +232,7 @@ export class Sim {
   }
 
   // une poussée au bouclier : tout ce qui est devant recule, sans dommage
-  shove(x, z, yaw, reach, half, force, by) {
+  shove(x, z, yaw, reach, half, force, by, lift = 2.2) {
     const [fx, fz] = fwd(yaw);
     let n = 0;
     for (const c of this.crowd) {
@@ -243,6 +244,7 @@ export class Sim {
       c.vx = (dx / d * 0.5 + fx * 0.5) * k * 1.6; c.vz = (dz / d * 0.5 + fz * 0.5) * k * 1.6;
       c.knock = 0.35;
       c.pat -= c.k === CK.PAC ? 3 : 1;
+      this.launch(c, lift * (0.8 + this.rng.next() * 0.5), lift > 4 ? 'charge' : 'shove');
       n++;
     }
     return n;
@@ -262,6 +264,7 @@ export class Sim {
     if (!best) return;
     const c = best;
     c.vx = fx * 3.5; c.vz = fz * 3.5; c.knock = 0.3;
+    this.launch(c, c.k === CK.CAS && c.hp <= 1 ? 4.2 : 1.8, 'baton');
     if (c.k === CK.CAS) {
       c.hp--;
       this.ev({ e: 'hit', x: c.x, z: c.z, by: p.id, cid: c.id });
@@ -272,6 +275,12 @@ export class Sim {
       c.st = CS.FLEE; c.t = 2.5; c.pat -= 12;
       this.ev({ e: 'bavure', x: c.x, z: c.z, by: p.id });
     }
+  }
+  // vol plané (pour rire) : le manifestant décolle, tourne en l'air et retombe
+  launch(c, vy, why) {
+    if ((c.y || 0) > 0.05 || c.st === CS.CARRIED) return;
+    c.y = 0.01; c.vy = vy; c.air = 0;
+    if (vy > 3) this.ev({ e: 'fly', cid: c.id, x: c.x, z: c.z, k: c.k, why });
   }
   down(c, by) { c.st = CS.DOWN; c.t = 8; c.vx = c.vz = 0; c.by = by; this.ev({ e: 'down', x: c.x, z: c.z, by, cid: c.id }); }
 
@@ -297,7 +306,7 @@ export class Sim {
     }
     let best = null, bd = 1.8;
     for (const c of this.crowd) if (c.st === CS.DOWN) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = c; } }
-    if (best) { best.st = CS.CARRIED; best.by = p.id; p.carry = best.id; this.ev({ e: 'cuff', id: p.id, cid: best.id }); return; }
+    if (best) { best.st = CS.CARRIED; best.y = 0; best.vy = 0; best.by = p.id; p.carry = best.id; this.ev({ e: 'cuff', id: p.id, cid: best.id }); return; }
     if (this.truck.driver == null && !p.bot && Math.hypot(p.x - this.truck.x, p.z - this.truck.z) < 3.6) { this.truck.driver = p.id; p.hold = false; p.holdAt = null; this.ev({ e: 'board', id: p.id }); }
   }
   dropCarry(p) {
@@ -349,6 +358,7 @@ export class Sim {
         if (Math.abs(angDiff(T.aim, Math.atan2(dx, dz))) > TRUCK.cone + 0.4 / d) continue;
         const k = 6 * (1 - d / (TRUCK.range * 1.3));
         c.vx += ax * k * dt * 9; c.vz += az * k * dt * 9; c.knock = Math.max(c.knock || 0, 0.15);
+        if (d < 7 && this.rng.next() < dt * 1.2) this.launch(c, 3.6 + this.rng.next() * 1.5, 'water');
         if (c.st === CS.DOWN) continue;
         c.pat -= dt * (c.k === CK.PAC ? 8 : 4);
         if (c.k === CK.CAS) { c.soak += dt; if (c.soak > 2.2) { c.soak = 0; c.hp--; if (c.hp <= 0) this.down(c, p.id); } }
@@ -372,7 +382,7 @@ export class Sim {
         a.vx = a.rx * 5.5; a.vz = a.rz * 5.5;
         a.x += a.vx * dt; a.z += a.vz * dt;
         a.yaw += angDiff(a.yaw, Math.atan2(a.rx, a.rz)) * Math.min(1, dt * 12);
-        this.shove(a.x, a.z, a.yaw, 1.3, 0.9, 4.5 * bl, p.id);
+        this.shove(a.x, a.z, a.yaw, 1.3, 0.9, 4.5 * bl, p.id, 5.5);
         if (a.rush <= 0 && p.hold) this.freeze(p);
         continue;
       }
@@ -456,6 +466,10 @@ export class Sim {
     const out = [];
     for (const c of this.crowd) {
       if (c.knock > 0) c.knock -= dt;
+      if (c.y > 0 && c.st !== CS.CARRIED) {
+        c.vy -= 18 * dt; c.y += c.vy * dt; c.air += dt;
+        if (c.y <= 0) { c.y = 0; if (c.air > 0.35) this.ev({ e: 'plop', cid: c.id, x: c.x, z: c.z, k: c.k }); c.vy = 0; }
+      }
       if (c.soak > 0 && c.k === CK.PAC) c.soak -= dt;
       if (c.st === CS.CARRIED) {
         const p = this.players.get(c.by);
@@ -514,7 +528,7 @@ export class Sim {
       // contourner les jardinières (toutes au bord de l'avenue) : s'écarter vers le milieu
       for (const q of PLANTERS) if (Math.abs(c.z - q.z) < q.r + 1.6 && Math.abs(c.x - q.x) < q.r + 1.2 && (c.z - q.z) * tvz < 0) tvx += -Math.sign(q.x) * 0.9;
       const tl = Math.hypot(tvx, tvz); if (tl > 1) { tvx /= tl; tvz /= tl; }
-      const k = Math.min(1, dt * (c.knock > 0 ? 1.5 : 4));
+      const k = Math.min(1, dt * (c.y > 0 ? 0.3 : c.knock > 0 ? 1.5 : 4));
       c.vx += (tvx * sp - c.vx) * k; c.vz += (tvz * sp - c.vz) * k;
       c.x += c.vx * dt; c.z += c.vz * dt;
       const vl = Math.hypot(c.vx, c.vz);
@@ -523,6 +537,17 @@ export class Sim {
         const np = this.nearestPolice(c.x, c.z); if (np) c.yaw += angDiff(c.yaw, Math.atan2(np.o.x - c.x, np.o.z - c.z)) * Math.min(1, dt * 8);
       }
       c.gassed = false;
+    }
+    // la foule scande ses slogans, les casseurs provoquent
+    if ((this.chantT = (this.chantT ?? 2) - dt) <= 0) {
+      this.chantT = this.rng.range(3, 6);
+      const front = this.crowd.filter((c) => c.st === CS.WALK && c.k === CK.PAC && c.z > MAP.LINE_Z - 22);
+      if (front.length) { const c = this.rng.pick(front); this.ev({ e: 'chant', cid: c.id, s: this.rng.int(0, CHANT_N - 1), n: front.length, x: c.x, z: c.z }); }
+    }
+    if ((this.tauntT = (this.tauntT ?? 5) - dt) <= 0) {
+      this.tauntT = this.rng.range(5, 9);
+      const cas = this.crowd.filter((c) => c.st === CS.WALK && c.k === CK.CAS && c.z > MAP.LINE_Z - 20);
+      if (cas.length) this.ev({ e: 'taunt', cid: this.rng.pick(cas).id, s: this.rng.int(0, TAUNT_N - 1) });
     }
     if (out.length) {
       const gone = new Set(out.map((c) => c.id));
@@ -678,7 +703,7 @@ export class Sim {
       N.push([p.id, p.name, p.color]);
     }
     for (const a of this.agents) A.push(a.owner, r1(a.x), r1(a.z), r1(a.yaw), (a.stun > 0 ? 1 : 0) | (a.rush > 0 ? 2 : 0), a.id);
-    for (const c of this.crowd) C.push(c.id, c.k | (c.st << 1) | (c.v << 4) | (c.gassed || (c.soak > 0 && c.k === CK.PAC) ? 512 : 0), r1(c.x), r1(c.z), r1(c.yaw));
+    for (const c of this.crowd) C.push(c.id, c.k | (c.st << 1) | (c.v << 4) | (c.gassed || (c.soak > 0 && c.k === CK.PAC) ? 512 : 0), r1(c.x), r1(c.z), r1(c.yaw), r1(c.y || 0));
     for (const s of this.shots) X.push(s.id, r1(s.x), r1(s.y), r1(s.z));
     for (const g of this.gas) G.push(g.id, r1(g.x), r1(g.z), r1(g.fly > 0 ? -g.fly : g.t), r1(g.ox), r1(g.oz));
     const T = this.truck;
@@ -691,13 +716,13 @@ export class Sim {
   dump() {
     const strip = (o) => ({ ...o, inp: null, seen: { ...o.seen } });
     return { seed: this.seed, t: this.t, ph: this.ph, pt: this.pt, wave: this.wave, tension: this.tension, credits: this.credits, lv: { ...this.lv }, renforts: this.renforts,
-      toSpawn: { ...this.toSpawn }, stats: { ...this.stats }, calm: this.calm, nextId: this.nextId, truck: { ...this.truck },
+      toSpawn: { ...this.toSpawn }, stats: { ...this.stats }, calm: this.calm, nextId: this.nextId, chantT: this.chantT, tauntT: this.tauntT, truck: { ...this.truck },
       players: [...this.players.values()].map(strip), agents: this.agents.map((a) => ({ ...a })), crowd: this.crowd.map((c) => ({ ...c })),
       shots: this.shots.map((s) => ({ ...s })), gas: this.gas.map((g) => ({ ...g, hit: [...g.hit] })) };
   }
   static restore(d) {
     const s = new Sim({ seed: (d.seed ^ (d.nextId * 7919)) >>> 0 });
-    for (const k of ['t', 'ph', 'pt', 'wave', 'tension', 'credits', 'renforts', 'calm', 'nextId']) s[k] = d[k];
+    for (const k of ['t', 'ph', 'pt', 'wave', 'tension', 'credits', 'renforts', 'calm', 'nextId', 'chantT', 'tauntT']) s[k] = d[k];
     s.lv = { ...s.lv, ...d.lv }; s.toSpawn = { ...d.toSpawn }; s.stats = { ...s.stats, ...d.stats }; s.truck = { ...d.truck };
     for (const p of d.players) s.players.set(p.id, { ...p, inp: null, seen: { sc: 0, bc: 0, ec: 0, gc: 0, cc: 0 } });
     s.agents = d.agents.map((a) => ({ ...a })); s.crowd = d.crowd.map((c) => ({ ...c }));

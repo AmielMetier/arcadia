@@ -1,4 +1,4 @@
-// Cordon — interface par-dessus la 3D : jauge de tension, vague et crédits, barre de section (formations, ordre, charge, grenades),
+// CRS vs Manifs — interface par-dessus la 3D : jauge de tension, vague et crédits, barre de section (formations, ordre, charge, grenades),
 // noms des chefs, annonces, fil des événements, armurerie entre les vagues ; et les écrans (accueil, pause, fin) en HTML.
 import { FORMS, SHOP, SHOP_KEYS, PF, shopCost } from '../engine/sim.js';
 
@@ -13,6 +13,7 @@ export class HUD {
     this.h = h; // { form(f), hold(b), buy(k), ready(b) }
     this.root = $('#hud'); this.top = $('#top'); this.labels = $('#labels'); this.squad = $('#squadbar');
     this.bannerEl = $('#banner'); this.feedEl = $('#feed'); this.promptEl = $('#prompt'); this.toastEl = $('#toast'); this.shopEl = $('#shop'); this.stickEl = $('#stick');
+    this.bubbleEl = $('#bubbles'); this.bubbles = new Map();
     this.tags = new Map(); this.bannerT = 0; this.toastT = 0; this.sigTop = ''; this.sigSq = ''; this.sigShop = '';
     this.squad.addEventListener('pointerdown', (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -38,7 +39,28 @@ export class HUD {
     setTimeout(() => d.classList.add('out'), 4200); setTimeout(() => d.remove(), 5000);
   }
 
+  // bulle au-dessus d'un manifestant (key 'c<id>') ou d'un chef (key 'p<id>')
+  say(key, text, kind = '', dur = 2.2) {
+    let b = this.bubbles.get(key);
+    if (!b) {
+      if (this.bubbles.size >= 9) { const [k0, b0] = this.bubbles.entries().next().value; b0.el.remove(); this.bubbles.delete(k0); }
+      b = { el: document.createElement('div') }; this.bubbleEl.appendChild(b.el); this.bubbles.set(key, b);
+    }
+    b.el.className = 'bub ' + kind; b.el.textContent = text; b.t = dur; b.el.style.opacity = '';
+  }
+  drawBubbles(v, dt, toScreen) {
+    for (const [key, b] of this.bubbles) {
+      b.t -= dt;
+      const id = +key.slice(1), o = key[0] === 'c' ? v.crowd.find((c) => c.id === id) : v.players.find((p) => p.id === id);
+      if (b.t <= 0 || !o) { b.el.remove(); this.bubbles.delete(key); continue; }
+      const s = toScreen(o.x, (o.y || 0) + (key[0] === 'p' && o.fl & PF.TRUCK ? 5 : 2.9), o.z);
+      b.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%) scale(${b.t < 0.25 ? b.t / 0.25 : 1})`;
+      b.el.hidden = s.behind;
+    }
+  }
+
   update(v, dt, { toScreen, input, myId, mine }) {
+    this.drawBubbles(v, dt, toScreen);
     if ((this.bannerT -= dt) <= 0 && !this.bannerEl.hidden) { this.bannerEl.classList.remove('in'); if (this.bannerT < -0.4) this.bannerEl.hidden = true; }
     if ((this.toastT -= dt) <= 0) this.toastEl.hidden = true;
     const me = v.me;
@@ -110,7 +132,7 @@ export class HUD {
       <div class="sf"><button id="btnReady" class="btn ${ready ? 'ghost' : 'go'}">${ready ? 'Pas encore' : 'Prêts !'}</button><span>${nReady} / ${v.players.length} prêt${nReady > 1 ? 's' : ''} · la vague part quand tout le monde l'est</span></div>`;
   }
 
-  clearTags() { for (const t of this.tags.values()) t.remove(); this.tags.clear(); this.sigTop = this.sigSq = this.sigShop = ''; }
+  clearTags() { for (const b of this.bubbles.values()) b.el.remove(); this.bubbles.clear(); for (const t of this.tags.values()) t.remove(); this.tags.clear(); this.sigTop = this.sigSq = this.sigShop = ''; }
 }
 
 const K = (mode, k, pad, touch) => (mode === 'touch' ? `<kbd class="t">${touch}</kbd>` : mode === 'pad' ? `<kbd class="p">${pad}</kbd>` : `<kbd>${k}</kbd>`);
@@ -138,10 +160,10 @@ export function briefingHtml({ role, squad, cfg, embedded, bots }) {
   const segs = !embedded && host ? `<div class="segs">${SEGS.map(([k, label, opts]) => `<div class="seg"><span>${label}</span><div>${opts.map(([v, t]) =>
     `<button data-k="${k}" data-v="${v}" class="${String(cfg[k]) === String(v) ? 'sel' : ''}">${t}</button>`).join('')}</div></div>`).join('')}</div>` : '';
   return `<div class="brief">
-    <h1 class="logo">COR<span>DON</span></h1>
-    <p class="sub">Une avenue, une foule qui grossit à chaque vague, et ta section pour tenir la ligne. Pousse, interpelle les casseurs, arrose s'il le faut… mais pas de bavure : si la tension atteint 100 %, c'est fini.</p>
+    <h1 class="logo">CRS <span>VS MANIFS</span></h1>
+    <p class="sub">Ils veulent la sieste pour tous, des croissants gratuits et la fin du lundi. Toi, tu as un bouclier, une section de CRS et une avenue à tenir. Repousse la foule (elle vole très bien), embarque les casseurs, arrose tout le monde… mais pas de bavure : à 100 % de tension, c'est fini.</p>
     <div class="cols">
-      <div><h3>Les chefs de section</h3><ul class="squad">${list}</ul>${segs}</div>
+      <div><h3>Les chefs CRS</h3><ul class="squad">${list}</ul>${segs}</div>
       <div class="ctrl"><h3>Commandes</h3>
         <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher · la <b>souris</b> vise · tes agents suivent en formation</p>
         <p><kbd>clic</kbd> ou <kbd>Espace</kbd> <b>pousser au bouclier</b> : la foule recule, sans casse</p>

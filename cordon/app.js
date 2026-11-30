@@ -1,4 +1,4 @@
-// Cordon : démarrage, rôle (solo, hôte, invité), boucle de jeu, réseau via le Hub.
+// CRS vs Manifs : démarrage, rôle (solo, hôte, invité), boucle de jeu, réseau via le Hub.
 // L'hôte fait tourner le moteur à 60 Hz et diffuse un instantané compact 15 fois par seconde (et l'état complet toutes les 3 s,
 // pour qu'un nouvel hôte puisse reprendre) ; les invités envoient leurs commandes (30 Hz) et affichent tout ~120 ms en retard, interpolé.
 // ?lag=150 simule 150 ms d'aller-retour · ?debug expose __cordon · ?autostart · ?seed · ?bots=0..3 · ?wave=n (commencer plus loin).
@@ -8,6 +8,7 @@ import { createScene } from './view/scene.js';
 import { Input } from './input.js';
 import { Sfx } from './view/sfx.js';
 import { HUD, briefingHtml, menuHtml, endHtml } from './view/hud.js';
+import { CHANTS, TAUNTS, COP, FLY, BREACH } from './view/textes.js';
 
 const H = window.HubBridge;
 const QS = new URLSearchParams(location.search);
@@ -303,11 +304,11 @@ function decode(a, b, f) {
     const j = agA.get(b.A[i + 5]), A = j === undefined ? b.A : a.A, k = j === undefined ? i : j;
     agents.push({ owner: b.A[i], id: b.A[i + 5], x: L(A[k + 1], b.A[i + 1]) / 10, z: L(A[k + 2], b.A[i + 2]) / 10, yaw: LA(A[k + 3] / 10, b.A[i + 3] / 10), st: b.A[i + 4] });
   }
-  const crA = new Map(); for (let i = 0; i < a.C.length; i += 5) crA.set(a.C[i], i);
+  const crA = new Map(); for (let i = 0; i < a.C.length; i += 6) crA.set(a.C[i], i);
   const crowd = [];
-  for (let i = 0; i < b.C.length; i += 5) {
+  for (let i = 0; i < b.C.length; i += 6) {
     const j = crA.get(b.C[i]), A = j === undefined ? b.C : a.C, k = j === undefined ? i : j, bits = b.C[i + 1];
-    crowd.push({ id: b.C[i], k: bits & 1, st: (bits >> 1) & 7, v: (bits >> 4) & 31, gas: !!(bits & 512), x: L(A[k + 2], b.C[i + 2]) / 10, z: L(A[k + 3], b.C[i + 3]) / 10, yaw: LA(A[k + 4] / 10, b.C[i + 4] / 10) });
+    crowd.push({ id: b.C[i], k: bits & 1, st: (bits >> 1) & 7, v: (bits >> 4) & 31, gas: !!(bits & 512), x: L(A[k + 2], b.C[i + 2]) / 10, z: L(A[k + 3], b.C[i + 3]) / 10, yaw: LA(A[k + 4] / 10, b.C[i + 4] / 10), y: L(A[k + 5], b.C[i + 5]) / 10 });
   }
   const shA = new Map(); for (let i = 0; i < a.X.length; i += 4) shA.set(a.X[i], i);
   const shots = [];
@@ -321,6 +322,16 @@ function decode(a, b, f) {
 
 // ------------------------------------------------------------------ effets, sons, annonces
 const nameOf = (id, v) => { const p = v && v.players.find((q) => q.id === id); return p ? `<b style="--c:${esc(p.color)}">${esc(p.name)}</b>` : '?'; };
+const pick = (a) => a[(Math.random() * a.length) | 0];
+let copT = 0, flyT = 0;
+// un CRS qui aboie (pas trop souvent, sinon c'est du bruit)
+function cop(id, list, chance = 1, force = false) {
+  if (!force && (copT > 0 || Math.random() > chance)) return;
+  copT = 1.1;
+  const line = pick(list);
+  hud.say('p' + id, line, 'cop', 1.8);
+  sfx.voice(line, { pitch: id === S.myId ? 105 : 125, rate: 0.1, vol: id === S.myId ? 0.45 : 0.25 });
+}
 function fxEvent(e, v) {
   const fx = scene && scene.fx, mine = e.id === S.myId || e.by === S.myId;
   const near = (x, z) => { const me = v.me; return me ? clamp(1 - Math.hypot(x - me.x, z - me.z) / 30, 0.15, 1) : 0.6; };
@@ -328,26 +339,36 @@ function fxEvent(e, v) {
     case 'start': break;
     case 'wave': hud.banner(`Vague ${e.n}<small>${e.pac + e.cas} manifestants, dont ${e.cas} casseur${e.cas > 1 ? 's' : ''}</small>`, 2.6); sfx.play('wave'); break;
     case 'cleared': hud.banner(`Vague ${e.n} tenue !<small>+${e.bonus} 💶 · l'armurerie est ouverte</small>`, 2.6, 'win'); sfx.play('cleared'); break;
-    case 'shove': sfx.play('shove', { vol: mine ? 1 : 0.5 }); break;
-    case 'swing': if (e.id === S.myId) sfx.play('swing'); break;
-    case 'hit': fx && fx.hit(e.x, e.z); sfx.play('hit', { vol: near(e.x, e.z) }); break;
-    case 'down': fx && fx.hit(e.x, e.z); sfx.play('down'); if (e.by === S.myId) hud.toast('Casseur à terre ! E pour l\'interpeller', 2); break;
-    case 'bavure': fx && fx.bavure(e.x, e.z); sfx.play('bavure'); hud.feed(`⚠️ Bavure de ${nameOf(e.by, v)} : la tension monte`); if (e.by === S.myId) hud.toast('C\'était un pacifique ! La matraque, c\'est pour les casseurs', 2.5); break;
+    case 'shove': sfx.play('boing', { vol: mine ? 1 : 0.45 }); cop(e.id, COP.shove, mine ? 0.3 : 0.08); break;
+    case 'swing': if (e.id === S.myId) sfx.play('whoosh'); break;
+    case 'hit': fx && fx.hit(e.x, e.z); sfx.play('bonk', { vol: near(e.x, e.z) }); break;
+    case 'down': fx && fx.hit(e.x, e.z); sfx.play('down'); if (e.by === S.myId) hud.toast('Casseur au tapis ! E pour l\'interpeller', 2); break;
+    case 'bavure': fx && fx.bavure(e.x, e.z); sfx.play('bonk'); sfx.play('bavure'); cop(e.by, COP.bavure, 1, true); hud.feed(`🤦 Bavure de ${nameOf(e.by, v)} : la tension monte`); if (e.by === S.myId) hud.toast('C\'était un pacifique ! La matraque, c\'est pour les casseurs', 2.5); break;
     case 'block': fx && fx.block(e.x, e.z); sfx.play('block', { vol: near(e.x, e.z) }); break;
     case 'land': fx && fx.land(e.x, e.z); sfx.play('stone', { vol: near(e.x, e.z) * 0.6 }); break;
     case 'throw': if (Math.random() < 0.5) sfx.play('throw', { vol: near(e.x, e.z) }); break;
     case 'agentDown': fx && fx.hit(e.x, e.z); sfx.play('agentDown', { vol: near(e.x, e.z) }); if (e.owner === S.myId) { fx && fx.shake(0.3); } break;
-    case 'chefDown': fx && fx.hit(e.x, e.z); sfx.play('agentDown'); if (e.id === S.myId) { fx && fx.shake(0.6); hud.toast('Un projectile t\'a touché !', 1.5); } break;
-    case 'cuff': sfx.play('cuff'); if (e.id === S.myId) hud.toast('Ramène-le au fourgon (E)', 2); break;
-    case 'escape': if (Math.random() < 1) hud.feed('🏃 Un interpellé s\'échappe'); break;
-    case 'arrest': fx && fx.arrest(); sfx.play('arrest'); hud.feed(`🚐 ${nameOf(e.id, v)} embarque un casseur · +30 💶`); break;
-    case 'gasThrow': sfx.play('gasThrow'); break;
-    case 'gasPop': fx && fx.pop(e.x, e.z); sfx.play('gasPop'); break;
-    case 'charge': sfx.play('charge'); if (e.id !== S.myId) hud.feed(`⚡ ${nameOf(e.id, v)} charge`); break;
+    case 'chefDown': fx && fx.hit(e.x, e.z); sfx.play('agentDown'); if (e.id === S.myId) { fx && fx.shake(0.6); hud.toast('Bing ! Un projectile en plein casque', 1.5); } break;
+    case 'cuff': sfx.play('cuff'); cop(e.id, COP.cuff, 0.7); if (e.id === S.myId) hud.toast('Ramène-le au fourgon (E)', 2); break;
+    case 'escape': hud.feed('🏃 Un interpellé file en douce'); break;
+    case 'arrest': fx && fx.arrest(); sfx.play('arrest'); cop(e.id, COP.arrest, 1, true); hud.feed(`🚐 ${nameOf(e.id, v)} embarque un casseur · +30 💶`); break;
+    case 'gasThrow': sfx.play('gasThrow'); cop(e.id, COP.gas, 0.6); break;
+    case 'gasPop': fx && fx.pop(e.x, e.z); sfx.play('gasPop'); setTimeout(() => sfx.play('cough', { vol: near(e.x, e.z) }), 500); break;
+    case 'charge': sfx.play('charge'); cop(e.id, COP.charge, 1, true); if (e.id !== S.myId) hud.feed(`⚡ ${nameOf(e.id, v)} charge`); break;
     case 'board': sfx.play('board'); if (e.id !== S.myId) hud.feed(`🚒 ${nameOf(e.id, v)} prend le camion à eau`); break;
-    case 'breach': fx && fx.breach(e.x, e.z); sfx.play('breach'); hud.feed(e.k === CK.CAS ? '💥 Un casseur a franchi la grille' : '🚶 Un manifestant passe la grille'); break;
+    case 'breach': fx && fx.breach(e.x, e.z); sfx.play('breach'); hud.feed(e.k === CK.CAS ? '💥 Un casseur a franchi la grille' : `🚶 Un manifestant passe la grille : « ${pick(BREACH)} »`); break;
     case 'buy': sfx.play('buy'); hud.feed(`🛒 ${nameOf(e.id, v)} achète : ${esc(({ agent: 'un agent par section', casque: 'casques lourds', bouclier: 'boucliers larges', lacry: 'grenades', citerne: 'grande citerne', renfort: 'médiateurs' })[e.k] || e.k)}`); break;
     case 'over': sfx.play('over'); hud.banner('La ligne a cédé', 3, 'warn'); break;
+    case 'fly': {
+      const n = near(e.x, e.z);
+      sfx.play('fly', { vol: n });
+      if (flyT <= 0 && n > 0.4) { flyT = 0.5; const line = pick(FLY); hud.say('c' + e.cid, line, 'fly', 1.4); sfx.voice(line, { pitch: 260 + Math.random() * 160, rate: 0.09, vol: 0.25 * n }); }
+      if (e.why === 'water') sfx.play('splash', { vol: n });
+      break;
+    }
+    case 'plop': sfx.play('plop', { vol: near(e.x, e.z) }); fx && fx.land(e.x, e.z); break;
+    case 'chant': { const line = CHANTS[e.s] || CHANTS[0]; hud.say('c' + e.cid, line, 'chant', 2.6); sfx.chant(line, e.n || 10, near(e.x ?? 0, e.z ?? -10)); break; }
+    case 'taunt': { const line = TAUNTS[e.s] || TAUNTS[0]; hud.say('c' + e.cid, line, 'taunt', 1.8); sfx.voice(line, { pitch: 300 + Math.random() * 80, rate: 0.08, vol: 0.2 }); break; }
     case 'form': case 'order': break;
   }
 }
@@ -412,6 +433,10 @@ function step(dt) {
   }
   if (!view) { if (scene) scene.frame(EMPTY, dt); sfx.update(dt, {}); return; }
   S.view = view;
+  copT -= dt; flyT -= dt;
+  // le camion se met à arroser : réplique
+  if (view.tr.spray && !S.sprayOn && view.tr.driver != null) cop(view.tr.driver, COP.water, 0.6);
+  S.sprayOn = !!view.tr.spray;
   if (view.ph === 'count') { const n = Math.ceil(view.pt); if (n !== S.count && n > 0 && n <= 3) { S.count = n; hud.banner(String(n), 0.8, 'big'); sfx.play('tick'); } }
   if (view.ph === 'over' && !S.endShown) { if (S.prevPh !== 'over') S.overT = 2.2; S.overT -= dt; if (S.overT <= 0) showEnd(); }
   S.prevPh = view.ph;

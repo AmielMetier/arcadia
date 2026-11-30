@@ -1,4 +1,4 @@
-// Cordon — tests du moteur (sans DOM) : node tools/test-cordon.mjs
+// CRS vs Manifs — tests du moteur (sans DOM) : node tools/test-cordon.mjs
 import { Sim, DT, MAP, VAN, CK, CS, formSlots, waveMix, shopCost, SHOP_KEYS } from '../cordon/engine/sim.js';
 import { makeBot, botInput } from '../cordon/engine/bots.js';
 
@@ -107,6 +107,30 @@ section('chef IA (numéro négatif)');
   const b = makeBot(sim, sim.addPlayer({ id: -1, name: 'IA', color: '#0f0' }));
   sim.start(); run(sim, 4, [b]);
   ok(sim.truck.driver == null && Math.hypot(b.p.x - sim.truck.x, b.p.z - sim.truck.z) > 2, 'le chef IA ne se confond pas avec le conducteur du camion');
+}
+
+section('vols planés et slogans');
+{
+  const sim = new Sim({ seed: 12 });
+  const p = sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
+  calm(sim);
+  p.x = 0; p.z = 0;
+  const c = sim.addCrowd(CK.PAC, 0, -1.5);
+  const a = sim.agents[0]; a.x = 0; a.z = -0.6; a.rush = 0.5; a.rx = 0; a.rz = -1; a.yaw = Math.PI;
+  sim.agents = [a];
+  let flew = false, landed = false;
+  for (let i = 0; i < 120; i++) { sim.step(DT); if (c.y > 0.5) flew = true; for (const e of sim.drainEvents()) if (e.e === 'plop') landed = true; }
+  ok(flew && landed && c.y === 0, 'une charge fait voler le manifestant, qui retombe');
+  const s2 = new Sim({ seed: 13 });
+  s2.addPlayer({ id: 1, name: 'A', color: '#f00' });
+  calm(s2);
+  for (let k = 0; k < 6; k++) s2.addCrowd(CK.PAC, k - 3, 0);
+  s2.addCrowd(CK.CAS, 5, -2);
+  const evs = [];
+  for (let i = 0; i < 60 * 12; i++) { s2.step(DT); evs.push(...s2.drainEvents()); }
+  ok(evs.some((e) => e.e === 'chant' && Number.isInteger(e.s)), 'la foule scande');
+  ok(evs.some((e) => e.e === 'taunt'), 'les casseurs provoquent');
+  ok(JSON.stringify(s2.snapshot()).length > 0 && s2.snapshot().C.length % 6 === 0, 'la hauteur part dans l\'instantané');
 }
 
 section('boutique');

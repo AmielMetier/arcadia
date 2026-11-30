@@ -402,7 +402,7 @@
     },
     {
       "id": "cordon",
-      "title": "Cordon",
+      "title": "CRS vs Manifs",
       "maxPlayers": 4,
       "engine": "Three.js (WebGL 3D, décor et personnages dessinés dans le code)",
       "crashReasons": [
