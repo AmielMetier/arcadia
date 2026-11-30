@@ -42,10 +42,13 @@ kbd.t { background: transparent; box-shadow: none; font-size: 1.1em; }
 .banner.big { font-size: 96px; }
 .banner.win { color: var(--gold); }
 .banner.warn { color: #ff8a95; }
-.prompt { position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 14px; background: var(--panel); text-align: center; max-width: min(860px, calc(100% - 24px)); }
+.prompt { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 14px; background: var(--panel); text-align: center; max-width: min(860px, calc(100% - 24px)); }
 .toast { position: absolute; bottom: 146px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 12px; background: #2b5fd0; font-weight: 800; }
 .labels { position: absolute; inset: 0; }
 .tag { position: absolute; left: 0; top: 0; padding: 1px 8px; border-radius: 999px; background: var(--c); color: #fff; font: 900 13px Nunito, sans-serif; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5); white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.pow { position: absolute; left: 0; top: 0; font: 400 30px/1 Bungee, Impact, sans-serif; color: #ffe14d; -webkit-text-stroke: 2px #1c2030; paint-order: stroke fill; text-shadow: 3px 3px 0 #1c2030; pointer-events: none; white-space: nowrap; }
+.pow.big { font-size: 44px; color: #ff6a3d; }
+.pow.blue { color: #7fd0ff; } .pow.red { color: #ff5a6a; } .pow.green { color: #8cff7a; font-size: 24px; } .pow.small { font-size: 20px; color: #fff; }
 .bub { position: absolute; left: 0; top: 0; max-width: 220px; padding: 5px 11px; border-radius: 16px; background: #fffdf4; color: #1c2030; font: 900 14px/1.15 "Comic Sans MS", "Chalkboard SE", Nunito, sans-serif; text-align: center; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); transform-origin: 50% 100%; white-space: normal; }
 .bub::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #fffdf4; }
 .bub.chant { background: #ffe14d; font-size: 15px; } .bub.chant::after { border-top-color: #ffe14d; }

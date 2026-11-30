@@ -49,7 +49,23 @@ export class HUD {
     }
     b.el.className = 'bub ' + kind; b.el.textContent = text; b.t = dur; b.el.style.opacity = '';
   }
+  // onomatopée de bande dessinée posée dans le décor (x, y, z), qui grossit puis s'envole
+  pop(x, y, z, text, cls = '') {
+    if (!this.pops) this.pops = [];
+    if (this.pops.length > 14) { const o = this.pops.shift(); o.el.remove(); }
+    const el = document.createElement('div'); el.className = 'pow ' + cls; el.textContent = text;
+    el.style.setProperty('--r', ((Math.random() - 0.5) * 24).toFixed(0) + 'deg');
+    this.bubbleEl.appendChild(el);
+    this.pops.push({ el, x, y, z, t: 0 });
+  }
   drawBubbles(v, dt, toScreen) {
+    if (this.pops) this.pops = this.pops.filter((o) => {
+      o.t += dt; if (o.t > 0.9) { o.el.remove(); return false; }
+      const s = toScreen(o.x, o.y + o.t * 1.2, o.z), k = o.t < 0.12 ? 0.4 + o.t / 0.12 * 0.8 : 1.2 - (o.t - 0.12) * 0.25;
+      o.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -50%) rotate(var(--r)) scale(${k.toFixed(2)})`;
+      o.el.style.opacity = o.t > 0.6 ? String(1 - (o.t - 0.6) / 0.3) : '1';
+      return true;
+    });
     for (const [key, b] of this.bubbles) {
       b.t -= dt;
       const id = +key.slice(1), o = key[0] === 'c' ? v.crowd.find((c) => c.id === id) : v.players.find((p) => p.id === id);
@@ -138,7 +154,7 @@ export class HUD {
       <div class="sf"><button id="btnReady" class="btn ${ready ? 'ghost' : 'go'}">${ready ? 'Pas encore' : 'Prêts !'}</button><span>${nReady} / ${v.players.length} prêt${nReady > 1 ? 's' : ''} · la vague part quand tout le monde l'est</span></div>`;
   }
 
-  clearTags() { for (const b of this.bubbles.values()) b.el.remove(); this.bubbles.clear(); for (const t of this.tags.values()) t.remove(); this.tags.clear(); this.sigTop = this.sigSq = this.sigShop = ''; }
+  clearTags() { if (this.pops) { for (const o of this.pops) o.el.remove(); this.pops = []; } for (const b of this.bubbles.values()) b.el.remove(); this.bubbles.clear(); for (const t of this.tags.values()) t.remove(); this.tags.clear(); this.sigTop = this.sigSq = this.sigShop = ''; }
 }
 
 const K = (mode, k, pad, touch) => (mode === 'touch' ? `<kbd class="t">${touch}</kbd>` : mode === 'pad' ? `<kbd class="p">${pad}</kbd>` : `<kbd>${k}</kbd>`);

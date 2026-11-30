@@ -145,7 +145,7 @@ section('vols planés et slogans');
   for (let i = 0; i < 60 * 12; i++) { s2.step(DT); evs.push(...s2.drainEvents()); }
   ok(evs.some((e) => e.e === 'chant' && Number.isInteger(e.s)), 'la foule scande');
   ok(evs.some((e) => e.e === 'taunt'), 'les casseurs provoquent');
-  ok(JSON.stringify(s2.snapshot()).length > 0 && s2.snapshot().C.length % 6 === 0, 'la hauteur part dans l\'instantané');
+  ok(JSON.stringify(s2.snapshot()).length > 0 && s2.snapshot().C.length % 4 === 0, 'la hauteur part dans l\'instantané');
 }
 
 section('boutique');

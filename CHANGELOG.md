@@ -1,5 +1,13 @@
 # Journal des versions — Arcadia
 
+## 5.183 — 30 novembre 2026
+- **CRS vs Manifs** — Plus nerveux, plus simple à tenir en main, et plus fluide à plusieurs.
+  - Ta section reste face à la foule : la souris ne fait plus tourner tes agents, seulement ton chef.
+  - Ton chef passe entre ses agents sans buter dedans.
+  - La tête du cortège arrive tout de suite : le contact se fait en une dizaine de secondes, et la pause entre les vagues est plus courte.
+  - Les coups se sentent : onomatopées de BD (BOING, BONK, K.O., SPLASH…), petites secousses et arrêts sur image, et les manifestants décollent plus souvent.
+  - À plusieurs, ton chef réagit tout de suite chez toi, même avec du décalage, et la partie envoie moins de données.
+
 ## 5.182 — 30 novembre 2026
 - **CRS vs Manifs** — Nouveau jeu d'humour : ta section de CRS tient l'avenue face à une manif qui grossit à chaque vague, seul ou jusqu'à 4 (et des chefs IA pour compléter).
   - Ils réclament la sieste pour tous, des croissants et la fin du lundi : pancartes, chapeaux, perruques de clown, slogans scandés en bulles et casseurs cagoulés qui provoquent.

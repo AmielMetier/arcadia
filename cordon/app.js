@@ -277,6 +277,25 @@ function receiveSnap(s) {
   S.snaps.push(s); if (S.snaps.length > 12) S.snaps.shift();
   S.last = s;
 }
+// Prédiction : l'invité déplace son chef tout de suite (même vitesse que chez l'hôte), puis le recale en douceur
+// sur la dernière position reçue. Sans ça, chaque pas arrive avec l'aller-retour réseau et l'interpolation de retard.
+const WALL = 15.5 - 0.45;
+function predictMe(view) {
+  const me = view.me, last = S.last && S.last.P.find((r) => r[0] === S.myId);
+  if (!me || !last || view.ph === 'intro' || me.fl & (PF.TRUCK | PF.STUN)) { S.pred = null; return; }
+  const sx = last[1] / 100, sz = last[2] / 100, dt = S.predDt || 0;
+  if (!S.pred || Math.hypot(S.pred.x - sx, S.pred.z - sz) > 3) S.pred = { x: sx, z: sz, vx: 0, vz: 0 };
+  const P = S.pred, inp = S.inp || {}, sp = me.fl & PF.CARRY ? 2.4 : 4.2, k = Math.min(1, dt * 12);
+  P.vx += ((+inp.mx || 0) * sp - P.vx) * k; P.vz += ((+inp.mz || 0) * sp - P.vz) * k;
+  P.x += P.vx * dt; P.z += P.vz * dt;
+  // recalage : la position de l'hôte a un aller-retour de retard, on la rattrape sans à-coup
+  const lead = 0.12, ex = sx + P.vx * lead - P.x, ez = sz + P.vz * lead - P.z, err = Math.hypot(ex, ez);
+  if (err > 0.25) { const c = Math.min(1, dt * (err > 1.2 ? 6 : 2.5)); P.x += ex * c; P.z += ez * c; }
+  P.x = clamp(P.x, -WALL, WALL); P.z = clamp(P.z, -78, 22 - 0.45);
+  me.x = P.x; me.z = P.z;
+  if (Number.isFinite(inp.ay)) me.yaw = inp.ay;
+}
+
 function guestFrame() {
   if (!S.snaps.length) return null;
   const now = performance.now() / 1000, rt = now - S.off - INTERP;
@@ -285,12 +304,14 @@ function guestFrame() {
   if (rt >= b.t) a = b;
   const f = a === b ? 0 : clamp((rt - a.t) / (b.t - a.t), 0, 1);
   const view = decode(a, b, f);
+  predictMe(view);
   const due = []; S.evq = S.evq.filter((x) => (x.t <= rt + 0.001 ? (due.push(x.e), false) : true));
   for (const e of due) fxEvent(e, view);
   return view;
 }
 
 // instantané (ou deux, interpolés) → ce que dessinent la scène et l'interface
+const faceOf = new Map();
 function decode(a, b, f) {
   const L = (x, y) => x + (y - x) * f;
   const LA = (x, y) => { let d = y - x; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return x + d * f; };
@@ -306,12 +327,19 @@ function decode(a, b, f) {
     const j = agA.get(b.A[i + 5]), A = j === undefined ? b.A : a.A, k = j === undefined ? i : j;
     agents.push({ owner: b.A[i], id: b.A[i + 5], x: L(A[k + 1], b.A[i + 1]) / 10, z: L(A[k + 2], b.A[i + 2]) / 10, yaw: LA(A[k + 3] / 10, b.A[i + 3] / 10), st: b.A[i + 4] });
   }
-  const crA = new Map(); for (let i = 0; i < a.C.length; i += 6) crA.set(a.C[i], i);
-  const crowd = [];
-  for (let i = 0; i < b.C.length; i += 6) {
-    const j = crA.get(b.C[i]), A = j === undefined ? b.C : a.C, k = j === undefined ? i : j, bits = b.C[i + 1];
-    crowd.push({ id: b.C[i], k: bits & 1, st: (bits >> 1) & 7, v: (bits >> 4) & 31, gas: !!(bits & 512), x: L(A[k + 2], b.C[i + 2]) / 10, z: L(A[k + 3], b.C[i + 3]) / 10, yaw: LA(A[k + 4] / 10, b.C[i + 4] / 10), y: L(A[k + 5], b.C[i + 5]) / 10 });
+  const crA = new Map(); for (let i = 0; i < a.C.length; i += 4) crA.set(a.C[i], i);
+  const crowd = [], seen = new Set();
+  for (let i = 0; i < b.C.length; i += 4) {
+    const id = b.C[i], j = crA.get(id), A = j === undefined ? b.C : a.C, k = j === undefined ? i : j, bits = b.C[i + 1];
+    const x = L(A[k + 2], b.C[i + 2]) / 10, z = L(A[k + 3], b.C[i + 3]) / 10, ya = (A[k + 1] >> 10) & 63, yb = (bits >> 10) & 63;
+    // le cap se déduit du mouvement (on garde le dernier quand il est à l'arrêt)
+    let m = faceOf.get(id); if (!m) { m = { x, z, yaw: 0 }; faceOf.set(id, m); }
+    const dx = x - m.x, dz = z - m.z;
+    if (dx * dx + dz * dz > 0.0004) { const t = Math.atan2(dx, dz); let d = t - m.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; m.yaw += d * 0.25; m.x = x; m.z = z; }
+    seen.add(id);
+    crowd.push({ id, k: bits & 1, st: (bits >> 1) & 7, v: (bits >> 4) & 31, gas: !!(bits & 512), x, z, yaw: m.yaw, y: L(ya, yb) / 10 });
   }
+  if (faceOf.size > crowd.length + 60) for (const id of faceOf.keys()) if (!seen.has(id)) faceOf.delete(id);
   const shA = new Map(); for (let i = 0; i < a.X.length; i += 4) shA.set(a.X[i], i);
   const shots = [];
   for (let i = 0; i < b.X.length; i += 4) { const j = shA.get(b.X[i]), A = j === undefined ? b.X : a.X, k = j === undefined ? i : j; shots.push({ id: b.X[i], x: L(A[k + 1], b.X[i + 1]) / 10, y: L(A[k + 2], b.X[i + 2]) / 10, z: L(A[k + 3], b.X[i + 3]) / 10 }); }
@@ -325,7 +353,9 @@ function decode(a, b, f) {
 // ------------------------------------------------------------------ effets, sons, annonces
 const nameOf = (id, v) => { const p = v && v.players.find((q) => q.id === id); return p ? `<b style="--c:${esc(p.color)}">${esc(p.name)}</b>` : '?'; };
 const pick = (a) => a[(Math.random() * a.length) | 0];
-let copT = 0, flyT = 0;
+let copT = 0, flyT = 0, stopT = 0, stopCd = 0;
+// arrêt sur image au moment du choc (l'affichage seulement : la partie continue)
+function hitStop(t) { if (stopCd > 0) return; stopT = Math.max(stopT, t); stopCd = 0.25; }
 // un CRS qui aboie (pas trop souvent, sinon c'est du bruit)
 function cop(id, list, chance = 1, force = false) {
   if (!force && (copT > 0 || Math.random() > chance)) return;
@@ -341,19 +371,23 @@ function fxEvent(e, v) {
     case 'start': break;
     case 'wave': hud.banner(`Vague ${e.n}<small>${e.pac + e.cas} manifestants, dont ${e.cas} casseur${e.cas > 1 ? 's' : ''}</small>`, 2.6); sfx.play('wave'); break;
     case 'cleared': hud.banner(`Vague ${e.n} tenue !<small>+${e.bonus} 💶 · l'armurerie est ouverte</small>`, 2.6, 'win'); sfx.play('cleared'); break;
-    case 'shove': sfx.play('boing', { vol: mine ? 1 : 0.45 }); cop(e.id, COP.shove, mine ? 0.3 : 0.08); break;
+    case 'shove': {
+      sfx.play('boing', { vol: mine ? 1 : 0.45 }); cop(e.id, COP.shove, mine ? 0.3 : 0.08);
+      if (e.n > 0) { const p = v.players.find((q) => q.id === e.id); if (p) hud.pop(p.x + Math.sin(p.yaw) * 1.6, 1.6, p.z + Math.cos(p.yaw) * 1.6, pick(['BOING !', 'PAF !', 'POUF !', 'BAM !']), e.n >= 3 ? 'big' : ''); if (mine) { fx && fx.shake(0.15 + Math.min(0.35, e.n * 0.08)); hitStop(0.04); } }
+      break;
+    }
     case 'swing': if (e.id === S.myId) sfx.play('whoosh'); break;
-    case 'hit': fx && fx.hit(e.x, e.z); sfx.play('bonk', { vol: near(e.x, e.z) }); break;
-    case 'down': fx && fx.hit(e.x, e.z); sfx.play('down'); if (e.by === S.myId) hud.toast('Casseur au tapis ! E pour l\'interpeller', 2); break;
-    case 'bavure': fx && fx.bavure(e.x, e.z); sfx.play('bonk'); sfx.play('bavure'); cop(e.by, COP.bavure, 1, true); hud.feed(`🤦 Bavure de ${nameOf(e.by, v)} : la tension monte`); if (e.by === S.myId) hud.toast('C\'était un pacifique ! La matraque, c\'est pour les casseurs', 2.5); break;
-    case 'block': fx && fx.block(e.x, e.z); sfx.play('block', { vol: near(e.x, e.z) }); break;
+    case 'hit': fx && fx.hit(e.x, e.z); sfx.play('bonk', { vol: near(e.x, e.z) }); hud.pop(e.x, 2, e.z, pick(['BONK !', 'TOC !', 'PAN !'])); if (mine) { fx && fx.shake(0.25); hitStop(0.06); } break;
+    case 'down': fx && fx.hit(e.x, e.z); sfx.play('down'); hud.pop(e.x, 2.2, e.z, 'K.O. !', 'big'); if (mine) hitStop(0.1); if (e.by === S.myId) hud.toast('Casseur au tapis ! E pour l\'interpeller', 2); break;
+    case 'bavure': hud.pop(e.x, 2, e.z, 'OUPS…', 'red'); fx && fx.bavure(e.x, e.z); sfx.play('bonk'); sfx.play('bavure'); cop(e.by, COP.bavure, 1, true); hud.feed(`🤦 Bavure de ${nameOf(e.by, v)} : la tension monte`); if (e.by === S.myId) hud.toast('C\'était un pacifique ! La matraque, c\'est pour les casseurs', 2.5); break;
+    case 'block': if (near(e.x, e.z) > 0.5) hud.pop(e.x, 1.6, e.z, 'TCHAK !', 'small'); fx && fx.block(e.x, e.z); sfx.play('block', { vol: near(e.x, e.z) }); break;
     case 'land': fx && fx.land(e.x, e.z); sfx.play('stone', { vol: near(e.x, e.z) * 0.6 }); break;
     case 'throw': if (Math.random() < 0.5) sfx.play('throw', { vol: near(e.x, e.z) }); break;
-    case 'agentDown': fx && fx.hit(e.x, e.z); sfx.play('agentDown', { vol: near(e.x, e.z) }); if (e.owner === S.myId) { fx && fx.shake(0.3); } break;
+    case 'agentDown': hud.pop(e.x, 1.8, e.z, 'AÏE !', 'red'); fx && fx.hit(e.x, e.z); sfx.play('agentDown', { vol: near(e.x, e.z) }); if (e.owner === S.myId) { fx && fx.shake(0.3); } break;
     case 'chefDown': fx && fx.hit(e.x, e.z); sfx.play('agentDown'); if (e.id === S.myId) { fx && fx.shake(0.6); hud.toast('Bing ! Un projectile en plein casque', 1.5); } break;
     case 'cuff': sfx.play('cuff'); cop(e.id, COP.cuff, 0.7); if (e.id === S.myId) hud.toast('Ramène-le au fourgon (E)', 2); break;
     case 'escape': hud.feed('🏃 Un interpellé file en douce'); break;
-    case 'arrest': fx && fx.arrest(); sfx.play('arrest'); cop(e.id, COP.arrest, 1, true); hud.feed(`🚐 ${nameOf(e.id, v)} embarque un casseur · +30 💶`); break;
+    case 'arrest': hud.pop(VAN.x, 3, VAN.z, '+30 💶', 'green'); fx && fx.arrest(); sfx.play('arrest'); cop(e.id, COP.arrest, 1, true); hud.feed(`🚐 ${nameOf(e.id, v)} embarque un casseur · +30 💶`); break;
     case 'gasThrow': sfx.play('gasThrow'); cop(e.id, COP.gas, 0.6); break;
     case 'gasPop': fx && fx.pop(e.x, e.z); sfx.play('gasPop'); setTimeout(() => sfx.play('cough', { vol: near(e.x, e.z) }), 500); break;
     case 'charge': sfx.play('charge'); cop(e.id, COP.charge, 1, true); if (e.id !== S.myId) hud.feed(`⚡ ${nameOf(e.id, v)} charge`); break;
@@ -365,10 +399,11 @@ function fxEvent(e, v) {
       const n = near(e.x, e.z);
       sfx.play('fly', { vol: n });
       if (flyT <= 0 && n > 0.4) { flyT = 0.5; const line = pick(FLY); hud.say('c' + e.cid, line, 'fly', 1.4); sfx.voice(line, { pitch: 260 + Math.random() * 160, rate: 0.09, vol: 0.25 * n }); }
-      if (e.why === 'water') sfx.play('splash', { vol: n });
+      if (e.why === 'water') { sfx.play('splash', { vol: n }); if (Math.random() < 0.5) hud.pop(e.x, 1.8, e.z, 'SPLASH !', 'blue'); }
+      else if (e.why === 'charge' && Math.random() < 0.6) hud.pop(e.x, 2, e.z, pick(['WHAM !', 'VLAN !', 'BADABOUM !']), 'big');
       break;
     }
-    case 'plop': sfx.play('plop', { vol: near(e.x, e.z) }); fx && fx.land(e.x, e.z); break;
+    case 'plop': sfx.play('plop', { vol: near(e.x, e.z) }); fx && fx.land(e.x, e.z); if (near(e.x, e.z) > 0.6 && Math.random() < 0.35) hud.pop(e.x, 0.8, e.z, 'PLOF !', 'small'); break;
     case 'chant': { const line = CHANTS[e.s] || CHANTS[0]; hud.say('c' + e.cid, line, 'chant', 2.6); sfx.chant(line, e.n || 10, near(e.x ?? 0, e.z ?? -10)); break; }
     case 'taunt': { const line = TAUNTS[e.s] || TAUNTS[0]; hud.say('c' + e.cid, line, 'taunt', 1.8); sfx.voice(line, { pitch: 300 + Math.random() * 80, rate: 0.08, vol: 0.2 }); break; }
     case 'form': case 'order': break;
@@ -459,11 +494,12 @@ function step(dt) {
       if (S.last.ph !== 'over' && silent > HOST_SILENCE && !S.endShown) { if (!S.warned) { S.warned = true; hud.toast('Liaison avec l\'hôte interrompue…', 4); } if (silent > HOST_GIVEUP) showEnd('host'); }
       else S.warned = false;
     }
+    S.predDt = dt;
     view = guestFrame();
   }
   if (!view) { if (scene) scene.frame(EMPTY, dt); sfx.update(dt, {}); return; }
   S.view = view;
-  copT -= dt; flyT -= dt;
+  copT -= dt; flyT -= dt; stopCd -= dt;
   // le camion se met à arroser : réplique
   if (view.tr.spray && !S.sprayOn && view.tr.driver != null) cop(view.tr.driver, COP.water, 0.6);
   S.sprayOn = !!view.tr.spray;
@@ -479,7 +515,8 @@ function step(dt) {
     mine.nearVan = Math.hypot(dx, dz) < 1.8;
   }
   cineStep(view, dt);
-  if (scene) scene.frame(view, dt, { tau: S.tau, carrying: me && me.fl & PF.CARRY, reticle: input.mode === 'keys' && aimPt && me ? aimPt : null });
+  if (scene && stopT > 0 && S.drawn) { stopT -= dt; scene.frame(S.drawn, dt * 0.05, { tau: S.tau }); }
+  else if (scene) { S.drawn = view; scene.frame(view, dt, { tau: S.tau, carrying: me && me.fl & PF.CARRY, reticle: input.mode === "keys" && aimPt && me ? aimPt : null }); }
   hud.update(view, dt, { toScreen: scene ? scene.toScreen : () => ({ x: 0, y: 0 }), input, myId: S.myId, mine });
   let near = 0; if (me) for (const c of view.crowd) if (Math.hypot(c.x - me.x, c.z - me.z) < 12) near++;
   sfx.update(dt, { crowd: view.crowd.length, near, water: view.tr.spray, gas: view.gas.filter((g) => g.t > 0).length, siren: (view.tr.driver != null && view.ph === 'wave') || (S.inIntro && S.tau < 6), sirenVol: S.inIntro ? 0.08 : 0.03, tension: view.ten, wave: view.ph === 'wave' });

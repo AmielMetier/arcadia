@@ -294,7 +294,7 @@ export function createScene(stage, { onLost } = {}) {
   smallRing.frustumCulled = false; scene.add(smallRing);
   const aimCone = new THREE.Mesh(new THREE.RingGeometry(0.8, 2.2, 24, 1, -0.75, 1.5), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
   aimCone.rotation.x = -Math.PI / 2; scene.add(aimCone);
-  const reticle = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.3, 40), new THREE.MeshBasicMaterial({ color: 0xc8f5a0, transparent: true, opacity: 0.35, depthWrite: false }));
+  const reticle = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.3, 40), new THREE.MeshBasicMaterial({ color: 0xc8f5a0, transparent: true, opacity: 0.16, depthWrite: false }));
   reticle.rotation.x = -Math.PI / 2; scene.add(reticle);
   const downMark = new THREE.InstancedMesh(new THREE.RingGeometry(0.5, 0.65, 20), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.85, depthWrite: false }), 60);
   downMark.frustumCulled = false; scene.add(downMark);
@@ -400,7 +400,7 @@ export function createScene(stage, { onLost } = {}) {
     let fx = cam.x, fz = cam.z;
     if (me) { fx = me.x; fz = me.z; } else if (v.players && v.players.length) { fx = 0; fz = MAP.LINE_Z; }
     const k = Math.min(1, dt * 4);
-    cam.x += (Math.max(-6, Math.min(6, fx * 0.7)) - cam.x) * k; cam.z += (fz - 2 - cam.z) * k;
+    cam.x += (Math.max(-6, Math.min(6, fx * 0.7)) - cam.x) * k; cam.z += (fz + 0.5 - cam.z) * k;
     const Z = cam.zoom * (me && me.fl & 2 ? 1.25 : 1);
     cam.shake = Math.max(0, cam.shake - dt * 3);
     const sh = cam.shake * cam.shake * 0.4;

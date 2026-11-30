@@ -5,7 +5,7 @@
 import { makeRng } from './rng.js';
 
 export const DT = 1 / 60;
-export const MAP = { W: 15.5, NORTH: -78, SOUTH: 22, SPAWN: -52, LINE_Z: 6, GATE_Z: 16, WALL: 16.5 };
+export const MAP = { W: 15.5, NORTH: -78, SOUTH: 22, SPAWN: -40, LINE_Z: 6, GATE_Z: 16, WALL: 16.5 };
 export const VAN = { x: -11.5, z: 13, w: 2.6, d: 6 };          // le fourgon où l'on dépose les interpellés (boîte alignée)
 export const TRUCK = { w: 2.6, d: 6.4, speed: 4.2, range: 10, cone: 0.32, cap: 100 };
 export const PLANTERS = [-50, -34, -18, -2].flatMap((z) => [{ x: -14.6, z, r: 0.9 }, { x: 14.6, z, r: 0.9 }]);
@@ -25,7 +25,8 @@ export const SHOP_KEYS = Object.keys(SHOP);
 export const CHANT_N = 10, TAUNT_N = 8; // slogans scandés et provocations : le texte est dans la vue, le moteur ne tire que le numéro
 const R = { chef: 0.45, agent: 0.5, crowd: 0.38 };
 const BASE_AGENTS = 4, MAX_AGENTS = 8;
-const BREAK_T = 25, COUNT_T = 3;
+const BREAK_T = 15, COUNT_T = 3;
+const FACE = Math.PI; // la section fait toujours face à la foule (au nord) : la souris ne fait tourner que le chef
 export const INTRO_T = 15; // la cinématique du début : même durée chez tous, l'hôte la tient (phase 'intro')
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
@@ -126,6 +127,10 @@ export class Sim {
     this.wave++; this.ph = 'wave'; this.pt = 0;
     const m = waveMix(this.wave, this.players.size);
     this.toSpawn = { pac: m.pac, cas: m.cas, dur: m.dur, t: 0, total: m.pac + m.cas, done: 0 };
+    // la tête du cortège est déjà là : ça commence tout de suite, sans attendre qu'ils descendent l'avenue
+    const head = Math.round(m.pac * 0.3);
+    for (let i = 0; i < head; i++) this.addCrowd(CK.PAC, this.rng.range(-11, 11), this.rng.range(-20, -11));
+    this.toSpawn.pac -= head; this.toSpawn.done += head;
     for (const p of this.players.values()) { p.gasN = this.gasPerWave(); p.ready = false; }
     this.ev({ e: 'wave', n: this.wave, pac: m.pac, cas: m.cas });
   }
@@ -181,7 +186,7 @@ export class Sim {
     const r = this.rng;
     const c = { id: this.nextId++, k, x: x ?? r.range(-12, 12), z: z ?? (MAP.SPAWN + r.range(-5, 3)), vx: 0, vz: 0, y: 0, vy: 0, air: 0, yaw: 0, st: CS.WALK, t: 0,
       tx: r.range(-11, 11), pat: k === CK.PAC ? r.range(28, 48) : r.range(50, 70), hp: k === CK.CAS ? 3 : 1, throwCd: r.range(2, 4),
-      mode: 0, modeT: r.range(4, 8), soak: 0, v: (r.next() * 16) | 0, sp: k === CK.CAS ? r.range(2.4, 2.8) : r.range(1.5, 1.9), by: -1 };
+      mode: 0, modeT: r.range(4, 8), soak: 0, v: (r.next() * 16) | 0, sp: k === CK.CAS ? r.range(2.6, 3) : r.range(1.9, 2.3), by: -1 };
     this.crowd.push(c);
     return c;
   }
@@ -214,7 +219,7 @@ export class Sim {
       const want = Number.isFinite(p.aim) ? p.aim : (mx || mz ? Math.atan2(mx, mz) : p.yaw);
       p.yaw += angDiff(p.yaw, want) * Math.min(1, dt * 14);
       if (p.stun > 0 || this.ph === 'count') continue;
-      if (sc && p.shoveCd <= 0 && p.carry < 0) { p.shoveCd = 0.65; p.shoveT = 0.25; p.shoves++; this.shove(p.x, p.z, p.yaw, 2.1 * bl, 0.75 + 0.12 * this.lv.bouclier, 5.2 * bl, p.id); this.ev({ e: 'shove', id: p.id, x: p.x, z: p.z }); }
+      if (sc && p.shoveCd <= 0 && p.carry < 0) { p.shoveCd = 0.65; p.shoveT = 0.25; p.shoves++; const n = this.shove(p.x, p.z, p.yaw, 2.3 * bl, 0.85 + 0.12 * this.lv.bouclier, 5.6 * bl, p.id, 3.2); this.ev({ e: 'shove', id: p.id, x: p.x, z: p.z, n }); }
       if (bc && p.batonCd <= 0 && p.carry < 0) { p.batonCd = 0.55; p.batonT = 0.25; this.baton(p); }
       if (cc && p.chargeCd <= 0) this.charge(p);
       if (gc && p.gasN > 0 && p.carry < 0) this.throwGas(p, inp.ad);
@@ -224,8 +229,8 @@ export class Sim {
 
   freeze(p) {
     const slots = formSlots(p.form, this.agents.filter((a) => a.owner === p.id).length);
-    const [fx, fz] = fwd(p.yaw);
-    p.holdAt = slots.map(([l, f]) => [p.x + fx * f + fz * l, p.z + fz * f - fx * l, p.yaw]);
+    const [fx, fz] = fwd(FACE);
+    p.holdAt = slots.map(([l, f]) => [p.x + fx * f + fz * l, p.z + fz * f - fx * l, p.form === 2 ? FACE + Math.atan2(l, f) : FACE]);
   }
 
   charge(p) {
@@ -395,7 +400,7 @@ export class Sim {
       else {
         let sl = slotsOf.get(a.owner); if (!sl) { sl = formSlots(p.form, counts.get(a.owner)); slotsOf.set(a.owner, sl); }
         const [l, f] = sl[i];
-        const inT = this.truck.driver === p.id, yaw = inT ? this.truck.yaw : p.yaw;
+        const inT = this.truck.driver === p.id, yaw = inT ? this.truck.yaw : FACE;
         const [fx, fz] = fwd(yaw), back = inT ? -4.2 : 0;
         tx = p.x + fx * (f + back) + fz * l; tz = p.z + fz * (f + back) - fx * l;
         ty = yaw;
@@ -620,12 +625,13 @@ export class Sim {
   // ------------------------------------------------------------------ collisions (grille de 1,5 m)
   collide() {
     const bodies = [];
-    for (const p of this.players.values()) if (this.truck.driver !== p.id) bodies.push({ o: p, r: R.chef, m: p.stun > 0 ? 1.5 : 2.5 });
+    // les policiers ne se bousculent pas entre eux : le chef passe entre ses agents sans buter
+    for (const p of this.players.values()) if (this.truck.driver !== p.id) bodies.push({ o: p, r: R.chef, m: p.stun > 0 ? 1.5 : 2.5, pol: true });
     for (const a of this.agents) {
       const p = this.players.get(a.owner);
-      bodies.push({ o: a, r: R.agent, m: a.stun > 0 ? 1.2 : a.rush > 0 ? 8 : p && p.hold ? 6 : 3.2 });
+      bodies.push({ o: a, r: R.agent, m: a.stun > 0 ? 1.2 : a.rush > 0 ? 8 : p && p.hold ? 6 : 3.2, pol: true });
     }
-    for (const c of this.crowd) if (c.st !== CS.CARRIED) bodies.push({ o: c, r: R.crowd, m: c.st === CS.DOWN ? 4 : 1 });
+    for (const c of this.crowd) if (c.st !== CS.CARRIED) bodies.push({ o: c, r: R.crowd, m: c.st === CS.DOWN ? 4 : 1, pol: false });
     const cell = 1.5, grid = new Map(), key = (i, j) => i * 4096 + j;
     for (let iter = 0; iter < 2; iter++) {
       grid.clear();
@@ -640,6 +646,7 @@ export class Sim {
           for (const bb of l) {
             if (bb <= b) continue;
             const B = bodies[bb], ob = B.o;
+            if (A.pol && B.pol) continue;
             const dx = ob.x - oa.x, dz = ob.z - oa.z, rr = A.r + B.r, d2 = dx * dx + dz * dz;
             if (d2 >= rr * rr) continue;
             const d = Math.sqrt(d2) || 1e-3, pen = rr - d, nx = d2 ? dx / d : 1, nz = d2 ? dz / d : 0;
@@ -707,7 +714,7 @@ export class Sim {
       N.push([p.id, p.name, p.color]);
     }
     for (const a of this.agents) A.push(a.owner, r1(a.x), r1(a.z), r1(a.yaw), (a.stun > 0 ? 1 : 0) | (a.rush > 0 ? 2 : 0), a.id);
-    for (const c of this.crowd) C.push(c.id, c.k | (c.st << 1) | (c.v << 4) | (c.gassed || (c.soak > 0 && c.k === CK.PAC) ? 512 : 0), r1(c.x), r1(c.z), r1(c.yaw), r1(c.y || 0));
+    for (const c of this.crowd) C.push(c.id, c.k | (c.st << 1) | (c.v << 4) | (c.gassed || (c.soak > 0 && c.k === CK.PAC) ? 512 : 0) | (Math.min(63, Math.round((c.y || 0) * 10)) << 10), r1(c.x), r1(c.z));
     for (const s of this.shots) X.push(s.id, r1(s.x), r1(s.y), r1(s.z));
     for (const g of this.gas) G.push(g.id, r1(g.x), r1(g.z), r1(g.fly > 0 ? -g.fly : g.t), r1(g.ox), r1(g.oz));
     const T = this.truck;
