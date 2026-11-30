@@ -14,6 +14,7 @@ export class HUD {
     this.root = $('#hud'); this.top = $('#top'); this.labels = $('#labels'); this.squad = $('#squadbar');
     this.bannerEl = $('#banner'); this.feedEl = $('#feed'); this.promptEl = $('#prompt'); this.toastEl = $('#toast'); this.shopEl = $('#shop'); this.stickEl = $('#stick');
     this.bubbleEl = $('#bubbles'); this.bubbles = new Map();
+    this.cineEl = $('#cine'); this.capEl = $('#cineCap'); this.capT = 0;
     this.tags = new Map(); this.bannerT = 0; this.toastT = 0; this.sigTop = ''; this.sigSq = ''; this.sigShop = '';
     this.squad.addEventListener('pointerdown', (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -59,7 +60,12 @@ export class HUD {
     }
   }
 
+  // cinématique : bandes noires, sous-titres (who : qui parle ; radio : grésille)
+  cine(on) { this.cineEl.hidden = !on; document.body.classList.toggle('intro', !!on); if (!on) { this.capEl.innerHTML = ''; this.capT = 0; } }
+  caption(who, text, radio = false, dur = 2.2) { this.capEl.className = 'cap' + (radio ? ' radio' : ''); this.capEl.innerHTML = `<b>${esc(who)}</b>${esc(text)}`; this.capT = dur; }
+
   update(v, dt, { toScreen, input, myId, mine }) {
+    if ((this.capT -= dt) <= 0 && this.capEl.innerHTML) this.capEl.innerHTML = '';
     this.drawBubbles(v, dt, toScreen);
     if ((this.bannerT -= dt) <= 0 && !this.bannerEl.hidden) { this.bannerEl.classList.remove('in'); if (this.bannerT < -0.4) this.bannerEl.hidden = true; }
     if ((this.toastT -= dt) <= 0) this.toastEl.hidden = true;

@@ -2,7 +2,8 @@
 // et tout le monde en personnages simples (boîtes et sphères) dessinés par lots (InstancedMesh). Rien n'est chargé : tout est fait dans le code.
 // La caméra plonge depuis le sud (le haut de l'écran est -z) et suit son chef.
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
-import { MAP, VAN, TRUCK, PLANTERS, CK, CS } from '../engine/sim.js';
+import { gltfLoader } from '../../shared/vendor/three/gltf-draco.js';
+import { MAP, VAN, TRUCK, PLANTERS, CK, CS, INTRO_T } from '../engine/sim.js';
 import { PLACARDS } from './textes.js';
 
 const nz = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
@@ -54,7 +55,11 @@ export function createScene(stage, { onLost } = {}) {
 
   const scene = new THREE.Scene();
   scene.background = canvasTex((g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#6f9ed6'); l.addColorStop(0.6, '#d6c6b4'); l.addColorStop(1, '#f2c79a'); g.fillStyle = l; g.fillRect(0, 0, w, h); }, 4, 128, false);
-  scene.fog = new THREE.Fog(0xd8c3ad, 45, 120);
+  scene.fog = new THREE.Fog(0xc9d3e0, 50, 130);
+  // textures photo (Poly Haven, CC0) : ciel, goudron, trottoirs, pavés ; voir tex/LISEZMOI.md
+  const texL = new THREE.TextureLoader();
+  const photo = (name, rx, ry, srgb = true) => { const t = texL.load('tex/' + name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  texL.load('tex/ciel.jpg', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; scene.background = t; });
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
   const hemi = new THREE.HemisphereLight(0xfff4e6, 0x5b5560, 1.25); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe2c0, 2.3); sun.castShadow = true;
@@ -65,14 +70,10 @@ export function createScene(stage, { onLost } = {}) {
   const box = (w, h, d, mat, x, y, z, parent = scene, shadow = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
 
   // ---------------------------------------------------------------- l'avenue
-  const asphalt = canvasTex((g, w, h) => { g.fillStyle = '#4a4c52'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2400, 0.12, 3); for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(0,0,0,.08)'; g.beginPath(); g.arc(nz(i * 4) * w, nz(i * 9) * h, 20 + nz(i) * 40, 0, 7); g.fill(); } });
-  asphalt.repeat.set(4, 14);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(24, 120), new THREE.MeshLambertMaterial({ map: asphalt }));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(24, 120), new THREE.MeshLambertMaterial({ map: photo('route.jpg', 4, 20), normalMap: photo('route_n.jpg', 4, 20, false), color: 0xb8b8bc }));
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -30); road.receiveShadow = true; scene.add(road);
-  const pave = canvasTex((g, w, h) => { g.fillStyle = '#b9b2a6'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,60,50,.35)'; g.lineWidth = 2; for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } for (let x = 0; x <= w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } speckle(g, w, h, 800, 0.08, 5); });
-  pave.repeat.set(2, 60);
   for (const s of [-1, 1]) {
-    const side = new THREE.Mesh(new THREE.BoxGeometry(5, 0.14, 120), new THREE.MeshLambertMaterial({ map: pave }));
+    const side = new THREE.Mesh(new THREE.BoxGeometry(5, 0.14, 120), new THREE.MeshLambertMaterial({ map: photo('trottoir.jpg', 2.5, 60), normalMap: photo('trottoir_n.jpg', 2.5, 60, false) }));
     side.position.set(s * 14.5, 0.07, -30); side.receiveShadow = true; scene.add(side);
     box(0.2, 0.16, 120, L(0xd8d2c6), s * 12.05, 0.08, -30, scene, false);
   }
@@ -80,7 +81,10 @@ export function createScene(stage, { onLost } = {}) {
   const marks = new THREE.Group(); scene.add(marks);
   const white = new THREE.MeshBasicMaterial({ color: 0xe8e6df }), yellow = new THREE.MeshBasicMaterial({ color: 0xf3c623 });
   const flat = (w, d, mat, x, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.012, z); marks.add(m); };
-  for (let z = -85; z < 20; z += 6) for (const x of [-4, 4]) flat(0.18, 3, white, x, z);
+  for (let z = -85; z < MAP.LINE_Z - 2; z += 6) for (const x of [-4, 4]) flat(0.18, 3, white, x, z);
+  // la place pavée derrière la ligne, jusqu'à la grille
+  { const d = MAP.GATE_Z + 7 - MAP.LINE_Z, pl = new THREE.Mesh(new THREE.PlaneGeometry(24, d), new THREE.MeshLambertMaterial({ map: photo('paves.jpg', 8, d / 3), normalMap: photo('paves_n.jpg', 8, d / 3, false) }));
+    pl.rotation.x = -Math.PI / 2; pl.position.set(0, 0.006, MAP.LINE_Z + d / 2); pl.receiveShadow = true; scene.add(pl); }
   for (let x = -11.5; x < 12; x += 1.4) flat(0.8, 0.22, yellow, x, MAP.LINE_Z);
   for (let x = -11; x < 11.5; x += 1.3) flat(0.65, 3.2, white, x, -12);
 
@@ -142,7 +146,7 @@ export function createScene(stage, { onLost } = {}) {
   box(VAN.w, 2.1, VAN.d, white2, 0, 1.45, 0, van); box(VAN.w + 0.02, 0.35, VAN.d * 0.98, blue, 0, 1.2, 0, van, false);
   box(VAN.w * 0.92, 0.7, 0.05, glass, 0, 2, -VAN.d / 2 - 0.01, van, false);
   for (const sx of [-1, 1]) box(0.05, 0.6, 1.2, glass, sx * (VAN.w / 2 + 0.01), 2, -VAN.d / 2 + 0.9, van, false);
-  box(1.2, 0.14, 0.3, blueL, 0, 2.58, -VAN.d / 2 + 0.6, van, false);
+  const vanBar = box(1.2, 0.14, 0.3, blueL, 0, 2.58, -VAN.d / 2 + 0.6, van, false);
   box(0.9, 1.6, 0.05, dark, 0.45, 1.3, VAN.d / 2 + 0.01, van, false); box(0.9, 1.6, 0.05, dark, -0.45, 1.3, VAN.d / 2 + 0.01, van, false);
   wheels(van, VAN.w, VAN.d);
   const vanRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.85, 40), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.0, depthWrite: false }));
@@ -160,6 +164,27 @@ export function createScene(stage, { onLost } = {}) {
   { const base = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.45, 0.35, 12), L(0x4b5260)); base.castShadow = true; turret.add(base);
     const n = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.3, 10), L(0x30343c)); n.rotation.x = Math.PI / 2; n.position.set(0, 0.2, 0.6); n.castShadow = true; turret.add(n); }
   // la jauge d'eau, au-dessus du camion, toujours face à la caméra
+  // ---------------------------------------------------------------- véhicules et décor en modèles (Kenney Car Kit, CC0 ; voir models/LISEZMOI.md)
+  // les boîtes dessinées plus haut restent en secours tant que les modèles ne sont pas chargés
+  const gl = gltfLoader();
+  const model = (name) => gl.loadAsync('models/' + name + '.glb').then((g) => { g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g.scene; });
+  const decor = new THREE.Group(); scene.add(decor);
+  const flashers = [];
+  const place = (m, x, z, yaw, k = 1.8) => { m.scale.setScalar(k); m.position.set(x, 0, z); m.rotation.y = yaw; decor.add(m); return m; };
+  const modelsReady = Promise.all([
+    model('van').then((m) => { for (const c of [...van.children]) if (c !== vanBar) c.visible = false; m.scale.set(1.75, 1.75, 2.15); m.rotation.y = Math.PI; van.add(m); vanBar.position.set(0, 2.42, -0.5); }),
+    model('truck-flat').then((m) => { for (const c of [...tbody.children]) if (c !== tank && c !== lightbar) c.visible = false; m.scale.set(1.75, 1.75, 2.3); tbody.add(m); tank.position.y = 2.0; tank.scale.set(0.85, 0.75, 0.85); tank.position.z = -1.2; lightbar.position.set(0, 2.3, 1.9); turret.position.set(0, 2.95, 0.2); }),
+    model('police').then((m) => { // deux voitures de police garées devant le grand bâtiment, gyrophares allumés
+      const a = place(m, -6, 25.5, 0.5), b = place(m.clone(), 6.5, 26, -0.6);
+      for (const car of [a, b]) { const bar = box(0.9, 0.12, 0.25, blueL, 0, 1.32, 0, car, false); flashers.push(bar); }
+    }),
+    model('cone').then((m) => { for (const [x, z] of [[-12.4, 8], [-12.4, 10], [12.4, 8], [12.4, 10], [-3, 19], [3, 19], [0, 19.5]]) place(m.clone(), x, z, 0, 1.6); }),
+    Promise.all(['sedan', 'taxi', 'hatchback-sports', 'suv'].map(model)).then((cars) => { // voitures garées au bout de l'avenue
+      let i = 0;
+      for (let z = -62; z > -90; z -= 6.5) for (const sx of [-1, 1]) { const m = cars[i++ % cars.length].clone(); place(m, sx * 13.6, z + (sx > 0 ? 2 : 0), sx > 0 ? Math.PI : 0, 1.7); }
+    }),
+  ]).catch((e) => { console.error('modèles', e); });
+
   const waterG = new THREE.Group(); scene.add(waterG);
   const wbGeo = new THREE.PlaneGeometry(2.4, 0.22); wbGeo.translate(1.2, 0, 0);
   const waterBar = new THREE.Mesh(wbGeo, new THREE.MeshBasicMaterial({ color: 0x4fc3ff, depthTest: false })); waterBar.renderOrder = 5; waterBar.position.x = -1.2;
@@ -327,6 +352,47 @@ export function createScene(stage, { onLost } = {}) {
     return a;
   }
 
+  // costume d'un manifestant : couleurs, chapeau, pancarte, mégaphone (tiré de son numéro : pareil chez tous)
+  function dress(c, an) {
+    const cas = c.k === CK.CAS;
+    const o = { walk: an.ph, sp: an.sp, top: cas ? '#17181c' : TOPS[c.v % TOPS.length], pants: cas ? '#22242a' : PANTS[c.v % PANTS.length], skin: cas ? '#202126' : SKIN[(c.v >> 1) % SKIN.length], y: c.y || 0 };
+    const look = nz(c.id * 7.13);
+    if (cas) o.mask = true;
+    else {
+      if (c.v % 3 === 0) { o.board = BOARDS[(c.v >> 2) % BOARDS.length]; o.slogan = c.id % PLACARDS.length; }
+      o.hat = look < 0.3 ? 0 : look < 0.48 ? 1 : look < 0.66 ? 2 : look < 0.86 ? 3 : 4;
+      o.hatc = o.hat === 4 ? AFRO[c.id % AFRO.length] : HATC[(c.id >> 1) % HATC.length];
+      if (!o.board && nz(c.id * 3.7) < 0.18) o.mega = true;
+    }
+    return o;
+  }
+
+  // ---------------------------------------------------------------- cinématique du début (le temps tau vient de l'application)
+  const CINE_VAN_Z = 10.5, DOOR = { x: 0, z: CINE_VAN_Z - VAN.d / 2 - 0.4 };
+  const FAKE = Array.from({ length: 46 }, (_, i) => ({ id: 900000 + i, k: CK.PAC, v: (nz(i * 9.3) * 16) | 0, x: (nz(i * 3.1) - 0.5) * 21, z0: -39 + nz(i * 5.7) * 12 }));
+  const TROLL = { id: 900999, k: CK.CAS, v: 3, z: -18 };
+  const gpPos = new THREE.Vector3(), gpLook = new THREE.Vector3(), cPos = new THREE.Vector3(), cLook = new THREE.Vector3(), lastCine = new THREE.Vector3(), lastLook = new THREE.Vector3();
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C2 = new THREE.Vector3(), D = new THREE.Vector3();
+  let blend = 0;
+  const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  function cineCam(tau, gp, gl) {
+    const vz = -62 + (CINE_VAN_Z + 62) * (1 - (1 - Math.min(1, tau / 5.9)) ** 2), L0 = MAP.LINE_Z;
+    if (tau < 2.4) { cPos.set(2.2, 2.0, vz - 7.5); cLook.set(0, 1.3, vz + 3); }
+    else if (tau < 5.9) { cPos.set(-10, 3.4, vz + 3 - (tau - 2.4) * 0.5); cLook.set(0, 1.3, vz - 1); }
+    else if (tau < 8.7) { const f = ease((tau - 5.9) / 2.8); cPos.lerpVectors(A.set(3.5, 3.4, L0 - 9), B.set(0, 4.8, L0 - 10.5), f); cLook.set(0, 1.2, L0 + 2); }
+    else if (tau < 11.3) { const f = ease((tau - 8.7) / 2.6); cPos.lerpVectors(A.set(0, 4.8, L0 - 10.5), B.set(0, 5, -10), f); cLook.lerpVectors(C2.set(0, 1.2, L0 + 2), D.set(0, 1.5, -26), f); }
+    else if (tau < 13.2) { const f = ease((tau - 11.3) / 0.45); cPos.lerpVectors(A.set(0, 5, -10), B.set(0.5, 1.9, TROLL.z + 3.4), f); cLook.lerpVectors(C2.set(0, 1.5, -26), D.set(0, 1.55, TROLL.z), f); }
+    else { const f = ease((tau - 13.2) / 1.8); cPos.lerpVectors(A.set(0.5, 1.9, TROLL.z + 3.4), gp, f); cLook.lerpVectors(C2.set(0, 1.55, TROLL.z), gl, f); }
+  }
+  // les CRS sautent du fourgon un par un ; null tant que ce n'est pas leur tour
+  function hop(i, x, z, tau) {
+    if (tau >= INTRO_T || tau > 8.6) return { x, z, y: 0 };
+    const t0 = 6.2 + i * 0.06;
+    if (tau < t0) return null;
+    const f = Math.min(1, (tau - t0) / 0.55);
+    return { x: DOOR.x + (x - DOOR.x) * f, z: DOOR.z + (z - DOOR.z) * f, y: Math.sin(Math.PI * f) * 1.1 };
+  }
+
   function frame(v, dt, ui = {}) {
     clock += dt;
     // caméra : sur mon chef (ou le camion), cadrée sur la largeur de l'avenue
@@ -338,9 +404,13 @@ export function createScene(stage, { onLost } = {}) {
     const Z = cam.zoom * (me && me.fl & 2 ? 1.25 : 1);
     cam.shake = Math.max(0, cam.shake - dt * 3);
     const sh = cam.shake * cam.shake * 0.4;
-    camera.position.set(cam.x + (Math.random() - 0.5) * sh, 15.5 * Z, cam.z + 15 * Z + (Math.random() - 0.5) * sh);
-    camera.lookAt(cam.x, 0, cam.z - 8);
-    sun.position.set(cam.x - 14, 30, cam.z + 10); sun.target.position.set(cam.x, 0, cam.z - 6);
+    const intro = v.ph === 'intro', tau = intro ? ui.tau || 0 : INTRO_T;
+    gpPos.set(cam.x + (Math.random() - 0.5) * sh, 15.5 * Z, cam.z + 15 * Z + (Math.random() - 0.5) * sh); gpLook.set(cam.x, 0, cam.z - 8);
+    if (intro) { cineCam(tau, gpPos, gpLook); camera.position.copy(cPos); camera.lookAt(cLook); lastCine.copy(cPos); lastLook.copy(cLook); blend = 1; }
+    else if (blend > 0) { blend = Math.max(0, blend - dt * 1.6); const f = blend * blend; camera.position.lerpVectors(gpPos, lastCine, f); cLook.lerpVectors(gpLook, lastLook, f); camera.lookAt(cLook); }
+    else { camera.position.copy(gpPos); camera.lookAt(gpLook); }
+    const sx = intro ? cLook.x : cam.x, sz = intro ? cLook.z + 4 : cam.z;
+    sun.position.set(sx - 14, 30, sz + 10); sun.target.position.set(sx, 0, sz - 6);
 
     // véhicules
     const T = v.tr;
@@ -355,18 +425,27 @@ export function createScene(stage, { onLost } = {}) {
       for (let i = 0; i < 14; i++) { const a = T.aim + (Math.random() - 0.5) * 0.16, s = 13 + Math.random() * 4; emit(ox, 2.75, oz, Math.sin(a) * s, 2.5 + Math.random() * 1.5, Math.cos(a) * s, 0.75, Math.random() < 0.5 ? '#bfe9ff' : '#ffffff'); }
     }
     vanRing.material.opacity = ui.carrying ? 0.6 + 0.3 * Math.sin(clock * 6) : 0;
+    // le fourgon de la cinématique : il descend l'avenue sirène hurlante, pile derrière la ligne, puis retourne à sa place
+    if (intro && tau < 8.6) {
+      const f = Math.min(1, tau / 5.9), z = -62 + (CINE_VAN_Z + 62) * (1 - (1 - f) * (1 - f));
+      van.position.set(0, 0, z); van.rotation.set(tau > 5.9 && tau < 6.5 ? Math.sin((tau - 5.9) * 16) * 0.05 * (6.5 - tau) : 0, Math.PI, 0);
+      vanBar.material = Math.sin(clock * 14) > 0 ? red : blueL;
+      if (tau < 5.9 && Math.random() < 0.6) emit(Math.random() - 0.5, 0.25, z - VAN.d / 2, (Math.random() - 0.5) * 2, 0.6, -3, 0.5, '#9a958e');
+    } else { van.position.set(VAN.x, 0, VAN.z); van.rotation.set(0, 0, 0); vanBar.material = blueL; }
 
     // les chefs
     const byId = new Map();
     for (const p of v.players) byId.set(p.id, p);
     const seenR = new Set();
+    let hopI = 0;
     for (const p of v.players) {
       const inTruck = p.fl & 2;
       const r = ringFor(p.id, p.color); seenR.add(p.id);
       r.visible = !inTruck; r.position.set(p.x, 0.03, p.z); r.scale.setScalar(p.me ? 1.15 + 0.06 * Math.sin(clock * 4) : 1);
       if (inTruck) continue;
-      const a = phaseOf('p' + p.id, p.x, p.z, dt), stun = p.fl & 1;
-      figure(p.x, p.z, p.yaw, { walk: a.ph, sp: a.sp, top: POL.top, pants: POL.pants, skin: POL.skin, helmet: p.color, band: p.color, shield: true, baton: true,
+      const h = hop(hopI++, p.x, p.z, tau); if (!h) { r.visible = false; continue; } if (h.y > 0) r.visible = false;
+      const a = phaseOf('p' + p.id, h.x, h.z, dt), stun = p.fl & 1;
+      figure(h.x, h.z, intro ? Math.PI : p.yaw, { y: h.y, walk: a.ph, sp: a.sp, top: POL.top, pants: POL.pants, skin: POL.skin, helmet: p.color, band: p.color, shield: true, baton: true,
         act: p.fl & 64 ? 1 : 0, push: p.fl & 32 ? 1 : 0, tilt: stun ? 0.5 : 0 });
       if (stun) for (let i = 0; i < 3; i++) starAt(p.x, 2.05, p.z, i);
     }
@@ -375,8 +454,9 @@ export function createScene(stage, { onLost } = {}) {
     let sr = 0;
     for (const a of v.agents) {
       const p = byId.get(a.owner), color = p ? p.color : '#888888';
-      const an = phaseOf(a.id, a.x, a.z, dt), stun = a.st & 1;
-      figure(a.x, a.z, a.yaw, { walk: an.ph, sp: an.sp, top: POL.top, pants: POL.pants, skin: POL.skin, helmet: POL.helm, band: color, shield: !stun, tilt: stun ? 1.2 : a.st & 2 ? 0.25 : 0, y: stun ? 0.12 : 0, push: a.st & 2 ? 1 : 0 });
+      const h = hop(hopI++, a.x, a.z, tau); if (!h) continue;
+      const an = phaseOf(a.id, h.x, h.z, dt), stun = a.st & 1;
+      figure(h.x, h.z, intro ? Math.PI : a.yaw, { walk: an.ph, sp: an.sp, top: POL.top, pants: POL.pants, skin: POL.skin, helmet: POL.helm, band: color, shield: !stun, tilt: stun ? 1.2 : a.st & 2 ? 0.25 : 0, y: stun ? 0.12 : h.y, push: a.st & 2 ? 1 : 0 });
       if (stun) for (let i = 0; i < 3; i++) starAt(a.x, 0.9, a.z + 0.4, i);
       if (sr < 120) { M.makeRotationX(-Math.PI / 2).setPosition(a.x, 0.025, a.z); smallRing.setMatrixAt(sr, M); smallRing.setColorAt(sr, col.set(color)); sr++; }
     }
@@ -385,15 +465,7 @@ export function createScene(stage, { onLost } = {}) {
     let dm = 0;
     for (const c of v.crowd) {
       const an = phaseOf(c.id, c.x, c.z, dt), cas = c.k === CK.CAS;
-      const o = { walk: an.ph, sp: an.sp, top: cas ? '#17181c' : TOPS[c.v % TOPS.length], pants: cas ? '#22242a' : PANTS[c.v % PANTS.length], skin: cas ? '#202126' : SKIN[(c.v >> 1) % SKIN.length], y: c.y || 0 };
-      const look = nz(c.id * 7.13);
-      if (cas) o.mask = true;
-      else {
-        if (c.v % 3 === 0) { o.board = BOARDS[(c.v >> 2) % BOARDS.length]; o.slogan = c.id % PLACARDS.length; }
-        o.hat = look < 0.3 ? 0 : look < 0.48 ? 1 : look < 0.66 ? 2 : look < 0.86 ? 3 : 4;
-        o.hatc = o.hat === 4 ? AFRO[c.id % AFRO.length] : HATC[(c.id >> 1) % HATC.length];
-        if (!o.board && nz(c.id * 3.7) < 0.18) o.mega = true;
-      }
+      const o = dress(c, an);
       // en l'air : ça tourne, ça gigote
       if (o.y > 0.05) { an.spin = (an.spin || 0) + dt * 11; o.tilt = -an.spin; o.flail = true; o.sp = 1; o.walk = clock * 25; o.board = null; } else an.spin = 0;
       if (c.st === CS.DOWN && o.y <= 0.05) { o.tilt = -1.45; o.y = 0.18; o.sp = 0; o.board = null; if (dm < 60) { M.makeRotationX(-Math.PI / 2).setPosition(c.x, 0.03, c.z); M.scale(v3.set(1 + 0.12 * Math.sin(clock * 6), 1 + 0.12 * Math.sin(clock * 6), 1)); downMark.setMatrixAt(dm++, M); } }
@@ -403,6 +475,17 @@ export function createScene(stage, { onLost } = {}) {
       if (c.gas && !cas) o.act = 0.7;
       figure(c.x, c.z, c.yaw, o);
       if (c.gas && Math.random() < dt * 3) emit(c.x, 1.7, c.z, 0, 1, 0, 0.5, '#9fd7ff');
+    }
+    // la foule de la cinématique (du décor, pas du moteur) et son casseur qui nargue la caméra
+    if (intro && tau > 8.4) {
+      for (const f of FAKE) {
+        const z = f.z0 + tau * 0.55, an = phaseOf(f.id, f.x, z, dt), o = dress(f, an);
+        if (tau > 8.7 && f.id % 4 === 0) o.act = 0.6 + 0.4 * Math.sin(clock * 6 + f.id);
+        figure(f.x, z, 0, o);
+      }
+      const an = phaseOf(TROLL.id, 0, TROLL.z, dt), o = dress(TROLL, an);
+      o.flail = tau > 11.3; o.y = tau > 11.3 ? Math.abs(Math.sin(clock * 9)) * 0.25 : 0;
+      figure(0, TROLL.z, Math.sin(clock * 5) * 0.3, o);
     }
     downMark.count = dm; downMark.instanceMatrix.needsUpdate = true;
     flushParts();
@@ -435,9 +518,10 @@ export function createScene(stage, { onLost } = {}) {
     // viseur : le cône de poussée devant moi, le cercle de la grenade à la souris
     if (me && !(me.fl & 2)) { aimCone.visible = true; aimCone.position.set(me.x, 0.04, me.z); aimCone.rotation.z = me.yaw - Math.PI / 2; aimCone.material.opacity = me.fl & 32 ? 0.4 : 0.14; }
     else aimCone.visible = false;
-    if (ui.reticle && me && !(me.fl & 2) && me.gas > 0) { reticle.visible = true; reticle.position.set(ui.reticle.x, 0.05, ui.reticle.z); }
+    if (!intro && ui.reticle && me && !(me.fl & 2) && me.gas > 0) { reticle.visible = true; reticle.position.set(ui.reticle.x, 0.05, ui.reticle.z); }
     else reticle.visible = false;
     for (const f of flags) f.rotation.y = Math.sin(clock * 2) * 0.1;
+    for (let i = 0; i < flashers.length; i++) flashers[i].material = Math.sin(clock * 9 + i * 1.7) > 0 ? red : blueL;
     renderer.render(scene, camera);
   }
   let starN = 0;
@@ -475,5 +559,5 @@ export function createScene(stage, { onLost } = {}) {
     renderer.domElement.remove();
   }
 
-  return { frame, fx, toScreen, groundAt, dispose, setQuality, get quality() { return quality; }, ready: Promise.resolve() };
+  return { frame, fx, toScreen, groundAt, dispose, setQuality, get quality() { return quality; }, ready: modelsReady.then(() => {}) };
 }

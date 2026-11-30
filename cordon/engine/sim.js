@@ -26,6 +26,7 @@ export const CHANT_N = 10, TAUNT_N = 8; // slogans scandés et provocations : le
 const R = { chef: 0.45, agent: 0.5, crowd: 0.38 };
 const BASE_AGENTS = 4, MAX_AGENTS = 8;
 const BREAK_T = 25, COUNT_T = 3;
+export const INTRO_T = 15; // la cinématique du début : même durée chez tous, l'hôte la tient (phase 'intro')
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 const fwd = (yaw) => [Math.sin(yaw), Math.cos(yaw)];
@@ -98,7 +99,9 @@ export class Sim {
 
   setInput(id, inp) { const p = this.players.get(id); if (p) p.inp = inp; }
 
-  start() { this.ph = 'count'; this.pt = COUNT_T; this.wave = 0; this.ev({ e: 'start' }); }
+  start({ intro = false } = {}) { this.ph = intro ? 'intro' : 'count'; this.pt = intro ? INTRO_T : COUNT_T; this.wave = 0; this.ev({ e: 'start', intro }); }
+  // n'importe quel joueur peut passer la cinématique : tout le monde enchaîne sur le décompte
+  skipIntro() { if (this.ph === 'intro') { this.ph = 'count'; this.pt = COUNT_T; this.ev({ e: 'skip' }); } }
 
   // ------------------------------------------------------------------ boutique
   buy(id, key) {
@@ -139,6 +142,7 @@ export class Sim {
   step(dt = DT) {
     this.t += dt;
     if (this.ph === 'over' || this.ph === 'wait') return;
+    if (this.ph === 'intro') { this.pt -= dt; if (this.pt <= 0) { this.ph = 'count'; this.pt = COUNT_T; } return; }
     if (this.ph === 'count') { this.pt -= dt; this.stepPlayers(dt); this.stepAgents(dt); this.collide(); if (this.pt <= 0) this.startWave(); return; }
     if (this.ph === 'break') {
       this.pt -= dt;

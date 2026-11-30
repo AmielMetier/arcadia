@@ -3,6 +3,8 @@
 ## 5.182 — 30 novembre 2026
 - **CRS vs Manifs** — Nouveau jeu d'humour : ta section de CRS tient l'avenue face à une manif qui grossit à chaque vague, seul ou jusqu'à 4 (et des chefs IA pour compléter).
   - Ils réclament la sieste pour tous, des croissants et la fin du lundi : pancartes, chapeaux, perruques de clown, slogans scandés en bulles et casseurs cagoulés qui provoquent.
+  - Une cinématique ouvre la partie : le fourgon déboule sirène hurlante, la radio annonce une manif… pour la sieste, la section saute du fourgon et un casseur nargue la caméra (bouton Passer).
+  - Décor soigné : goudron, trottoirs et place pavée en textures photo, vrai ciel, fourgon, camion à eau et voitures de police en 3D.
   - Un coup de bouclier, une charge ou le camion à eau, et les manifestants partent en vol plané (en criant).
   - Bruitages de dessin animé : boing des boucliers, bonk de la matraque, sifflet à coulisse, trombone triste des bavures, corne de brume, fumigène qui fait pfffrt, et une fanfare qui s'emballe avec la tension.
   - Quatre formations, tenir la position, charger ; embarque les casseurs au fourgon, mais pas de bavure sur les pacifiques.

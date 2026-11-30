@@ -69,16 +69,24 @@ export class Sfx {
 
   // ---------------------------------------------------------------- voix qui baragouinent
   // pitch : hauteur de la voix (Hz) ; rate : durée d'une syllabe ; up : la fin monte (exclamation)
-  voice(text, { pitch = 220, rate = 0.13, vol = 0.22, at = 0, up = true, out, wobble = 0.06, pan = 0 } = {}) {
+  voice(text, { pitch = 220, rate = 0.13, vol = 0.22, at = 0, up = true, out, wobble = 0.06, pan = 0, radio = false, max = 14 } = {}) {
     const c = this.ctx; if (!c) return;
-    const syl = syllables(text).slice(0, 14);
+    const syl = syllables(text).slice(0, max);
     let t = c.currentTime + at;
     const dest = c.createGain(); dest.gain.value = vol;
-    if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; dest.connect(p).connect(out || this.fx); } else dest.connect(out || this.fx);
+    let sink = out || this.fx;
+    if (radio) { // talkie-walkie : bande étroite, saturation, grésillement
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 1.6;
+      const ws = c.createWaveShaper(), k = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; k[i] = Math.tanh(x * 4); } ws.curve = k;
+      bp.connect(ws).connect(sink); sink = bp;
+      this.nz(t, 0.12, 0.25, { f: 3000, q: 0.5, out: this.fx }); this.osc('sine', 1400, t, 0.05, 0.06);
+    }
+    if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; dest.connect(p).connect(sink); } else dest.connect(sink);
     syl.forEach((s, i) => {
       const last = i === syl.length - 1, dur = rate * (last ? 1.7 : 0.85 + Math.random() * 0.3);
       const f0 = pitch * (1 + (Math.random() - 0.5) * wobble * 2) * (last && up ? 1.25 : 1);
       if (s.c) this.nz(t, 0.04, 0.5, { f: /[sfchz]/.test(s.c) ? 4500 : 1800, q: 1.2, out: dest });
+      if (radio && Math.random() < 0.3) this.nz(t, 0.03, 0.15, { f: 5000, q: 0.5, out: this.fx });
       const o = c.createOscillator(); o.type = 'sawtooth';
       o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * (last && up ? 1.15 : 0.95), t + dur);
       const g = c.createGain(); this.env(g, t + 0.01, 0.025, 1, dur);
@@ -175,6 +183,13 @@ export class Sfx {
       case 'click': this.osc('triangle', 700, t, 0.05, 0.12); break;
       case 'over': this.play('bavure'); this.airhorn(t + 1.6, 1.2, 0.7); break;
       case 'tick': this.osc('square', 1000, t, 0.06, 0.1); break;
+      case 'screech': // coup de frein
+        this.osc('sawtooth', 2300, t, 0.9, 0.07, { to: 1700, vib: 90, vibF: 23 }); this.nz(t, 0.9, 0.3, { f: 2600, q: 4, to: 1500 });
+        break;
+      case 'slam': this.osc('sine', 85, t, 0.2, 0.6, { to: 45 }); this.nz(t, 0.12, 0.5, { f: 600, type: 'lowpass' }); this.nz(t + 0.01, 0.04, 0.3, { f: 3200, q: 4 }); break;
+      case 'engine': this.osc('sawtooth', 55, t, 5.6, 0.12, { to: 38, vib: 6, vibF: 24 }); this.osc('square', 82, t, 5.6, 0.04, { to: 60, vib: 5, vibF: 31 }); break;
+      case 'hopBoing': this.osc('sine', 300 + Math.random() * 200, t, 0.22, 0.18 * v, { to: 700, vib: 50, vibF: 25, curve: 'lin' }); break;
+      case 'stampHorn': this.airhorn(t, 0.2, 0.6); this.airhorn(t + 0.28, 0.9, 0.6); this.osc('sine', 60, t, 0.4, 0.6, { to: 35 }); break;
       case 'vuvu': this.vuvuzela(t, 0.6 + Math.random() * 0.8, 0.05 * v); break;
     }
   }
@@ -199,13 +214,13 @@ export class Sfx {
   }
 
   // ---------------------------------------------------------------- ambiance et fanfare
-  update(dt, { crowd = 0, near = 0, water = 0, gas = 0, siren = 0, tension = 0, wave = false }) {
+  update(dt, { crowd = 0, near = 0, water = 0, gas = 0, siren = 0, tension = 0, wave = false, sirenVol = 0.03 }) {
     const c = this.ctx; if (!c) return;
     const t = c.currentTime, set = (p, v, tc = 0.25) => p.setTargetAtTime(v, t, tc);
     const loud = Math.min(1, crowd / 60) * 0.07 + Math.min(1, near / 20) * 0.12;
     set(this.crowd.g.gain, loud); set(this.crowd2.g.gain, loud * 0.35 * (0.6 + 0.4 * Math.sin(t * 1.7)));
     set(this.water.g.gain, water ? 0.16 : 0, 0.05); set(this.hiss.g.gain, Math.min(0.06, gas * 0.025));
-    set(this.sirG.gain, siren ? 0.03 : 0, 0.1); this.sir.frequency.setTargetAtTime(Math.sin(t * 2.6) > 0 ? 660 : 880, t, 0.02);
+    set(this.sirG.gain, siren ? sirenVol : 0, 0.1); this.sir.frequency.setTargetAtTime(Math.sin(t * 2.6) > 0 ? 660 : 880, t, 0.02);
     if (wave && crowd > 5 && (this.vuvu -= dt) <= 0) { this.vuvu = 3 + Math.random() * 6; this.play('vuvu', { vol: Math.min(1, crowd / 30) }); }
     if (!wave) { this.next = t + 0.3; return; }
     // fanfare : tuba sur 1 et 3, caisse claire sur 2 et 4, kazoo qui improvise ; ça presse quand la tension monte

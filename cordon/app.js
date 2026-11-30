@@ -2,7 +2,7 @@
 // L'hôte fait tourner le moteur à 60 Hz et diffuse un instantané compact 15 fois par seconde (et l'état complet toutes les 3 s,
 // pour qu'un nouvel hôte puisse reprendre) ; les invités envoient leurs commandes (30 Hz) et affichent tout ~120 ms en retard, interpolé.
 // ?lag=150 simule 150 ms d'aller-retour · ?debug expose __cordon · ?autostart · ?seed · ?bots=0..3 · ?wave=n (commencer plus loin).
-import { Sim, DT, CK, CS, PF, VAN } from './engine/sim.js';
+import { Sim, DT, CK, CS, PF, VAN, INTRO_T } from './engine/sim.js';
 import { makeBot, botInput } from './engine/bots.js';
 import { createScene } from './view/scene.js';
 import { Input } from './input.js';
@@ -38,8 +38,8 @@ let scene = null;
 try { scene = createScene($('#stage'), { onLost: () => hud.toast('Affichage 3D interrompu : recharge la page', 6) }); }
 catch (e) { console.error(e); }
 const input = new Input(document.body, {
-  menu: () => toggleMenu(), mute: () => { sfx.unlock(); DDVolume.toggle(); }, unlock: () => sfx.unlock(),
-  enter: () => { const b = $('#btnGo') || $('#btnAgain'); if (b) b.click(); },
+  menu: () => (S.inIntro ? skipIntro() : toggleMenu()), mute: () => { sfx.unlock(); DDVolume.toggle(); }, unlock: () => sfx.unlock(),
+  enter: () => { if (S.inIntro) { skipIntro(); return; } const b = $('#btnGo') || $('#btnAgain'); if (b) b.click(); },
   order: () => sfx.play('order'),
 });
 input.bindTouchButtons($('#tbtns'));
@@ -68,6 +68,7 @@ const SETTINGS = {
 $('#btnSet').innerHTML = DDVolume.ICON;
 DDVolume.panel($('#btnSet'), SETTINGS);
 input.listen($('#btnMenu'), 'click', () => toggleMenu());
+input.listen($('#btnSkip'), 'click', () => skipIntro());
 input.listen(document, 'visibilitychange', () => { if (document.hidden && S.role === 'solo' && S.sim && !S.menu && !S.endShown && !S.lobby && !QS.has('debug')) toggleMenu(); });
 
 let raf = 0;
@@ -154,7 +155,7 @@ function startRun() {
     const p = sim.addPlayer({ id: -1 - i, name: BOT_NAMES[i], color: PALETTE[(sim.players.size) % PALETTE.length] });
     p.bot = true; S.bots.push(makeBot(sim, p, S.cfg.level));
   }
-  sim.start();
+  sim.start({ intro: !QS.has('nointro') });
   if (dbg && +QS.get('wave') > 1) { sim.wave = +QS.get('wave') - 1; sim.credits = 100 * sim.wave; }
   S.sim = sim; S.runId = Date.now(); S.lobby = false; S.endShown = false; S.reported = false; S.netEv = []; S.acc = 0; S.tick = 0; S.sentOver = false; S.dumpT = 0;
   hud.clearTags(); hideScreen(); sfx.play('whistle');
@@ -249,6 +250,7 @@ function onMsg(from, m) {
     else if (m.t === 'i' && S.sim) S.sim.setInput(from, cleanInput(m)); // `from` vient du Hub : seule identité fiable
     else if (m.t === 'buy' && S.sim && typeof m.k === 'string') S.sim.buy(from, m.k);
     else if (m.t === 'rdy' && S.sim) S.sim.setReady(from, !!m.on);
+    else if (m.t === 'skip' && S.sim) S.sim.skipIntro();
     return;
   }
   if (from !== H.info.hostId) return;
@@ -385,6 +387,34 @@ function showEnd(reason) {
   const again = $('#btnAgain'); if (again) { again.onclick = () => startRun(); again.focus({ preventScroll: true }); }
   const ex = $('#btnExit'); if (ex) ex.onclick = exitToLobby;
 }
+// ------------------------------------------------------------------ cinématique du début
+// L'hôte tient la phase 'intro' (même durée chez tous) ; chacun déroule sa mise en scène sur une horloge lissée (S.tau).
+function skipIntro() { if (!S.inIntro) return; if (S.role === 'guest') send('host', { t: 'skip' }); else if (S.sim) S.sim.skipIntro(); }
+const chefName = () => (S.view && S.view.me ? S.view.me.name : 'Chef');
+const CUES = [
+  [0.05, () => { sfx.play('engine'); }],
+  [0.5, () => { hud.caption('PC Opérationnel', 'PC à toutes les sections, vous me recevez ?', true, 1.9); sfx.voice('PC à toutes les sections, vous me recevez', { pitch: 140, rate: 0.085, vol: 0.5, radio: true }); }],
+  [2.4, () => { hud.caption(chefName(), 'Cinq sur cinq ! C\'est quoi le problème ?', true, 1.6); sfx.voice('Cinq sur cinq, c\'est quoi le problème', { pitch: 110, rate: 0.085, vol: 0.5, radio: true }); }],
+  [4.0, () => { hud.caption('PC Opérationnel', 'Une manif sur l\'avenue… Ils réclament… la sieste ?!', true, 2); sfx.voice('Une manif sur l\'avenue, ils réclament la sieste', { pitch: 150, rate: 0.085, vol: 0.5, radio: true }); }],
+  [5.55, () => sfx.play('screech')],
+  [6.15, () => { sfx.play('slam'); hud.caption(chefName(), 'Allez, allez ! Tout le monde dehors !', false, 2); sfx.voice('Allez allez, tout le monde dehors', { pitch: 105, rate: 0.09, vol: 0.55 }); }],
+  [6.5, () => sfx.play('hopBoing')], [6.8, () => sfx.play('hopBoing')], [7.1, () => sfx.play('hopBoing')], [7.4, () => sfx.play('hopBoing')], [7.7, () => sfx.play('squeak')],
+  [8.1, () => { hud.caption(chefName(), 'En position !', false, 1.2); sfx.voice('En position', { pitch: 100, rate: 0.1, vol: 0.6 }); sfx.play('whistle'); }],
+  [8.9, () => { hud.caption('La foule', 'SIES-TE ! SIES-TE ! SIES-TE !', false, 2); sfx.chant('SIES-TE ! SIES-TE ! SIES-TE !', 40, 1); }],
+  [10.3, () => { hud.caption('La foule', 'ET UN, ET DEUX, ET TROIS CROISSANTS !', false, 1.6); sfx.chant('ET UN, ET DEUX, ET TROIS CROISSANTS', 40, 1); sfx.play('vuvu'); }],
+  [11.45, () => { hud.caption('Le casseur', 'Nananère ! Même pas peur !', false, 1.7); sfx.voice('Na na nè re, même pas peur', { pitch: 330, rate: 0.09, vol: 0.55 }); sfx.kazoo(523, sfx.t + 0.05, 0.12, 0.12); sfx.kazoo(440, sfx.t + 0.2, 0.25, 0.12); }],
+  [13.1, () => { hud.banner('CRS VS MANIFS<small>Tenez la ligne !</small>', 1.8, 'stamp'); sfx.play('stampHorn'); scene && scene.fx.shake(0.8); }],
+];
+function cineStep(view, dt) {
+  if (view.ph === 'intro') {
+    const target = INTRO_T - view.pt;
+    if (!S.inIntro) { S.inIntro = true; S.tau = target; S.cue = 0; hud.cine(true); while (S.cue < CUES.length && CUES[S.cue][0] < S.tau - 0.3) S.cue++; }
+    S.tau += dt;
+    if (Math.abs(S.tau - target) > 0.35) S.tau = target;
+    while (S.cue < CUES.length && CUES[S.cue][0] <= S.tau) { try { CUES[S.cue][1](); } catch (e) { console.error(e); } S.cue++; }
+  } else if (S.inIntro) { S.inIntro = false; hud.cine(false); }
+}
+
 function toggleMenu() {
   if (S.lobby || S.endShown) return;
   S.menu = !S.menu;
@@ -448,8 +478,9 @@ function step(dt) {
     const dx = Math.max(0, Math.abs(me.x - VAN.x) - VAN.w / 2), dz = Math.max(0, Math.abs(me.z - VAN.z) - VAN.d / 2);
     mine.nearVan = Math.hypot(dx, dz) < 1.8;
   }
-  if (scene) scene.frame(view, dt, { carrying: me && me.fl & PF.CARRY, reticle: input.mode === 'keys' && aimPt && me ? aimPt : null });
+  cineStep(view, dt);
+  if (scene) scene.frame(view, dt, { tau: S.tau, carrying: me && me.fl & PF.CARRY, reticle: input.mode === 'keys' && aimPt && me ? aimPt : null });
   hud.update(view, dt, { toScreen: scene ? scene.toScreen : () => ({ x: 0, y: 0 }), input, myId: S.myId, mine });
   let near = 0; if (me) for (const c of view.crowd) if (Math.hypot(c.x - me.x, c.z - me.z) < 12) near++;
-  sfx.update(dt, { crowd: view.crowd.length, near, water: view.tr.spray, gas: view.gas.filter((g) => g.t > 0).length, siren: view.tr.driver != null && view.ph === 'wave', tension: view.ten, wave: view.ph === 'wave' });
+  sfx.update(dt, { crowd: view.crowd.length, near, water: view.tr.spray, gas: view.gas.filter((g) => g.t > 0).length, siren: (view.tr.driver != null && view.ph === 'wave') || (S.inIntro && S.tau < 6), sirenVol: S.inIntro ? 0.08 : 0.03, tension: view.ten, wave: view.ph === 'wave' });
 }

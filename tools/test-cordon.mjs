@@ -1,5 +1,5 @@
 // CRS vs Manifs — tests du moteur (sans DOM) : node tools/test-cordon.mjs
-import { Sim, DT, MAP, VAN, CK, CS, formSlots, waveMix, shopCost, SHOP_KEYS } from '../cordon/engine/sim.js';
+import { Sim, DT, MAP, VAN, CK, CS, INTRO_T, formSlots, waveMix, shopCost, SHOP_KEYS } from '../cordon/engine/sim.js';
 import { makeBot, botInput } from '../cordon/engine/bots.js';
 
 let fails = 0, n = 0;
@@ -23,6 +23,21 @@ section('départ et vague 1');
   run(sim, 5);
   ok(sim.crowd.length > 0, 'la foule arrive');
   ok(sim.agents.every((a) => Math.hypot(a.x - p.x, a.z - p.z) < 4), 'les agents suivent leur chef');
+}
+
+section('cinématique');
+{
+  const sim = new Sim({ seed: 7 });
+  sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
+  sim.start({ intro: true });
+  ok(sim.ph === 'intro' && sim.pt === INTRO_T, 'la partie commence par la cinématique');
+  run(sim, INTRO_T - 1);
+  ok(sim.ph === 'intro' && sim.crowd.length === 0, 'personne ne bouge pendant la cinématique');
+  run(sim, 1.2);
+  ok(sim.ph === 'count', 'puis le décompte');
+  const s2 = new Sim({ seed: 7 }); s2.addPlayer({ id: 1, name: 'A', color: '#f00' }); s2.start({ intro: true }); run(s2, 2);
+  s2.skipIntro();
+  ok(s2.ph === 'count' && s2.drainEvents().some((e) => e.e === 'skip'), 'on peut la passer');
 }
 
 section('poussée, matraque, interpellation');
