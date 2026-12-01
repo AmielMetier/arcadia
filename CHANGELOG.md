@@ -1,5 +1,8 @@
 # Journal des versions — Arcadia
 
+## 5.184 — 1er décembre 2026
+- **Pokémon Odyssée 4.1 — Finitions Acte 4 (Terres du Sud)** — Ajout des 11 bustes HD manquants (Margot, Aurèle, Morgane, Gaspard, Ferdinand, Lilas, Corbin, Pierre, Sylas, Ariane et Nox) dans le registre des portraits (`SPRITES.bustes`) et mise à jour des versions Odyssée (`4.1`) et Hub (`5.184`) à la suite de l'Acte 4.
+
 ## 5.183 — 30 novembre 2026
 - **CRS vs Manifs** — Plus nerveux, plus simple à tenir en main, et plus fluide à plusieurs.
   - Ta section reste face à la foule : la souris ne fait plus tourner tes agents, seulement ton chef.
