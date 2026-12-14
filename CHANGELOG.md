@@ -1,5 +1,13 @@
 # Journal des versions — Arcadia
 
+## 5.185 — 14 décembre 2026
+- **Crue** — Nouveau jeu : un tower defense où l'ennemi est une vraie inondation, seul ou jusqu'à quatre en coop.
+  - L'eau dévale la vallée, remplit les creux et cherche la moindre brèche jusqu'au village.
+  - Le courant ronge les berges : une tour posée au bord d'un torrent finit par tomber avec elle.
+  - Quatre tours à améliorer (digue, pompe, brasier, givre) et trois pouvoirs : Boule de feu, Mur de glace et Reflux, qui renvoie l'eau vers les sources.
+  - Trois cartes, trois difficultés, une campagne de 12 vagues (orages et ruptures de barrage compris) ou un mode sans fin.
+  - À plusieurs, la caisse est commune et on voit où vise chacun.
+
 ## 5.184 — 1er décembre 2026
 - **Pokémon Odyssée 4.1 — Finitions Acte 4 (Terres du Sud)** — Ajout des 11 bustes HD manquants (Margot, Aurèle, Morgane, Gaspard, Ferdinand, Lilas, Corbin, Pierre, Sylas, Ariane et Nox) dans le registre des portraits (`SPRITES.bustes`) et mise à jour des versions Odyssée (`4.1`) et Hub (`5.184`) à la suite de l'Acte 4.
 
