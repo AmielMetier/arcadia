@@ -412,6 +412,18 @@
         "EXP_PEER_LEFT_MIDGAME : un chef quitte pendant une vague (sa section disparaît, les autres continuent)",
         "EXP_HOST_MIGRATION_RESET : changement d'hôte pendant la partie (reprise au dernier état complet)"
       ]
+    },
+    {
+      "id": "crue",
+      "title": "Crue",
+      "maxPlayers": 4,
+      "engine": "Canvas 2D + Web Audio (eau simulée sur une grille, tout dessiné dans le code)",
+      "crashReasons": [
+        "Contexte audio refusé ou suspendu par le navigateur avant le premier clic"
+      ],
+      "expulsionReasons": [
+        "EXP_HOST_MIGRATION_RESET : changement d'hôte pendant la partie (le nouvel hôte reprend sa copie de la vallée)"
+      ]
     }
   ]
 }

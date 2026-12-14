@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Crue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="crue.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" hidden>
+  <div class="top">
+    <div class="pill" id="wave">Vague 0</div>
+    <div class="pill" id="timer"></div>
+    <div class="hp" title="Le village"><i id="hpBar"></i><span id="hpTxt">100</span></div>
+    <div class="pill gold" id="money" title="Pièces (caisse commune)">0</div>
+    <span class="grow"></span>
+    <button class="btn small" id="btnSkip" title="Lancer la vague tout de suite (Espace) : les secondes gagnées rapportent des pièces">Vague suivante <kbd>␣</kbd></button>
+    <button class="icon" id="btnSpeed" title="Vitesse (solo)" hidden>×1</button>
+    <button class="icon" id="btnSet" title="Réglages" aria-label="Réglages"></button>
+    <button class="icon" id="btnMenu" title="Menu (Échap)" aria-label="Menu">☰</button>
+  </div>
+  <div class="bar" id="bar"></div>
+  <div class="panel" id="panel" hidden></div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+</div>
+
+<div id="screen" class="screen"></div>
+
+<script src="../shared/logger.js"></script>
+<script src="../shared/bridge.js"></script>
+<script src="../shared/volume.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
