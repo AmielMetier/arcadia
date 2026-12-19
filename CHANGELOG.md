@@ -1,5 +1,14 @@
 # Journal des versions — Arcadia
 
+## 5.186 — 18 décembre 2026
+- **Crue** — le jeu change du tout au tout : la crue envoie maintenant ses créatures vers le village.
+  - Six créatures : gouttes, anguilles rapides, crabes à carapace, méduses volantes, golems de vase qui se divisent, et le kraken.
+  - Sept tours avec trois niveaux chacune : pompe, brasier, barrage (à poser sur le lit), givre, harpon, éclair et mortier.
+  - Une campagne de dix niveaux, de 1 à 3 étoiles selon les vies du village ; chaque victoire ouvre le niveau suivant et, parfois, une nouvelle tour.
+  - Toujours en coop jusqu'à quatre, avec la caisse commune, et le mode sans fin.
+  - Nouveau mode Duel : un camp défend, l'autre envoie les créatures avec sa propre caisse, achète des revenus et lâche le Déluge. Seul, on affronte l'ordinateur, dans le camp de son choix.
+  - Tout est redessiné en pixel art : relief en terrasses, forêts, villages, créatures animées.
+
 ## 5.185 — 14 décembre 2026
 - **Crue** — Nouveau jeu : un tower defense où l'ennemi est une vraie inondation, seul ou jusqu'à quatre en coop.
   - L'eau dévale la vallée, remplit les creux et cherche la moindre brèche jusqu'au village.

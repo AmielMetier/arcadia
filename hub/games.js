@@ -358,16 +358,15 @@ window.HUB_GAMES = [
   {
     id: 'crue',
     title: 'Crue',
-    tag: 'Tower defense contre l\'eau',
-    desc: 'L\'ennemi, c\'est une vraie inondation : pompes, brasiers, givre et digues pour la tenir loin du village, seul ou jusqu\'à quatre.',
+    tag: 'Tower defense contre la crue',
+    desc: 'La crue lâche ses créatures vers le village : sept tours, dix niveaux à étoiles, en coop jusqu\'à quatre, ou en duel, un camp défend pendant que l\'autre attaque.',
     url: 'crue/',
     minPlayers: 1, maxPlayers: 4,
     accent: '#2fd4c4',
     icon: '🌊', score: 'Vagues tenues',
     settings: [
-      { key: 'map', label: 'Carte', options: [['vallee', 'La Vallée'], ['delta', 'Les Trois Rus'], ['canyon', 'Le Canyon']], def: 'vallee' },
+      { key: 'mode', label: 'Mode', options: [['campagne', 'Campagne (coop)'], ['infini', 'Sans fin (coop)'], ['duel', 'Duel : attaque contre défense']], def: 'campagne' },
       { key: 'diff', label: 'Difficulté', options: [['facile', 'Facile'], ['normal', 'Normale'], ['difficile', 'Difficile']], def: 'normal' },
-      { key: 'mode', label: 'Mode', options: [['campagne', 'Campagne · 12 vagues'], ['infini', 'Sans fin']], def: 'campagne' },
     ],
     cover: 'crue/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
   },
@@ -440,8 +439,8 @@ window.HUB_GAME_INFO = {
   synapse: { genre: 'reflexion', time: '5 min',
     keys: [['Espace', 'Frapper sur le temps'], ['← →', 'Trier'], ['Souris ou doigt', 'Toucher les cibles, suivre les formes'], ['1 à 9', 'Choisir une pastille'], ['Micro', 'Épreuve Voix'], ['Échap', 'Pause']],
     tips: ['La Session du jour enchaîne les six épreuves en 5 minutes.', 'Sur une tablette, tout se joue au doigt.', 'Besoin de plus de temps ? Active « Temps large » dans les réglages.', 'La difficulté monte quand tu réussis plus de 85 % des essais, et redescend sous 75 %.', 'Avec un casque sans fil, fais le « Calage du son » dans les réglages.'] },
-  crue: { genre: 'strategie', time: '15–25 min',
-    keys: [['1 à 4', 'Digue, pompe, brasier, givre'], ['Clic', 'Poser (glisser : un muret de digues)'], ['Clic droit · Échap', 'Annuler'], ['U · V', 'Améliorer · vendre la tour choisie'], ['F · G · R', 'Boule de feu · Mur de glace · Reflux'], ['Espace', 'Lancer la vague tout de suite']],
-    tips: ['Les pompes travaillent même sous l\'eau : place-les dans le lit de la rivière, juste avant le village.', 'Le courant use le sol : ne pose pas un brasier au bord d\'un torrent, la berge finit par s\'effondrer.', 'Chaque goutte retirée rapporte des pièces : une défense qui pompe beaucoup se paie toute seule.', 'Un muret de digues détourne l\'eau vers une cuvette, le temps que tes tours la vident.', 'Garde le Reflux pour la rupture de barrage des vagues 5 et 10.', 'Lancer la vague en avance rapporte des pièces : 2 par seconde gagnée.'] },
+  crue: { genre: 'strategie', time: '10–25 min',
+    keys: [['1 à 7', 'Choisir une tour'], ['Clic', 'Poser (glisser : une rangée de barrages)'], ['Clic droit · Échap', 'Annuler'], ['U · V', 'Améliorer · vendre la tour choisie'], ['F · G · R', 'Boule de feu · Gel · Reflux'], ['Espace', 'Lancer la vague tout de suite'], ['Duel, en attaque', '1 à 6 : envoyer · Tab : chemin · E : revenus · D : Déluge']],
+    tips: ['Le barrage se pose sur le lit : les créatures au sol doivent le casser, pendant que tes tours tirent.', 'Les méduses volent : seuls la pompe, le givre, le harpon et l\'éclair les touchent.', 'Le harpon perce la carapace des crabes et du kraken.', 'Le givre ralentit tout un groupe : place-le juste avant tes brasiers.', 'Chaque niveau gagné ouvre le suivant ; 3 étoiles si le village ne perd presque aucune vie.', 'En duel, l\'attaquant gagne à investir tôt dans ses revenus, puis à tout envoyer d\'un coup sur le même chemin.'] },
 };
 window.HUB_GENRES = [['all', 'Tous'], ['course', 'Course'], ['action', 'Action'], ['strategie', 'Stratégie'], ['party', 'Party'], ['sport', 'Sport'], ['plateau', 'Plateau'], ['aventure', 'Aventure'], ['reflexion', 'Réflexion']];
