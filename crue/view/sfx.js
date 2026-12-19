@@ -1,5 +1,5 @@
-// Crue — bruitages synthétisés (WebAudio), sans fichier : clapotis de l'eau qui grossit avec la crue, cor des vagues,
-// pierre posée, pompe, souffle du feu, chuintement de la vapeur, tintement du gel, éboulement, alarme du village.
+// Crue — bruitages synthétisés (WebAudio), sans fichier : cor des vagues, pierre posée, jets, souffle du feu, tintement du gel,
+// foudre, mortier, créatures qui éclatent, éboulement, alarme du village, et un léger clapotis de fond.
 // Le contexte audio naît au premier geste du joueur (unlock) et se ferme dans dispose().
 export class Sfx {
   constructor() { this.ctx = null; this.last = {}; }
@@ -16,7 +16,7 @@ export class Sfx {
     const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
     const bp = c.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 350; bp.gain.value = 6;
-    this.water = c.createGain(); this.water.gain.value = 0;
+    this.water = c.createGain(); this.water.gain.value = 0.05;
     src.connect(lp).connect(bp).connect(this.water).connect(this.out); src.start();
     this.lp = lp;
   }
@@ -48,6 +48,11 @@ export class Sfx {
     // un même bruit ne se répète pas plus de 12 fois par seconde
     const now = this.ctx.currentTime; if (now - (this.last[name] || 0) < 0.08) return; this.last[name] = now;
     switch (name) {
+      case 'pop': this.tone(520 + Math.random() * 200, 0.08, { type: 'sine', vol: 0.12, slide: 1.8 }); break;
+      case 'zap': this.hiss(0.18, { f: 5000, q: 2, vol: 0.12, type: 'highpass' }); this.tone(1200, 0.1, { type: 'sawtooth', vol: 0.04, slide: 0.3 }); break;
+      case 'twang': this.tone(180, 0.18, { type: 'triangle', vol: 0.14, slide: 0.5 }); break;
+      case 'boomlite': this.tone(90, 0.3, { type: 'sine', vol: 0.25, slide: 0.5 }); this.hiss(0.3, { f: 400, vol: 0.12, type: 'lowpass' }); break;
+      case 'send': this.tone(300, 0.12, { type: 'square', vol: 0.05, slide: 0.6 }); this.hiss(0.15, { f: 800, vol: 0.08 }); break;
       case 'click': this.tone(880, 0.06, { type: 'square', vol: 0.05 }); break;
       case 'err': this.tone(220, 0.15, { type: 'square', vol: 0.07, slide: 0.7 }); break;
       case 'build': this.tone(140, 0.12, { type: 'triangle', vol: 0.3, slide: 0.6 }); this.hiss(0.1, { f: 900, vol: 0.12 }); break;

@@ -1,156 +1,142 @@
 // Crue — tests du moteur (sans DOM) : node tools/test-crue.mjs
 import assert from 'node:assert/strict';
-import { Sim, DT, W, H, N, idx, MAPS, TOWERS, STATS, upCost, sellValue } from '../crue/engine/sim.js';
+import { Sim, DT, W, H, LEVELS, TOWERS, ENEMIES, STATS, upCost, sellValue, waveSpec, posOn, starsFor } from '../crue/engine/sim.js';
 
 let ok = 0;
 const test = (name, fn) => { fn(); ok++; console.log('✓', name); };
-const run = (s, sec) => { for (let i = 0; i < Math.round(sec / DT); i++) s.step(DT); };
-const mouth = (s) => { const c = []; for (let i = 0; i < N; i++) if (s.map.dist[i] >= 2 && s.map.dist[i] <= 6) c.push(i); return c.sort((a, b) => s.g[a] - s.g[b]); };
-const place = (s, type, cells) => { for (const i of cells) if (!s.command(0, { k: 'build', type, x: i % W, y: (i / W) | 0 })) return true; return false; };
+const until = (s, f, max = 3000) => { let n = 0; while (!f() && n++ < max / DT) s.step(DT); };
+const over = (s) => s.ph === 'won' || s.ph === 'lost';
 
-test('les cartes ont des sources, un village, et chaque case sait sa distance au village', () => {
-  for (const id of Object.keys(MAPS)) {
-    const s = new Sim({ map: id });
-    assert.equal(s.map.sources.length, MAPS[id].sources.length);
-    assert.ok(s.map.base.some((v) => v));
-    for (let i = 0; i < N; i++) assert.ok(s.map.dist[i] >= 0);
+test('chaque niveau : chemins dans la carte, qui finissent au village, et des vagues', () => {
+  for (let l = 0; l < LEVELS.length; l++) {
+    const s = new Sim({ level: l });
+    for (const P of s.map.paths) {
+      for (let k = 0; k <= P.len; k += 0.5) { const [x, y] = posOn(P, k); assert.ok(x >= 0 && y >= 0 && x <= W && y <= H, `niveau ${l}`); }
+      const [x, y] = posOn(P, P.len); assert.ok(s.map.base[(y | 0) * W + (x | 0)], `niveau ${l} : le chemin finit au village`);
+    }
+    for (let n = 1; n <= LEVELS[l].waves; n++) assert.ok(waveSpec(l, n).length > 0);
   }
 });
 
-test('sans défense, l\'eau atteint le village et la partie est perdue', () => {
-  for (const id of Object.keys(MAPS)) {
-    const s = new Sim({ map: id }); s.addPlayer({ id: 0 });
-    run(s, 400);
-    assert.equal(s.ph, 'lost', id);
-    assert.ok(s.stats.reached > 50);
+test('sans défense, chaque niveau est perdu', () => {
+  for (let l = 0; l < LEVELS.length; l++) { const s = new Sim({ level: l }); s.addPlayer({ id: 0 }); until(s, () => over(s)); assert.equal(s.ph, 'lost', `niveau ${l}`); }
+});
+
+test('le défenseur automatique gagne chaque niveau, avec 3 étoiles au moins une fois', () => {
+  let three = 0;
+  for (let l = 0; l < LEVELS.length; l++) {
+    const s = new Sim({ level: l }); s.addPlayer({ id: -1, bot: true });
+    until(s, () => over(s), 5000);
+    assert.equal(s.ph, 'won', `niveau ${l}`); assert.ok(s.stars >= 1);
+    if (s.stars === 3) three++;
   }
+  assert.ok(three > 0);
+  assert.equal(starsFor(20, 20), 3); assert.equal(starsFor(12, 20), 2); assert.equal(starsFor(3, 20), 1); assert.equal(starsFor(0, 20), 0);
 });
 
-test('trois pompes à l\'entrée du village tiennent la première vague', () => {
-  const s = new Sim({ map: 'vallee' }); s.addPlayer({ id: 0 });
-  const c = mouth(s);
-  for (let k = 0; k < 3; k++) assert.ok(place(s, 'pompe', c));
-  while (s.wave < 2 && s.ph !== 'lost') s.step(DT);
-  assert.equal(s.hp, 100);
-  assert.ok(s.stats.removed > 10);
+test('construire, améliorer, vendre ; règles de placement', () => {
+  const s = new Sim({ level: 0 }); s.addPlayer({ id: 0 }); s.money = 1000;
+  const lit = s.map.path.findIndex((v, i) => v && !s.map.base[i] && !s.map.sources.includes(i));
+  const sec = s.map.path.findIndex((v, i) => !v && !s.map.base[i]);
+  const at = (i) => ({ x: i % W, y: (i / W) | 0 });
+  assert.ok(s.command(0, { k: 'build', type: 'pompe', ...at(lit) }), 'pas de pompe sur le lit');
+  assert.ok(s.command(0, { k: 'build', type: 'barrage', ...at(sec) }), 'pas de barrage hors du lit');
+  assert.ok(s.command(0, { k: 'build', type: 'harpon', ...at(sec) }), 'harpon pas encore débloqué au niveau 1');
+  assert.equal(s.command(0, { k: 'build', type: 'pompe', ...at(sec) }), null);
+  assert.equal(s.command(0, { k: 'build', type: 'barrage', ...at(lit) }), null);
+  const t = s.towerAt(at(sec).x, at(sec).y), before = s.money;
+  assert.equal(s.command(0, { k: 'up', ...at(sec) }), null); assert.equal(t.lvl, 2); assert.equal(before - s.money, Math.round(TOWERS.pompe.cost * 0.75));
+  const v = sellValue(t); assert.equal(s.command(0, { k: 'sell', ...at(sec) }), null); assert.equal(s.money, before - upCost({ type: 'pompe', lvl: 1 }) + v);
+  assert.equal(s.towerAt(at(sec).x, at(sec).y), null);
 });
 
-test('une défense qui grandit gagne la campagne', () => {
-  const s = new Sim({ map: 'vallee' }); s.addPlayer({ id: 0 });
-  const c = mouth(s);
-  for (let k = 0; k < 3; k++) place(s, 'pompe', c);
-  while (s.ph !== 'lost' && s.ph !== 'won' && s.t < 1500) { s.step(DT); if (s.ph === 'build') while (s.money >= 110 && place(s, s.wave % 2 ? 'brasier' : 'pompe', c)); }
-  assert.equal(s.ph, 'won');
+test('le barrage arrête les créatures au sol jusqu\'à céder, pas les méduses', () => {
+  const s = new Sim({ level: 0, mode: 'infini' }); s.addPlayer({ id: 0 }); s.money = 1000; s.ph = 'wave';
+  const P = s.map.paths[0], [bx, by] = posOn(P, 6);
+  assert.equal(s.command(0, { k: 'build', type: 'barrage', x: bx | 0, y: by | 0 }), null);
+  const g = s.spawn('crabe', 0), m = s.spawn('meduse', 0);
+  for (let k = 0; k < 30 * 9; k++) s.step(DT);
+  assert.ok(g.s < 6.5 && g.block, 'le crabe attend devant le barrage');
+  assert.ok(m.s > 7, 'la méduse passe au-dessus');
+  until(s, () => !s.towers.length, 120);
+  assert.equal(s.towers.length, 0, 'le barrage finit par céder');
 });
 
-test('l\'eau se conserve : seuls les sources, le sol, le village et les tours la font varier', () => {
-  const s = new Sim({ map: 'vallee' }); s.addPlayer({ id: 0 });
-  // de l'eau posée à la main, sans source ni vague : on ne garde que ce qui coule
-  s.ph = 'build'; s.phT = 1e9;
-  const i0 = idx(20, 8); s.d[i0] = 30;
-  const v0 = s.volume();
-  for (let k = 0; k < 60; k++) s.step(DT);
-  const v1 = s.volume(), wet = s.d.filter((v) => v > 0).length;
-  // le sol en boit au plus SOAK par case mouillée : la perte reste petite
-  assert.ok(v1 <= v0 + 1e-3, 'pas d\'eau créée');
-  assert.ok(v0 - v1 - s.stats.reached < 0.004 * 2 * wet + 0.5, `perte ${v0 - v1}`);
-  assert.ok(wet > 10, 'l\'eau s\'est étalée');
+test('dégâts : carapace, harpon qui la perce, golem qui se divise', () => {
+  const s = new Sim({ level: 0 }); s.addPlayer({ id: 0 });
+  const c = s.spawn('crabe', 0), h0 = c.hp;
+  s.hurt(c, 10, false, 0); assert.equal(h0 - c.hp, 10 - ENEMIES.crabe.armor);
+  s.hurt(c, 10, true, 0); assert.equal(h0 - c.hp, 10 - ENEMIES.crabe.armor + 10);
+  const g = s.spawn('golem', 0, 5); s.hurt(g, 99999, true, 0);
+  assert.equal(s.units.filter((u) => u.type === 'goutte').length, ENEMIES.golem.split);
 });
 
-test('commandes : argent, cases interdites, amélioration et revente', () => {
-  const s = new Sim({ map: 'vallee' }); s.addPlayer({ id: 0 });
-  const b = s.map.sources[0];
-  assert.ok(s.command(0, { k: 'build', type: 'pompe', x: b % W, y: (b / W) | 0 }));
-  assert.ok(s.command(0, { k: 'build', type: 'nucleaire', x: 5, y: 5 }));
-  assert.ok(s.command(0, { k: 'build', type: 'pompe', x: -3, y: 999 }));
-  assert.ok(s.command(7, { k: 'build', type: 'pompe', x: 5, y: 5 }), 'joueur inconnu');
-  const m0 = s.money;
-  assert.equal(s.command(0, { k: 'build', type: 'digue', x: 10, y: 10 }), null);
-  assert.equal(s.money, m0 - TOWERS.digue.cost);
-  assert.ok(s.command(0, { k: 'build', type: 'pompe', x: 10, y: 10 }), 'case prise');
-  assert.ok(Math.abs(s.wall[idx(10, 10)] - STATS.digue[0].h) < 1e-6);
-  const t = s.towerAt(10, 10), c = upCost(t);
-  assert.equal(s.command(0, { k: 'up', x: 10, y: 10 }), null);
-  assert.equal(s.money, m0 - TOWERS.digue.cost - c);
-  assert.ok(s.wall[idx(10, 10)] > STATS.digue[0].h);
-  const back = sellValue(t);
-  assert.equal(s.command(0, { k: 'sell', x: 10, y: 10 }), null);
-  assert.equal(s.towerAt(10, 10), null);
-  assert.equal(s.wall[idx(10, 10)], 0);
-  assert.equal(s.money, m0 - TOWERS.digue.cost - c + back);
-  s.money = 0;
-  assert.ok(s.command(0, { k: 'build', type: 'givre', x: 12, y: 12 }), 'pas assez de pièces');
+test('pouvoirs : recharge, feu, gel, reflux ; Déluge réservé à l\'attaque', () => {
+  const s = new Sim({ level: 0 }); s.addPlayer({ id: 0 });
+  const u = s.spawn('goutte', 0, 8);
+  assert.equal(s.command(0, { k: 'ab', a: 'glace', x: u.x | 0, y: u.y | 0 }), null); assert.ok(u.frozen > 0);
+  assert.ok(s.command(0, { k: 'ab', a: 'glace', x: 0, y: 0 }), 'recharge');
+  assert.equal(s.command(0, { k: 'ab', a: 'reflux' }), null); assert.equal(u.s, 5);
+  assert.ok(s.command(0, { k: 'ab', a: 'deluge' }));
+  assert.equal(s.command(0, { k: 'ab', a: 'feu', x: u.x | 0, y: u.y | 0 }), null); assert.ok(u.hp <= 0);
 });
 
-test('pouvoirs : temps de recharge, feu qui évapore, glace qui bloque, reflux', () => {
-  const s = new Sim({ map: 'vallee' }); s.addPlayer({ id: 0 });
-  const i = idx(30, 20); s.d[i] = 3;
-  assert.equal(s.command(0, { k: 'ab', a: 'feu', x: 30, y: 20 }), null);
-  assert.ok(s.d[i] < 3);
-  assert.ok(s.command(0, { k: 'ab', a: 'feu', x: 30, y: 20 }), 'recharge');
-  s.d[i] = 1;
-  assert.equal(s.command(0, { k: 'ab', a: 'glace', x: 30, y: 20 }), null);
-  assert.ok(s.ice[i] > 1);
-  assert.equal(s.command(0, { k: 'ab', a: 'reflux' }), null);
-  assert.ok(s.refluxT > 0);
+test('duel : chaque camp n\'a que ses commandes, et les deux camps peuvent gagner', () => {
+  const s = new Sim({ level: 2, mode: 'duel' });
+  const d = s.addPlayer({ id: 1 }), a = s.addPlayer({ id: 2 });
+  assert.equal(d.side, 'def'); assert.equal(a.side, 'att');
+  assert.ok(s.command(2, { k: 'build', type: 'pompe', x: 0, y: 0 }));
+  assert.ok(s.command(1, { k: 'send', u: 'goutte' }));
+  assert.ok(s.command(1, { k: 'skip' }));
+  assert.ok(s.command(2, { k: 'send', u: 'kraken' }), 'kraken pas encore disponible');
+  assert.equal(s.command(2, { k: 'send', u: 'goutte', p: 1 }), null);
+  assert.equal(s.command(2, { k: 'eco' }), null); assert.equal(s.eco, 1);
+  // attaquant contre personne : il gagne ; défenseur contre un attaquant qui n'envoie rien : il tient
+  const x = new Sim({ level: 0, mode: 'duel' }); x.addPlayer({ id: 1, side: 'def' }); x.addPlayer({ id: -2, side: 'att', bot: true });
+  until(x, () => over(x)); assert.equal(x.winner, 'att');
+  const y = new Sim({ level: 0, mode: 'duel' }); y.addPlayer({ id: -1, side: 'def', bot: true }); y.addPlayer({ id: 2, side: 'att' });
+  until(y, () => over(y)); assert.equal(y.winner, 'def');
 });
 
-test('le Reflux renvoie l\'eau vers les sources', () => {
-  const mk = () => { const s = new Sim({ map: 'vallee' }); s.addPlayer({ id: 0 }); s.ph = 'build'; s.phT = 1e9; s.d[idx(31, 30)] = 20; return s; };
-  const a = mk(), b = mk();
-  b.command(0, { k: 'ab', a: 'reflux' });
-  run(a, 4); run(b, 4);
-  assert.ok(b.stats.reached < a.stats.reached || b.stats.reached === 0);
-  const mean = (s) => { let v = 0, m = 0; for (let i = 0; i < N; i++) { v += s.d[i]; m += s.d[i] * s.map.dist[i]; } return m / v; };
-  assert.ok(mean(b) > mean(a), 'l\'eau est plus loin du village');
+test('duel ordinateur contre ordinateur : chaque camp gagne sur certaines cartes, la file d\'attente reste bornée', () => {
+  const wins = { att: 0, def: 0 };
+  for (let l = 0; l < LEVELS.length; l++) for (let k = 0; k < 2; k++) {
+    const s = new Sim({ level: l, mode: 'duel' }); s.rs += 99 + k * 7777;
+    s.addPlayer({ id: -1, bot: true, side: 'def' }); s.addPlayer({ id: -2, bot: true, side: 'att' });
+    until(s, () => { assert.ok(s.queue.length <= 30); return over(s); });
+    wins[s.winner]++;
+  }
+  assert.ok(wins.att >= 4 && wins.def >= 4, JSON.stringify(wins));
 });
 
-test('le courant ronge les berges et emporte la tour qui y était', () => {
-  const s = new Sim({ map: 'vallee' }); s.addPlayer({ id: 0 });
-  s.money = 1e6;
-  // un brasier au bord du lit, puis un torrent qui passe à côté
-  let spot = -1;
-  for (let y = 10; y < 30 && spot < 0; y++) for (let x = 2; x < W - 2; x++) { const i = idx(x, y); if (s.map.dist[i] > 6 && s.g[i] - s.g[i + 1] > 0.6) { spot = i; break; } }
-  assert.ok(spot >= 0);
-  const x = spot % W, y = (spot / W) | 0;
-  assert.equal(s.command(0, { k: 'build', type: 'brasier', x, y }), null);
-  s.ph = 'build'; s.phT = 1e9;
-  for (let k = 0; k < 600 && s.towerAt(x, y); k++) { s.d[spot + 1] += 1.5; s.d[spot] += 0.2; s.step(DT); }
-  assert.equal(s.towerAt(x, y), null, 'la tour est tombée');
-  assert.ok(s.g[spot] < s.map.g[spot], 'le sol a reculé');
-  assert.ok(s.drainEvents().some((e) => e.k === 'lost'));
+test('duel : un camp qui se vide est repris par l\'IA', () => {
+  const s = new Sim({ level: 0, mode: 'duel' }); s.addPlayer({ id: 1 }); s.addPlayer({ id: 2 });
+  s.removePlayer(2);
+  const bot = s.players.find((p) => p.side === 'att');
+  assert.ok(bot && bot.bot);
 });
 
-test('la digue détourne l\'eau, et le courant finit par l\'user', () => {
-  const s = new Sim({ map: 'vallee' }); s.addPlayer({ id: 0 }); s.money = 1e6;
-  const i = idx(20, 20);
-  s.command(0, { k: 'build', type: 'digue', x: 20, y: 20 });
-  s.ph = 'build'; s.phT = 1e9;
-  for (let k = 0; k < 3000 && s.towerAt(20, 20); k++) { s.d[i - 1] += 0.6; s.step(DT); }
-  assert.equal(s.towerAt(20, 20), null);
-  assert.equal(s.wall[i], 0);
+test('l\'état se copie : une copie rechargée continue comme l\'original', () => {
+  const s = new Sim({ level: 3 }); s.addPlayer({ id: -1, bot: true }); s.addPlayer({ id: 5, name: 'Léa' });
+  for (let k = 0; k < 30 * 70; k++) s.step(DT);
+  const c = Sim.restore(JSON.parse(JSON.stringify(s.dump())), { auth: true });
+  assert.equal(c.units.length, s.units.length); assert.equal(c.towers.length, s.towers.length);
+  for (let k = 0; k < 30 * 5; k++) { s.step(DT); c.step(DT); }
+  assert.equal(c.lives, s.lives); assert.equal(Math.round(c.money), Math.round(s.money));
+  assert.ok(JSON.stringify(s.dump()).length < 40000, 'état assez petit pour partir souvent');
 });
 
-test('l\'état complet se recharge à l\'identique (invités, nouvel hôte)', () => {
-  const a = new Sim({ map: 'delta', diff: 'difficile' }); a.addPlayer({ id: 1, name: 'A' }); a.addPlayer({ id: 2, name: 'B' });
-  const c = mouth(a); place(a, 'pompe', c); place(a, 'brasier', c);
-  run(a, 50);
-  const dump = a.dump();
-  const size = JSON.stringify(dump).length;
-  assert.ok(size < 200 * 1024, `état de ${size} octets`);
-  const b = Sim.restore(dump);
-  run(a, 20); run(b, 20);
-  assert.equal(b.wave, a.wave); assert.equal(b.ph, a.ph);
-  assert.ok(Math.abs(a.hp - b.hp) < 1e-6 && Math.abs(a.money - b.money) < 1e-6);
-  for (let i = 0; i < N; i++) assert.equal(a.d[i], b.d[i]);
-  assert.equal(b.towers.length, a.towers.length);
+test('une copie d\'invité ne décide pas de la fin', () => {
+  const s = new Sim({ level: 0, auth: false }); s.addPlayer({ id: 0 }); s.lives = 0; s.ph = 'wave';
+  s.step(DT); assert.notEqual(s.ph, 'lost');
 });
 
-test('la copie d\'un invité ne décide pas de la fin', () => {
-  const s = new Sim({ map: 'vallee', auth: false }); s.addPlayer({ id: 0 });
-  run(s, 400);
-  assert.notEqual(s.ph, 'lost');
-  assert.ok(s.hp >= 1);
+test('un pas de simulation reste léger', () => {
+  const s = new Sim({ level: 9 }); s.addPlayer({ id: -1, bot: true });
+  const t0 = performance.now(); let n = 0;
+  while (!over(s) && n < 30 * 600) { s.step(DT); n++; }
+  assert.ok((performance.now() - t0) / n < 1, `${((performance.now() - t0) / n).toFixed(3)} ms`);
+  assert.ok(STATS.pompe.length === 3);
 });
 
 console.log(`\n${ok} tests réussis`);
