@@ -7,9 +7,10 @@ import { MEGAS_OF, MEGA_RING, LEGEND, STONE_FORM, revertMegas } from './core/meg
 import { MEGA_FORMS } from './core/mega.js';
 import { createMon, movesChoisies, monName, healFull, levelEvolution, itemEvolution, evolve, setUidBase, levelCap, ensureNature, apteCT } from './core/mon.js';
 import { Battle } from './core/battle.js';
+import { nomDresseur } from './core/battle-helpers.js';
 import { CT_DU_BADGE } from './data/cts.js';
 import { rattraperCT } from './world/cts.js';
-import { ITEMS, itemName, applyItem, canUseOn, useCandy, formatFindItem, formatObtainItem } from './core/items.js';
+import { ITEMS, itemName, applyItem, estSoin, canUseOn, useCandy, formatFindItem, formatObtainItem } from './core/items.js';
 import { SPECIES } from './data/species.js';
 import { MOVES } from './data/moves.js';
 import { moveDesc } from './data/moveDescriptions.js';
@@ -33,7 +34,7 @@ import { Donjons } from './donjons/jeu.js';
 import { storyTalk, storyWin, lugiaBattle, placeLugia, overlay } from './story.js';
 import { battleMusicForLegend } from './audio.js';
 import { playBossCinematic, isLegendarySpecies } from './ui/cinematic.js';
-import { syncJournal } from './core/questsData.js';
+import { syncJournal, nomQuete } from './core/questsData.js';
 import { preparerArene, surCaseArene, actionnerArene, remettreArene, pasArene, rocherDansFosse } from './arenes-jeu.js';
 import { casinoScreen, bourseScreen, entretienPierre } from './ui/metropole.js';
 import { arcadeScreen } from './ui/arcade.js';
@@ -46,10 +47,11 @@ import { revancheBossPossible, revancheBoss, tourCombat, clubCombat } from './to
 import { dojoMamadou, dojoBoutique, dojoMascotte } from './dojo-mamadou.js';
 import { VieMonde, colporteur, marche, cueillir, fouiller, revanchePossible, revanche, noteCombat, ragot, echange, relais, concours, loterie, musicien } from './vie-monde.js';
 import { storeGet, storeSet, sessSet, warnDev } from './core/safe.js';
+import { BIOMES, biomeEn, estLave } from './world/biomes.js';
 import { glisse, dalle, souffle, remiseSerre, pupitreSerre, teleporte, savoir, pylon, stele, shrine } from './game/puzzles.js';
 import { RIVAL_TEAMS, spawnAhead, trigger } from './game/triggers.js';
 import { GYM_HINTS, reveilBetes, spawnLegends, legendReady, legendBattle, ferry, odyssorEvent, runNpcScript } from './game/world-events.js';
-import { CelestialSystem, openAstrolabe } from './game/celestial.js';
+import { CelestialSystem } from './game/celestial.js';
 import { RiftSystem, normalizeCapturedAlpha } from './game/rifts.js';
 import { talkFollowerRich, followerTickLife, followerDanceHop, recordBattleMemories, addMemory, annoncerSouvenirs } from './game/follower-life.js';
 
@@ -59,7 +61,8 @@ const BATTLE_WEATHERS = ['rain', 'sun', 'sandstorm', 'hail'];
 // v2 : nouvelle région (arènes dans un autre ordre, archipel, créatures originales) — les sauvegardes v1 ne sont pas reprises
 const SAVE_KEY = 'odyssee-save-v2';
 const SUIVEUR = 0.75;   // taille du Pokémon qui suit (1 = celle de son dessin)
-export const WALK = 0.27, SURF = 0.11, VELO = 0.042;
+// le vélo va nettement plus vite que la course, même en Turbo (0,046)
+export const WALK = 0.27, SURF = 0.11, VELO = 0.034;
 export const RUN_SPEEDS = [
   { id: 'norm', label: 'Normale (1×)', dur: 0.100 },
   { id: 'fast', label: 'Rapide (1.7×)', dur: 0.068 },
@@ -68,19 +71,31 @@ export const RUN_SPEEDS = [
 export const RUN = RUN_SPEEDS[1].dur;
 const key = (x, y) => x + ',' + y;
 void R;
+// arènes dont le fond de combat prend la teinte (ui/battleView.js, fondTeinte), et l'air qui y flotte pendant le combat
+const ARENES_TEINTEES = ['electric', 'grass', 'psychic', 'rock', 'fire', 'dragon', 'normal', 'flying', 'poison', 'ground', 'steel', 'fairy', 'dark'];
+const METEO_ARENE = { fire: 'ash', flying: 'vent', poison: 'spores', ground: 'sable', steel: 'etincelles', fairy: 'paillettes', dark: 'ombre' };
 // capacité de terrain donnée par chaque Champion après sa victoire
 const GYM_GIFT = { 3: 'coupe', 4: 'surf', 5: 'eclate', 6: 'vol' };
 // portrait affiché à côté de la boîte de dialogue 5G, selon qui parle
 const FACES = {
   // Professeur & Rivaux
   'Prof. Saule': 'saule', 'Professeur Saule': 'saule', 'Saule': 'saule',
+  'Dr Lumen': 'lumen', 'Lumen': 'lumen',
   [RIVAL_NAME]: 'theo', 'Théo': 'theo', 'Theo': 'theo', 'Rival': 'theo',
+  'Ethan': 'player_m', 'Lyra': 'player_f',
   // Famille & PNJ récurrents
   'Maman': 'maman', 'Mère de Théo': 'habitante', 'Infirmière': 'nurse',
   'Vendeur': 'vendeur', 'Garde': 'garde', 'Capitaine': 'capitaine', 'Capitaine Corentin': 'capitaine',
   'Architecte': 'topdresseur', 'Pierre': 'pierre', 'Croupier': 'croupier', 'Facteur': 'facteur',
   'Gardien du phare': 'scientifique', 'Ermite': 'montagnard', 'Styliste': 'topdresseuse',
   'Gardien du savoir': 'scientifique', 'Inspectrice Morvan': 'topdresseuse', 'Morvan': 'topdresseuse',
+  'Ingénieur': 'scientifique', 'Voyante': 'medium', 'Guide': 'habitant',
+  'Éleveuse': 'habitante', 'Chercheur': 'scientifique', 'Hélène': 'habitante',
+  'Dr Cassandre': 'scientifique', 'Conteuse Éléonore': 'habitante', 'Papi Octave': 'vieil_homme',
+  'Mme Léonie': 'habitante', 'Présentatrice': 'topdresseuse', 'Ingrid': 'habitante',
+  // le Professeur Cèdre attend son buste (img/portraits/savant-l.png) : d'ici là, celui du scientifique
+  'Pr Cèdre': ASSETS.aBuste('savant') ? 'savant' : 'scientifique', 'Doyenne Amaya': 'habitante', 'Vieille dame': 'habitante',
+  'Jardinier Firmin': 'jardinier', 'Lucien': 'habitant', 'Gustave': 'vieil_homme',
   // Champions du Continent
   'Hector': 'hector', 'Marine': 'marine', 'Volta': 'volta', 'Flora': 'flora',
   'Sibylle': 'sibylle', 'Basalte': 'basalte', 'Pyros': 'pyros', 'Drakos': 'drakos',
@@ -111,7 +126,7 @@ const TRAINER_NAME_TO_SPRITE = {
   'neige': 'randonneuse', 'flocon': 'randonneuse', 'hayate': 'voleur', 'raiden': 'voleur', 'arsène': 'voleur', 'sakura': 'kimono',
   'nils': 'gamin', 'timéo': 'gamin', 'rosalie': 'fillette', 'lison': 'fillette', 'fernand': 'habitant', 'm. fernand': 'habitant',
   'rose': 'habitante', 'mme rose': 'habitante', 'héliotrope': 'habitante', 'mme héliotrope': 'habitante',
-  'opaline': 'habitante', 'madame opaline': 'habitante', 'jules': 'insectomane', 'watt': 'scientifique', 'mlle watt': 'scientifique',
+  'opaline': 'medium', 'madame opaline': 'medium', 'jules': 'insectomane', 'watt': 'scientifique', 'mlle watt': 'scientifique',
   'gustave': 'vieil_homme', 'papi gustave': 'vieil_homme', 'léon': 'vieil_homme', 'vieux léon': 'vieil_homme', 'firmin': 'montagnard',
   'séraphine': 'medium', 'sven': 'pecheur', 'corentin': 'marin',
 };
@@ -183,9 +198,12 @@ export class Game {
       if (TRAINER_NAME_TO_SPRITE[low]) { const p = visage(TRAINER_NAME_TO_SPRITE[low]); if (p) return p; }
       if (CLASS_TO_SPRITE[low]) { const p = visage(CLASS_TO_SPRITE[low]); if (p) return p; }
       const words = s.split(/\s+/);
-      for (const w of words) {
+      for (const raw of words) {
+        const w = raw.replace(/^[,.:;!?«»"']+|[,.:;!?«»"']+$/g, '');
+        if (!w) continue;
         const wLow = w.toLowerCase();
         if (FACES[w]) { const p = visage(FACES[w]); if (p) return p; }
+        if (FACES[wLow]) { const p = visage(FACES[wLow]); if (p) return p; }
         if (TRAINER_NAME_TO_SPRITE[wLow]) { const p = visage(TRAINER_NAME_TO_SPRITE[wLow]); if (p) return p; }
         if (CLASS_TO_SPRITE[wLow]) { const p = visage(CLASS_TO_SPRITE[wLow]); if (p) return p; }
       }
@@ -205,7 +223,7 @@ export class Game {
   newState(name, gender) {
     return {
       v: 2, name, gender, id: Math.floor(Math.random() * 65536), money: 3000, badges: Array(BADGES.length).fill(false), flags: {},
-      party: [], box: [], bag: { potion: 1 }, dex: { seen: [], caught: [], seenCount: {} }, time: 0, visited: ['aube'], repel: 0,
+      party: [], box: [], bag: { potion: 1, 'running-shoes': 1 }, dex: { seen: [], caught: [], seenCount: {} }, time: 0, visited: ['aube'], repel: 0,
       cleared: {}, surf: false, explored: [], explores: {}, journal: {},
       pvp: { totalWins: 0, totalLosses: 0, totalDraws: 0, currentStreak: 0, bestStreak: 0, players: {}, trophies: {} },
       lastCenter: { map: 'aube:maison', x: 4, y: 5, dir: 'up' }, ...this.world.start, carte: CARTE_VERSION,
@@ -217,7 +235,10 @@ export class Game {
     // celles débloquées pendant une scène attendent sa fin (showTrophyToast)
     if (s) { try { this.checkTrophies(true); } catch (e) { warnDev('trophies', e); } }
     s.map = this.mapObj.id; s.x = p.x; s.y = p.y; s.dir = p.dir; s.surf = !!p.surf;
-    if (!storeSet(SAVE_KEY, JSON.stringify(s))) return false;
+    // dans une faille (île éphémère), la partie se sauvegarde sur la route où elle s'est ouverte
+    const rf = this.mapObj.faille && this.rifts?.exp?.retour; if (rf) Object.assign(s, { map: 'monde', x: rf.x, y: rf.y, dir: rf.dir });
+    const toSave = this._dojoRealParty ? { ...s, party: this._dojoRealParty } : s;
+    if (!storeSet(SAVE_KEY, JSON.stringify(toSave))) return false;
     if (!silent) this.sound.sfx('save');
     this.onSaved?.(silent);
     return true;
@@ -244,6 +265,8 @@ export class Game {
     // partie d'avant le remaniement de la carte du monde : elle reprend au Centre de la dernière ville visitée
     // (world/migration.js) ; badges, équipe, objets, quêtes et dresseurs battus ne bougent pas
     const repriseVille = migrerCarte(state, this.world);
+    // les Chaussures de Course se portent dès le début : une partie commencée avant les reçoit aussi
+    state.bag ||= {}; if (!state.bag['running-shoes']) state.bag['running-shoes'] = 1;
     // ancienne partie arrêtée sur une carte qui n'existe plus (lieu déplacé sur la carte du monde) ou dans un décor
     // qui a changé (falaise, arbre) : on la reprend sur la case libre la plus proche
     const mv = this.world.moved?.[state.map];
@@ -254,7 +277,8 @@ export class Game {
     // une partie sauvegardée dans un donjon reprend à son entrée ; le premier badge donne la clé de la crypte (anciennes parties)
     this.donjons?.reprise(state);
     if (state.badges?.[0] && !state.bag?.['cle-crypte'] && !state.flags?.['D:crypte:cle']) { state.bag['cle-crypte'] = 1; state.flags['D:crypte:cle'] = true; }
-    if ((state.flags?.starter || state.flags?.dex) && !state.bag?.astrolabe && !state.flags?.astrolabeGiven) { state.bag.astrolabe = 1; state.flags.astrolabeGiven = true; }
+    // l'Astrolabe n'existe plus (les phénomènes arrivent au hasard) ; une faille déjà payée rend son fragment
+    { const b = state.bag || {}, f = state.flags || {}; delete b.astrolabe; if (state.registeredItem === 'astrolabe') state.registeredItem = null; if (f.failleAstro) b['fragment-meteore'] = (b['fragment-meteore'] || 0) + 1; for (const k of ['astrolabeGiven', 'astroCiel', 'astroFaille', 'failleAstro', 'lastRiftSlot']) delete f[k]; }
     this.state = state; this._seen = null;
     revertMegas(state.party); revertMegas(state.box);
     this.stepLock = false; this.stepGap = false;
@@ -479,10 +503,14 @@ export class Game {
     if ((m.outdoor || m.floor === 'cave') && name !== this.zoneName) { this.zoneName = name; this.ui.banner(name); }
     if (z?.town && !this.state.visited.includes(z.town)) this.state.visited.push(z.town);
     this.zone = z; this.explore();
+    this.view.lumCible = (m.outdoor && BIOMES[biomeEn(m, this.player.x, this.player.y)]?.lum) || [1, 1, 1];   // la lumière du biome
     this.view.ombreCible = (m.outdoor && z?.ombre) || 1;   // sous-bois : l'image s'assombrit doucement
     if (!this.musicLock) {
       const celMusic = m.id === 'monde' && m.outdoor && this.celestial?.activeKind !== 'none' ? this.celestial.activeKind : null;
-      this.sound.play(celMusic || (p.surf && m.outdoor ? 'route2' : (z && z.music) || m.music));
+      // la Centrale libérée reprend l'air de Voltacité ; pendant la Nuit Violette, les routes deviennent inquiètes
+      const nuitViolette = m.outdoor && z?.route && !z.town && this.eclipseOn();
+      const track = (m.id === 'volta:tower17' && this.state.flags['T:ecl:erebe2']) ? 'cityVolt' : nuitViolette ? 'routeNuit' : ((z && z.music) || m.music);
+      this.sound.play(celMusic || (p.surf && m.outdoor ? 'route2' : track));
     }
     this.zone = z;
     try { this.view?.setWeather(this.getMapWeather()); this.celestial?.syncView(); } catch (e) { warnDev('weather', e); }
@@ -688,6 +716,7 @@ export class Game {
   occupied(x, y, except) {
     if (this.donjons?.occupe(x, y)) return true;   // le reflet du joueur (Donjon des Miroirs)
     if (this.raidMonde?.occupe(x, y)) return true;   // le boss de raid de la région
+    if (this.mapObj?.faille && this.rifts?.exp?.occupe(x, y)) return true;   // le Pokémon d'une île de faille
     if (this.player && this.player.x === x && this.player.y === y && except !== this.player) return true;
     for (const n of this.npcs) if (n !== except && ((n.x === x && n.y === y) || (n.move && n.move.fx === x && n.move.fy === y))) return true;
     for (const it of this.items) if (it.x === x && it.y === y) return true;
@@ -718,8 +747,9 @@ export class Game {
       if (w && !this.libre && m.gymLock != null && !this.state.badges[m.gymLock] && this.state.flags['IN:' + m.id]) { this.gymLocked(w); return; }
       if (w) { this.warp(w, 'exit'); return; }
     }
-    const isShift = this.input.isDown('run');
-    const isRunning = this.autoRun || isShift;
+    // courir demande les Chaussures de Course (dans le Sac dès le début de la partie)
+    const isShift = this.input.isDown('run') && this.aChaussures();
+    const isRunning = isShift || (this.autoRun && this.aChaussures());
     const isTurbo = (this.autoRun && isShift) || (this.runSpeed === 2 && isRunning);
     // en surf : on glisse sur l'eau, et on descend sur la berge
     if (p.surf) {
@@ -734,8 +764,20 @@ export class Game {
       const bx = tx + dx, by = ty + dy, bt = m.get(bx, by);
       // arène de la Carrière : le rocher comble la fosse
       if (m.etat && !this.occupied(bx, by) && rocherDansFosse(this, tx, ty, bx, by)) { p.bumpT = 0.3; p.walking = false; return; }
-      if (walkable(bt) && ![T.DOOR, T.MAT, T.CAVEDOOR, T.STAIRS].includes(bt) && !this.occupied(bx, by) && !m.warpAt(bx, by) && !(m.etat && m.objectAt(bx, by))) {
-        this.setTile(tx, ty, m.etat ? T.FLOOR : m.outdoor ? T.GRASS : T.CAVE); this.setTile(bx, by, T.BOULDER);
+      if (walkable(bt) && ![T.DOOR, T.MAT, T.CAVEDOOR, T.STAIRS].includes(bt) && !this.occupied(bx, by) && !m.warpAt(bx, by) && !(m.etat && m.objectAt(bx, by)) && (m.etat || m.canStep(tx, ty, bx, by))) {
+        if (m.etat) {
+          this.setTile(tx, ty, T.FLOOR); this.setTile(bx, by, T.BOULDER);
+        } else {
+          // hors arène, les rochers poussés ne sont pas gravés définitivement : ils se réinitialisent en quittant la zone
+          if (!m._orig) m._orig = new Map();
+          const kt = key(tx, ty), kb = key(bx, by);
+          if (!m._orig.has(kt)) m._orig.set(kt, m.get(tx, ty));
+          if (!m._orig.has(kb)) m._orig.set(kb, bt);
+          const under = m._orig.get(kt);
+          m.set(tx, ty, under === T.BOULDER ? (m.outdoor ? T.GRASS : T.CAVE) : under);
+          m.set(bx, by, T.BOULDER);
+          this.view.rebuildAt(tx, ty); this.view.rebuildAt(bx, by);
+        }
         this.sound.sfx('ledge'); this.view.shake = 0.08; p.bumpT = 0.3; p.walking = false;
         return;
       }
@@ -766,6 +808,7 @@ export class Game {
     await this.onStepJeu(mv);
     // donjons à plusieurs : dalles et pièges des Trois Voies
     if (!this.busy && this.mapObj && this.donjons?.dansUnDonjon()) await this.donjons.apresPasVoies();
+    if (!this.busy && this.mapObj?.faille) await this.rifts?.exp?.surCase();   // îles des failles : courants, cristaux, portails
   }
   async onStepJeu(mv) {
     const p = this.player, m = this.mapObj, t = m.get(p.x, p.y);
@@ -775,7 +818,10 @@ export class Game {
     if (!mv.slid && (mo?.type === 'glace' || mo?.type === 'fleche')) { this.busy = true; try { await this.glisse(mo.type === 'fleche' ? mo.dir : p.dir); } finally { this.busy = false; } return this.onStep({ slid: true }); }
     if (mo?.type === 'dalle') this.dalle(mo);
     if (mo?.type === 'souffle' && !mv.slid) { this.busy = true; try { await this.souffle(mo); } finally { this.busy = false; } }
-    if (mo?.type === 'tp' && !mv.slid) { this.busy = true; try { await this.teleporte(mo); } finally { this.busy = false; } return this.onStep({ slid: true }); }
+    if (mo?.type === 'tp' && !mv.slid) {
+      if (await this.checkTrainers()) return;
+      this.busy = true; try { await this.teleporte(mo); } finally { this.busy = false; } return this.onStep({ slid: true });
+    }
     // arènes dessinées : dalles-interrupteurs, trous, canons à vent, dalles d'argile
     if (m.etat && mo && ['reg', 'chute', 'canon', 'fragile'].includes(mo.type)) {
       this.busy = true; let bouge = false;
@@ -804,7 +850,7 @@ export class Game {
     if (await this.checkTrainers()) return;
     // rencontres sauvages : hautes herbes, grottes, et la mer de l'archipel quand on surfe
     const enc = this.noEnc ? null : encAt(m, p.x, p.y);   // le tronçon de la zone où l'on marche ; noEnc : version test, rencontres coupées
-    if (p.surf && t === T.WATER && !this.noEnc) { const sea = m.zoneAt(p.x, p.y), enc = sea?.surfEnc || sea?.enc || m.surfEnc; if (enc && Math.random() < 0.05) await this.wildBattle(enc); return; }
+    if (p.surf && t === T.WATER && !this.noEnc) { const sea = m.zoneAt(p.x, p.y), enc = sea?.surfEnc || m.surfEnc; if (enc && Math.random() < 0.05) await this.wildBattle(enc); return; }
     // un Pokémon visible dans l'herbe : on lui marche dessus, c'est lui qu'on affronte
     const vu = m.outdoor && !this.noEnc ? this.vie?.at(p.x, p.y) : null;
     if (vu) { this.vie.remove(vu); await this.wildBattle([vu.e], { fixed: true }); return; }
@@ -848,28 +894,33 @@ export class Game {
     const g = this.npcs.find((n) => n.def.script === 'gymguide');
     if (g) { const dx = this.player.x - g.x, dy = this.player.y - g.y; g.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'); }
     await ui.say([`Yo, futur Maître ! Bienvenue dans l'Arène de ${L.name} !`, `${L.name} utilise des Pokémon de type ${TYPE_FR[L.type]}. Mise sur ${GYM_HINTS[L.type]} !`,
-      'Mais attention : une fois le défi lancé, tu affrontes l\'arène d\'une traite.', 'Si tu ressors avant d\'avoir battu le Champion, il faudra tout recommencer depuis le début.'], { speaker: 'Guide' });
-    if (await ui.yesNo('Es-tu prêt à relever le défi ?')) {
+      'Mais attention : une fois le défi lancé, tu affrontes l\'arène d\'une traite.', `Si tu ressors avant d'avoir battu ${(L.fem || ['Marine', 'Volta', 'Flora', 'Sibylle'].includes(L.name)) ? 'la Championne' : 'le Champion'}, il faudra tout recommencer depuis le début.`], { speaker: 'Guide' });
+    if (await ui.yesNo(`Es-tu prêt${st.gender === 'f' ? 'e' : ''} à relever le défi ?`)) {
       st.flags['IN:' + m.id] = true; this.sound.sfx('door');
       await ui.say(['Voilà l\'esprit ! Le défi commence.', 'Bonne chance !'], { speaker: 'Guide' });
       return;
     }
-    await ui.say(['Pas de souci. Soigne ton équipe, remplis ton sac…', 'Et reviens quand tu seras prêt !'], { speaker: 'Guide' });
+    await ui.say(['Pas de souci. Soigne ton équipe, remplis ton sac…', `Et reviens quand tu seras prêt${st.gender === 'f' ? 'e' : ''} !`], { speaker: 'Guide' });
     const w = m.exitX != null ? m.warpAt(m.exitX, m.exitY) : null;
     if (w) await this.warp(w, 'exit');
+  }
+  /** réinitialise les dresseurs et l'énigme d'une arène en cours */
+  async resetGymChallenge(m) {
+    const st = this.state;
+    if (!m || !st) return;
+    for (const k of Object.keys(st.flags)) if (k.startsWith('T:' + m.id + ':') && !k.endsWith(':leader')) delete st.flags[k];
+    st.flags['IN:' + m.id] = false;
+    if (m.serre) { delete st.tiles?.[m.id]; this.applyTiles(m); }
+    if (m.etat) await remettreArene(this, false);
   }
   /** l'arène est fermée derrière nous : le guide le rappelle */
   /** sortir d'une arène en plein défi : permis, mais tous les dresseurs de l'arène sont à rebattre */
   async gymLocked(w) {
     this.busy = true;
-    const m = this.mapObj, st = this.state;
+    const m = this.mapObj;
     const ok = await this.ui.yesNo('Le guide : « Si tu sors maintenant, ton défi s\'arrête là : il faudra recommencer l\'arène depuis le début. Tu veux sortir ? »');
     if (!ok) { this.busy = false; return; }
-    // les dresseurs de l'arène (pas le Champion) reprennent leur place et redeviennent à battre
-    for (const k of Object.keys(st.flags)) if (k.startsWith('T:' + m.id + ':') && !k.endsWith(':leader')) delete st.flags[k];
-    st.flags['IN:' + m.id] = false;
-    if (m.serre) { delete st.tiles?.[m.id]; this.applyTiles(m); }   // la Grande Serre repart de zéro
-    if (m.etat) await remettreArene(this);   // arène dessinée : registres, rochers et fosses comme au début
+    await this.resetGymChallenge(m);
     this.busy = false;
     await this.warp(w, 'exit');
   }
@@ -955,7 +1006,7 @@ export class Game {
     if (reg === 'canne') {
       const p = this.player, m = this.mapObj, [dx, dy] = DIRS[p.dir];
       const fx = p.x + dx, fy = p.y + dy;
-      if (m.get(fx, fy) === T.WATER && (m.outdoor || m.surf) && !p.surf) {
+      if (m.get(fx, fy) === T.WATER && (m.outdoor || m.surf) && !p.surf && !estLave(m, fx, fy)) {
         await this.pecher(fx, fy);
         return;
       }
@@ -1011,16 +1062,13 @@ export class Game {
       return;
     }
 
-    if (reg === 'astrolabe') {
-      await openAstrolabe(this);
-      return;
-    }
-
     // Generic fallback: open bag on item
     await this.fieldBag();
   }
 
+  aChaussures() { return !!(this.libre || this.state?.bag?.['running-shoes']); }
   toggleAutoRun() {
+    if (!this.aChaussures()) { this.sound.sfx('bump'); this.ui.toast('Il te faut des Chaussures de Course pour courir.', 1800); return; }
     // Cycle : Désactivé -> Course Rapide (1.7×) -> Turbo (2.5×) -> Désactivé
     if (!this.autoRun) {
       this.autoRun = true;
@@ -1108,6 +1156,7 @@ export class Game {
         else if (t === T.SMASH) await this.fieldObstacle('eclate', fx, fy, 'Ce rocher est plein de fissures. Il pourrait être brisé.');
         else if (t === T.BOULDER && m.bloc) await this.ui.say(['Un gros bloc de pollen, tout collant.', 'Impossible de le pousser à la main... Un bon courant d\'air ferait l\'affaire !']);
         else if (t === T.BOULDER) await this.useForce();
+        else if (t === T.WATER && estLave(m, fx, fy)) await this.ui.say('De la lave en fusion ! Impossible de s\'approcher davantage.');
         else if (t === T.WATER && (m.outdoor || m.surf) && !p.surf) await this.tryWaterInteraction(fx, fy);
       }
     } finally { this.busy = false; }
@@ -1122,8 +1171,10 @@ export class Game {
         else if (revancheBossPossible(this, n)) await revancheBoss(this, n);
         else if (revanchePossible(this, n)) await revanche(this, n);
         else {
-          await this.ui.say(d.trainer.after || 'Quel combat !', {
-            speaker: d.trainer.cls ? `${d.trainer.cls} ${d.trainer.name}` : d.trainer.name,
+          // (une réplique peut dépendre de la partie : (st) => texte)
+          const apres = typeof d.trainer.after === 'function' ? d.trainer.after(st) : d.trainer.after;
+          await this.ui.say(apres || 'Quel combat !', {
+            speaker: nomDresseur(d.trainer),
             face: d.trainer.bs || d.trainer.ow || n.sprite
           });
           if (d.leader != null) await this.retourEntreeArene();
@@ -1318,11 +1369,13 @@ export class Game {
     const F = FIELD[k], st = this.state;
     if (!this.hasField(k)) { await this.ui.say(look); return; }
     if (!this.canField(k)) { await this.ui.say([look, `Il faut le ${BADGES[F.badge - 1].name} pour utiliser ${F.name} hors combat.`]); return; }
-    if (!(await this.ui.yesNo(`${look}\nUtiliser ${F.name} ?`))) return;
+    // Coupe : avec la CS, c'est un Pokémon qui coupe ; avec le seul Sécateur Sylvestre, c'est le joueur, et la question le dit
+    const outil = k === 'coupe' && !st.bag['cs-coupe'] && F.item && st.bag[F.item] ? 'le ' + F.itemName : null;
+    if (!(await this.ui.yesNo(`${look}\nUtiliser ${outil || F.name} ?`))) return;
     const mon = this.fieldUser();
-    this.sound.cry(ASSETS.cry(mon.sp));
+    if (!outil) this.sound.cry(ASSETS.cry(mon.sp));
     if (k === 'coupe') {
-      await this.ui.say(`${st.name} utilise le Sécateur Sylvestre pour trancher le buisson !`, { auto: 600 });
+      await this.ui.say(outil ? `${st.name} utilise ${outil} et coupe le petit arbre !` : `${monName(mon)} utilise Coupe et tranche le petit arbre !`, { auto: 600 });
       await this.animateCut(x, y);
     } else {
       await this.ui.say(`${monName(mon)} utilise ${F.name} !`, { auto: 500 });
@@ -1338,6 +1391,8 @@ export class Game {
   /** Force : une fois activée sur la carte, on pousse les rochers en marchant contre eux */
   async useForce() {
     const look = 'C\'est un gros rocher. Un Pokémon très costaud pourrait le pousser.';
+    // dans les arènes, les rochers se poussent sans Force : on le dit au lieu de proposer la CS
+    if (this.mapObj?.pushFree) { await this.ui.say('Ce rocher n\'est pas si lourd : marche contre lui pour le pousser.'); return; }
     if (!this.hasField('force')) { await this.ui.say(look); return; }
     if (!this.canField('force')) { await this.ui.say([look, `Il faut le ${BADGES[FIELD.force.badge - 1].name} pour utiliser Force hors combat.`]); return; }
     if (this.strengthOn === this.mapObj.id) { await this.ui.say('Force est active : marche contre le rocher pour le pousser.'); return; }
@@ -1437,12 +1492,12 @@ export class Game {
   }
 
   async trySurf(x, y, skipConfirm = false) {
-    const st = this.state;
+    const st = this.state, m = this.mapObj, p = this.player;
+    if (!m?.in(x, y) || m.get(p.x, p.y) === T.BRIDGE || m.height(x, y) !== m.height(p.x, p.y)) { this.sound.sfx('bump'); return; }
     if (!this.canField('surf')) { await this.ui.say(this.hasField('surf') ? ['L\'eau est d\'un bleu profond...', 'Il faut le Badge Mirage pour surfer.'] : 'L\'eau est d\'un bleu profond...'); return; }
-    if (!st.party.some((m) => m.hp > 0)) return;
+    if (!st.party.some((q) => q.hp > 0)) return;
     if (!skipConfirm && !(await this.ui.yesNo('L\'eau est d\'un bleu profond...\nUtiliser le Harnais Flottant ?'))) return;
     await this.ui.say(`${st.name} déploie le Harnais Flottant et s'élance sur l'eau !`, { auto: 600 });
-    const p = this.player;
     this.sound.sfx('ledge');
     p.move = { fx: p.x, fy: p.y, tx: x, ty: y, t: 0, dur: 0.35, jump: true, scripted: true };
     while (p.move && p.move.t < 0.85) await wait(16);
@@ -1497,7 +1552,7 @@ export class Game {
       const friendsMgr = getFriendsManager(this);
       const others = Math.max(0, friendsMgr.getOnlineCount() - 1);
       opts.push([others ? `Amis (${others} en ligne)` : 'Amis', 'friends']);
-      opts.push(['Carte de Dresseur', 'card'], ['Carte', 'map'], ['Sauvegarder', 'save'], ['Code de sauvegarde', 'code'], ['Options', 'opt'], ['Fermer', 'close']);
+      opts.push(['Carte de Dresseur', 'card'], ['Carte', 'map'], ['Code de sauvegarde', 'code'], ['Options', 'opt'], ['Fermer', 'close']);
       // une petite icône devant chaque entrée (celles du HUD et du sac)
       const ICO = { dex: ASSETS.item('dex'), party: 'img/hud/team.png', pc: 'img/hud/save.png', bag: 'img/hud/bag.png', quests: 'img/hud/quest.png', trophies: 'img/hud/trophy.png', friends: 'img/hud/friends.png', card: ASSETS.item('wallet'), map: 'img/hud/map.png', code: ASSETS.item('notebook'), domaine: ASSETS.item('gift'), fly: ASSETS.item('sifflet-celeste'), chat: 'img/hud/chat.png' };
       const itemHtml = ([l, k]) => `<i class="sm-ico">${ICO[k] ? `<img src="${ICO[k]}" alt="">` : ''}</i>${esc(l)}`;
@@ -1539,19 +1594,6 @@ export class Game {
           // le code reprend la partie telle qu'elle est maintenant : on sauvegarde d'abord
           this.save(true);
           await saveCodeScreen(this.ui, await encodeSave(this.state), saveSummary(this.state));
-        }
-        else if (k === 'save') {
-          if (await this.ui.yesNo('Sauvegarder la partie ?')) {
-            this.save();
-            if (!this.cloud?.on) await this.ui.say(`${st.name} a sauvegardé la partie.`);
-            else {
-              this.ui.say('Envoi de la sauvegarde en ligne…', { keep: true, noWaitLast: true });
-              const okOnline = await Promise.race([this.cloud.queue(st, true), wait(12000).then(() => null)]);
-              this.ui.closeDialog();
-              await this.ui.say(okOnline ? `${st.name} a sauvegardé la partie.\nElle est aussi enregistrée en ligne, sur ton compte du Hub.` : okOnline === null ? `${st.name} a sauvegardé la partie.\nLe serveur se réveille : l'envoi en ligne continue en arrière-plan.` : `${st.name} a sauvegardé la partie sur cet appareil.\nLe serveur en ligne ne répond pas pour l'instant.`);
-            }
-          }
-          break;
         }
       }
     } finally {
@@ -1671,13 +1713,14 @@ export class Game {
   /** sac hors combat ; renvoie true si l'objet utilisé ferme le menu (Corde Sortie, Vol…) */
   async fieldBag() {
     for (;;) {
-      const r = await bagScreen(this, {}); if (!r) return false;
+      const r = await bagScreen(this, { sansSoins: !!this.mapObj.faille }); if (!r) return false;
+      if (this.mapObj.faille && estSoin(r.item)) { await this.ui.say('Les objets de soin n\'ont aucun effet dans une faille !'); continue; }
       const it = ITEMS[r.item], st = this.state;
       if (it.ball) { await this.ui.say('Ce n\'est pas le moment d\'utiliser ça !'); continue; }
       if (r.item === 'canne') {
         const p = this.player, m = this.mapObj, [dx, dy] = DIRS[p.dir];
         const fx = p.x + dx, fy = p.y + dy;
-        if (m.get(fx, fy) === T.WATER && (m.outdoor || m.surf) && !p.surf) {
+        if (m.get(fx, fy) === T.WATER && (m.outdoor || m.surf) && !p.surf && !estLave(m, fx, fy)) {
           await this.pecher(fx, fy);
           return true;
         }
@@ -1685,7 +1728,6 @@ export class Game {
         continue;
       }
       if (r.item === 'town-map') { await mapScreen(this); continue; }
-      if (r.item === 'astrolabe') { await openAstrolabe(this); return true; }
       if (r.item === 'velo') { if (await this.toggleVelo()) return true; continue; }
       if (it.ct) { await this.utiliserCT(r.item); continue; }
       if (it.field) {
@@ -1743,7 +1785,7 @@ export class Game {
     }
   }
   take(item, n = 1) { const b = this.state.bag; b[item] = (b[item] || 0) - n; if (b[item] <= 0) delete b[item]; }
-  give(item, n = 1) { if (ITEMS[item]?.key) { this.state.bag[item] = 1; return; } this.state.bag[item] = (this.state.bag[item] || 0) + n; }
+  give(item, n = 1) { if (ITEMS[item]?.key && !ITEMS[item]?.stack) { this.state.bag[item] = 1; return; } this.state.bag[item] = (this.state.bag[item] || 0) + n; }
 
   /* ================= combats ================= */
   seenCount(sp) {
@@ -1858,24 +1900,27 @@ export class Game {
     }
     this.musicLock = true; this.sound.play(music);
     await this.ui.say(tr.intro, {
-      speaker: tr.cls ? `${tr.cls} ${tr.name}` : tr.name,
+      speaker: nomDresseur(tr),
       face: tr.bs || tr.ow || n.sprite
     });
     // le premier champion reste une marche d'apprentissage : IV ordinaires et pas d'objet tenu
-    const isBoss = (d.leader != null && d.leader !== 0) || d.champion || d.boss;
-    const leaderDefaultItem = (sp, lvl) => {
+    const isBoss = (d.leader != null && d.leader !== 0) || d.champion || d.boss || isEclipseBoss;
+    const leaderDefaultItem = (sp, lvl, noEviolite = false) => {
       const S = SPECIES[sp]; if (!S) return 'sitrus-berry';
       const type = S.t[0] || 'normal';
       const typeBoosters = { fire: 'charcoal', water: 'mystic-water', grass: 'miracle-seed', electric: 'magnet', dark: 'black-glasses', rock: 'hard-stone', ground: 'soft-sand', flying: 'sharp-beak', fighting: 'black-belt', poison: 'poison-barb', psychic: 'twisted-spoon', bug: 'silver-powder', dragon: 'dragon-fang', ice: 'never-melt-ice', steel: 'metal-coat', normal: 'silk-scarf' };
       if (lvl >= 65) return 'life-orb';
-      if (S.ev && S.ev.length) return 'eviolite';
+      if (!noEviolite && S.ev && S.ev.length) return 'eviolite';
       return typeBoosters[type] || 'sitrus-berry';
     };
-    const party = tr.team.map((entry) => {
+    const party = tr.team.map((entry, idx) => {
       const [sp, lvl, heldItem, customMoves, ability] = Array.isArray(entry) ? entry : [entry.sp, entry.lvl, entry.item, entry.moves, entry.ability];
+      const autoItem = d.leader === 1
+        ? (idx === tr.team.length - 1 ? leaderDefaultItem(sp, lvl, true) : null)
+        : (isBoss ? leaderDefaultItem(sp, lvl) : null);
       return createMon(sp, lvl, {
-        iv: Array(6).fill(isBoss ? 31 : Math.min(31, 8 + lvl / 2 | 0)),
-        item: heldItem || (isBoss ? leaderDefaultItem(sp, lvl) : null),
+        iv: Array(6).fill(d.leader === 1 ? 20 : isBoss ? 31 : Math.min(31, 8 + lvl / 2 | 0)),
+        item: heldItem || autoItem,
         // Champions, Ligue, rivaux (IA « smart ») : des attaques choisies plutôt que les quatre dernières apprises
         moves: customMoves || (isBoss || tr.ai === 'smart' ? movesChoisies(sp, lvl) : null),
         ability: ability || null,
@@ -1896,8 +1941,9 @@ export class Game {
         badge: isTourFinale ? 'TOUR DE COMBAT · FINALE' : undefined,
       });
     }
-    const res = await this.runBattle({ trainer: { ...tr, bs: tr.bs || tr.ow || n.sprite, items: { ...(tr.items || {}) } }, party, music, id: n.id, leader: d.leader, champion: d.champion, rival: d.rival, noWhiteout: d.noWhiteout, format: tr.format || d.format, slots: tr.slots || d.slots });
+    const res = await this.runBattle({ trainer: { ...tr, ...(d.leader != null ? { leader: d.leader } : {}), bs: tr.bs || tr.ow || n.sprite, items: { ...(tr.items || {}) } }, party, music, id: n.id, leader: d.leader, champion: d.champion, rival: d.rival, noWhiteout: d.noWhiteout, format: tr.format || d.format, slots: tr.slots || d.slots });
     this.musicLock = false;
+    this.updateZone();
     if (res === 'win') {
       st.flags['T:' + n.id] = true;
       noteCombat(this, n);
@@ -1905,8 +1951,8 @@ export class Game {
       if (d.leader != null) await this.badgeScene(d.leader, tr.name);
       if (typeof d.onWin === 'function') await d.onWin(this.api(), n); else if (d.onWin) await this.script(d.onWin, n);
       if (d.beatenPos) { await this.npcWalk(n, 'right', d.beatenPos[0] - n.x); n.dir = 'down'; n.home = [n.x, n.y]; }
-      if (d.vanish) { await this.ui.fade(true, 200); this.npcs = this.npcs.filter((q) => q !== n); this.view.removeActor('npc:' + n.id); await this.ui.fade(false, 200); }
       if (d.winScript) await storyWin(this, d.winScript, n);
+      if (d.vanish && this.npcs.includes(n)) { await this.ui.fade(true, 200); this.npcs = this.npcs.filter((q) => q !== n); this.view.removeActor('npc:' + n.id); await this.ui.fade(false, 200); }
       if (d.beatenPos || d.vanish || d.winScript) this.refreshNpcs();
       if (d.champion) await this.ending();
       if (d.leader != null) await this.retourEntreeArene();
@@ -1932,7 +1978,7 @@ export class Game {
     this.sound.sfx('badge');
     await ui.say(`${st.name} reçoit le ${BADGES[g].name} de la part de ${name} !`);
     const lines = {
-      0: ['Avec ce badge, tu prouves ta valeur de dresseur.', 'Le garde au nord de la ville te laissera passer vers le Bois Murmure.', 'Et prends aussi ceci : une technique de ma serre, que mes Pokémon utilisent pour coller leurs proies au sol.'],
+      0: ['Avec ce badge, tu prouves ta valeur de dresseur.', 'Le garde au nord de la ville te laissera passer vers le Bois Murmure.', 'Et prends aussi ceci : une technique de ma ruche, que mes Pokémon utilisent pour coller leurs proies au sol.'],
       1: ['La route 4, à l\'est, t\'est désormais ouverte.', 'Voltacité t\'attend au bout de la côte.'],
       2: ['Le garde de la route 5 te laissera passer.', 'Floralia et sa Championne sont au sud-ouest.'],
       3: [
@@ -2051,6 +2097,8 @@ export class Game {
     const m = this.mapObj, z = this.zone;
     if (!m) return 'none';
     if (m.weather) return m.weather;
+    // le Sanctuaire des Marées : de rares cendres violettes flottent autour de l'autel (du décor, sans effet en combat)
+    if (m.id === 'sanctuaire') return 'cendresViolettes';
     // sous un toit ou sous terre, il ne pleut pas : les maisons de Cendrelune (« cendre:… ») recevaient des cendres,
     // celles de Marais-Noir de la pluie, parce que le nom de la ville est dans celui de la carte
     if (!m.outdoor) return 'none';
@@ -2058,8 +2106,10 @@ export class Game {
     if (z?.theme === 'snow' || m.id?.includes('snow') || m.id?.includes('glace')) return 'hail';
     // zones volcaniques : pluie de cendres (sans effet en combat) qui alterne avec la tempête de sable
     if (z?.theme === 'volcanic' || m.id?.includes('cendre')) return this.weatherSlot('volcan') % 2 ? 'ash' : 'sandstorm';
-    if (m.id?.includes('desert')) return 'sandstorm';
-    if (z?.town === 'azur' || z?.name?.includes('Pluie') || m.id?.includes('marais')) return 'rain';
+    if (z?.theme === 'desert' || z?.theme === 'canyon' || z?.town === 'dunes' || m.id?.includes('desert')) return 'sandstorm';
+    if (z?.town === 'azur' || z?.town === 'marais' || z?.route === 'r15' || z?.name?.includes('Pluie') || m.id?.includes('marais')) return 'rain';
+    // la Nuit Violette (l'Éclipse) : des cendres violettes tombent sur toute la région
+    if (m.outdoor && this.eclipseOn()) return 'cendresViolettes';
     if (m.outdoor) {
       const h = this.hour();
       if ((z?.surfEnc || m.surfEnc) && (Math.sin(h * 0.7) > 0.65)) return 'rain';
@@ -2104,14 +2154,16 @@ export class Game {
     const m = this.mapObj, z = this.zone;
     const isVillage = z?.town === 'aube' || z?.town === 'sylve' || z?.theme === 'village';
     const isCity = !!z?.town || z?.name?.includes('Cité') || z?.name?.includes('Port-');
-    const gymKind = (m.arene === 'rock' || m.arene === 'ground' || m.arene === 'fire' || m.arene === 'fighting') ? 'gym_rock' : 'gym';
-    const bg = !m.outdoor ? (m.floor === 'cave' ? 'cave' : m.battleBg === 'gym' ? gymKind : m.battleBg) : this.player.surf ? 'water' : z?.theme === 'volcanic' ? 'volcanic' : z?.theme === 'snow' ? 'snow' : isVillage ? 'village' : isCity ? 'city' : 'grass';
+    const gymKind = (m.arene === 'rock' || m.arene === 'ground' || m.arene === 'fighting') ? 'gym_rock' : 'gym';
+    // l'arène de Cendrelune se bat dans le volcan (fond et socles volcaniques), pas dans la grotte des arènes de roche
+    const bg = !m.outdoor ? (m.floor === 'cave' ? 'cave' : m.battleBg === 'gym' ? (m.arene === 'fire' ? 'volcanic' : gymKind) : m.battleBg) : this.player.surf ? 'water' : z?.theme === 'volcanic' ? 'volcanic' : z?.theme === 'snow' ? 'snow' : isVillage ? 'village' : isCity ? 'city' : 'grass';
     const weather = o.weather || this.getMapWeather();
     // Méga-Évolution : le joueur avec son Méga-Anneau ; un dresseur marqué megaSp tend sa gemme à ce Pokémon (« ace » : le dernier)
     // À partir de la 6e arène (5 badges), les Champions et au moins un dresseur sur trois méga-évoluent
     if (o.trainer && !o.trainer.megaSp && !o.trainer.friendly && o.party?.length && this.badgeCount() >= 5) {
+      const isGrunt = /sbire/i.test(o.trainer.cls || '');
       const key = String(o.id || o.trainer.name || ''); let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-      if (o.leader != null || o.champion || h % 3 === 0) o.trainer = { ...o.trainer, megaSp: 'auto', megaSeed: h };
+      if (o.leader != null || o.champion || (!isGrunt && h % 3 === 0)) o.trainer = { ...o.trainer, megaSp: 'auto', megaSeed: h };
     }
     if (o.trainer?.megaSp && o.party?.length) {
       let target = o.trainer.megaSp === 'ace' ? o.party[o.party.length - 1]
@@ -2120,17 +2172,29 @@ export class Game {
       // personne dans l'équipe n'a de Méga : son dernier Pokémon laisse la place à un Pokémon qui en a une (toujours le même pour ce dresseur)
       // personne dans l'équipe n'a de Méga : le dresseur s'en passe (on ne remplace plus son dernier Pokémon)
       const forms = target && MEGAS_OF[target.sp];
-      const pid = forms && forms[(o.trainer.megaSeed || 0) % forms.length];
+      const pid = (o.trainer.megaForm && forms?.includes(o.trainer.megaForm)) ? o.trainer.megaForm : forms && forms[(o.trainer.megaSeed || 0) % forms.length];
       if (pid) { target.item = MEGA_FORMS[pid].stone; o.trainer = { ...o.trainer, mega: true }; }
     }
     const format = o.format || o.trainer?.format, slots = o.slots || o.trainer?.slots;
     const wildParty = o.wildParty || (o.wild ? [o.wild] : null);
-    const battle = new Battle({ player: { name: st.name, party: st.party, bag: st.bag, mega: (st.bag[MEGA_RING] || 0) > 0 }, foe: wildParty ? { name: 'sauvage', party: wildParty } : { name: o.trainer.name, party: o.party, trainer: o.trainer }, cap: this.levelCap(), weather: BATTLE_WEATHERS.includes(weather) ? weather : undefined, weatherTurns: o.weather ? 0 : 5, format, slots, inverse: !!o.inverse, chaosWeather: !!o.chaosWeather, alpha: !!o.alpha, aura: o.aura });
+    const battle = new Battle({ player: { name: st.name, party: st.party, bag: st.bag, mega: (st.bag[MEGA_RING] || 0) > 0 }, foe: wildParty ? { name: 'sauvage', party: wildParty } : { name: o.trainer.name, party: o.party, trainer: o.trainer }, cap: this.levelCap(), weather: BATTLE_WEATHERS.includes(weather) ? weather : undefined, weatherTurns: o.weather ? 0 : 5, format, slots, inverse: !!o.inverse, chaosWeather: !!o.chaosWeather, alpha: !!o.alpha, aura: o.aura, sansFuite: !!o.sansFuite, sansSoins: !!o.sansSoins });
     // combat de dresseur en cours : noté dans la sauvegarde, pour que recharger la page ne permette pas d'y échapper
     if (o.trainer && !o.trainer.friendly && !o.noWhiteout) { st.combatEnCours = true; this.save(true); }
     const foeMons = wildParty || o.party;
     const h = this.hour();
-    const result = await this.bv.run(battle, { bg, night: m.outdoor && (h >= 20 || h < 5.5), weather: BATTLE_WEATHERS.includes(weather) ? weather : 'none', curtain });
+    // fond teinté : arènes de Voltacité, Floralia, Mirage, de l'archipel (roche, feu, dragon) et des Terres du Sud (Salle
+    // des Marchés, Hauteurs, Marais, Dunes, Fonderie, Jardin de Cristal, Abîme) à leurs couleurs, et dehors pendant la
+    // Nuit Violette
+    const enArene = !m.outdoor && m.battleBg === 'gym';
+    const teinte = o.fond ? null : enArene && ARENES_TEINTEES.includes(m.arene) ? m.arene : m.outdoor && this.eclipseOn() ? 'eclipse' : null;
+    // météo de décor (sans effet sur le combat) : les cendres de Cendrelune (dehors, et dans la Forge de Pyros), les cendres
+    // violettes de la Nuit Violette et du Sanctuaire, celles d'Ombreval et de sa forêt, et l'air de chaque arène du Sud
+    // (sable des Dunes, spores du Marais, étincelles de la Fonderie…), les spores de Marais-Noir et de la route 15 sous leur
+    // pluie. Dehors, les dunes et le canyon ont déjà leur tempête de sable : une vraie météo se dessine par-dessus l'air du lieu
+    const meteoDecor = o.fond ? null : weather === 'ash' ? 'ash' : weather === 'cendresViolettes' ? 'ombre'
+      : enArene ? METEO_ARENE[m.arene] || null
+        : m.outdoor && (z?.town === 'ombre' || z?.route === 'r19') ? 'ombre' : m.outdoor && (z?.town === 'marais' || z?.route === 'r15') ? 'spores' : null;
+    const result = await this.bv.run(battle, { bg: o.fond ? 'faille' : bg, teinte, meteoDecor, fond: o.fond || null, night: !o.fond && m.outdoor && (h >= 20 || h < 5.5), weather: BATTLE_WEATHERS.includes(weather) ? weather : 'none', curtain });
     // argent
     if (result === 'win' && battle.prizeMoney) st.money += battle.prizeMoney;
     this.dernierCombat = battle.participants;   // ceux qui ont combattu (souvenir d'Arène)
@@ -2154,7 +2218,7 @@ export class Game {
     // évolutions après le combat
     if (result !== 'lose') for (const mon of st.party) if (battle.levelUps.has(mon.uid) && mon.hp > 0) { const to = levelEvolution(mon, this.hour()); if (to) await this.evolveScene(mon, to); }
     if (result === 'lose' && o.noWhiteout) for (const mon of st.party) healFull(mon);
-    else if (result === 'lose') await this.whiteout();
+    else if (result === 'lose') { o.surDefaite?.(); await this.whiteout(); }
     this.sound.current = null;
     this.updateZone();
     delete st.combatEnCours;
@@ -2165,6 +2229,9 @@ export class Game {
 
   async whiteout() {
     const st = this.state;
+    if (this.mapObj?.gymLock != null && st.flags['IN:' + this.mapObj.id] && !st.badges[this.mapObj.gymLock]) {
+      await this.resetGymChallenge(this.mapObj);
+    }
     // comme dans les jeux : la perte dépend des badges et du meilleur niveau, sans jamais dépasser la moitié de la bourse
     const nb = (st.badges || []).filter(Boolean).length, top = Math.max(1, ...st.party.map((m) => m.lvl || 1));
     const lost = Math.min(Math.floor(st.money / 2), [8, 16, 24, 36, 48, 64, 80, 100, 120][Math.min(8, nb)] * top);
@@ -2251,7 +2318,7 @@ export class Game {
       ['Un reportage sur les Pokémon de la région.', '« Les Germignon adorent les journées ensoleillées... »'],
       ['La météo : grand soleil sur Bourg-Aube, tempête de neige sur l\'Île Givrée.'],
     ];
-    if (b >= 3 && !st.flags.rivalB4) TV.push(['Flash spécial : les Gardes d\'Écaille ferment des ports de pêche.', 'Les pêcheurs de Port-Granit protestent...']);
+    if (b >= 3 && !st.badges[7] && !st.flags.drakos && !st.flags.rivalB4) TV.push(['Flash spécial : les Gardes d\'Écaille ferment des ports de pêche.', 'Les pêcheurs de Port-Granit protestent...']);
     if (st.flags.champion) TV.push(['On parle de toi aux informations ! Le nouveau Maître de la Ligue...', 'Maman doit être si fière.']);
     const T_ = {
       books: home ? ['Des livres d\'images sur les Pokémon...', '« Mon premier voyage », celui que Maman te lisait le soir.']
@@ -2319,7 +2386,8 @@ export class Game {
       /** passe la quête à l'étape n (et l'annonce dans le journal) */
       set: async (id, n, quiet) => {
         const was = g.qstep(id); st().flags['Q:' + id] = n;
-        const Q = (g.world.quests || {})[id];
+        // (le vélo et le permis bateau ne sont pas dans world.quests : leur nom vient du journal)
+        const Q = (g.world.quests || {})[id] || (nomQuete(id, g) ? { name: nomQuete(id, g) } : null);
         if (!quiet && Q && was !== n) {
           g.sound.sfx(n === 'fin' ? 'badge' : 'item');
           await ui().say(n === 'fin' ? `Quête terminée : ${Q.name} !` : was ? `Journal des quêtes : « ${Q.name} » mis à jour.` : `Nouvelle quête : ${Q.name} !`, { auto: 1400 });
@@ -2339,7 +2407,7 @@ export class Game {
       /** combat contre un dresseur de quête ; renvoie 'win' ou 'lose' */
       fight: async (tr) => {
         const t = { cls: 'Dresseur', prize: 40, ai: 'smart', ...tr, bs: tr.bs || tr.ow || 'garde' };
-        if (t.intro) await ui().say(t.intro, { speaker: t.cls ? `${t.cls} ${t.name}` : t.name, face: t.bs || t.ow });
+        if (t.intro) await ui().say(t.intro, { speaker: nomDresseur(t), face: t.bs || t.ow });
         const isRival = t.cls === 'Rival' || t.name === RIVAL_NAME || t.rival;
         const isBrumeBoss = t.cls === 'Chef de la Brume' || t.cls === 'Admin de la Brume' || t.cls === 'Chef Éclipse' || t.cls === 'Admin Éclipse';
         const leaderMatch = (t.cls === 'Champion' || t.cls === 'Championne') ? LEADERS.find((L) => L.name === t.name) : null;
@@ -2354,14 +2422,16 @@ export class Game {
             sub: t.name === 'Nox' ? 'Chef de la Brume · Orbe Rouge' : isBrumeBoss ? t.cls : (t.name === RIVAL_NAME ? 'Dernier Duel · Bourg-Aube' : undefined),
           });
         }
-        const party = isRival ? buildRivalParty(g, t.team) : t.team.map(([sp, lvl]) => createMon(sp, lvl, { iv: Array(6).fill(Math.min(31, 10 + lvl / 2 | 0)), shiny: false }));
+        const party = isRival ? buildRivalParty(g, t.team) : t.team.map(([sp, lvl, item, moves, ab]) => createMon(sp, lvl, { item, ability: ab, iv: Array(6).fill(Math.min(31, 10 + lvl / 2 | 0)), moves: moves || movesChoisies(sp, lvl), shiny: false }));
         g.musicLock = true;
-        const items = isRival ? getRivalItems(g) : { ...(t.items || {}) };
+        const defaultItems = isBrumeBoss ? { 'hyper-potion': t.name === 'Nox' ? 2 : 1, ...(t.name === 'Nox' ? { 'full-restore': 1 } : {}) } : {};
+        const items = isRival ? getRivalItems(g) : { ...defaultItems, ...(t.items || {}) };
+        const megaSp = t.megaSp ?? ((isBrumeBoss || (t.cls === 'Rival' && t.name === RIVAL_NAME)) ? 'ace' : undefined);
         const fightMusic = t.music || (t.name === 'Nox' ? 'legendElemental' : isBrumeBoss ? 'eclipse' : leaderMatch ? 'leader' : isRival ? 'rival' : t.boss ? 'champion' : 'trainer');
-        const res = await g.runBattle({ trainer: { ...t, items }, party, music: fightMusic, rival: isRival, noWhiteout: t.noWhiteout, format: t.format, slots: t.slots });
+        const res = await g.runBattle({ trainer: { ...t, items, megaSp }, party, music: fightMusic, rival: isRival, noWhiteout: t.noWhiteout, format: t.format, slots: t.slots });
         g.musicLock = false; g.updateZone();
         if (res === 'win' && (isBrumeBoss || t.boss)) g.noterBoss(t.name);
-        if (res === 'win' && t.after) await ui().say(t.after, { speaker: t.cls ? `${t.cls} ${t.name}` : t.name, face: t.bs || t.ow });
+        if (res === 'win' && t.after) await ui().say(typeof t.after === 'function' ? t.after(st()) : t.after, { speaker: nomDresseur(t), face: t.bs || t.ow });
         return res;
       },
       /** rencontre d'un Pokémon (sauvage ou légendaire) */
@@ -2487,7 +2557,7 @@ export class Game {
       wrap.innerHTML = `
         <div class="starter-select-box">
           <div class="st-header">
-            <span class="st-title">Poké Ball ${esc(typeLabel)}</span>
+            <span class="st-title">Coffret ${esc(typeLabel)}</span>
             <span class="st-sub">Clique sur un Pokémon ou utilise les flèches + Entrée</span>
           </div>
           <div class="starter-cards">
@@ -2508,7 +2578,7 @@ export class Game {
             }).join('')}
           </div>
           <div class="st-footer">
-            <button type="button" class="st-cancel-btn">Refermer la Poké Ball ✕</button>
+            <button type="button" class="st-cancel-btn">Refermer le coffret ✕</button>
           </div>
         </div>
       `;
@@ -2573,9 +2643,9 @@ export class Game {
 
 async chooseStarter(sp, cap) {
     const st = this.state, ui = this.ui;
-    if (st.flags.starter) { await ui.say('C\'est une Poké Ball vide.'); return; }
+    if (st.flags.starter) { await ui.say('C\'est un coffret vide.'); return; }
     // on n'ouvre pas les Poké Balls du professeur sans lui avoir parlé
-    if (!st.flags.metProf) { await ui.say('Il y a un Pokémon dans cette Poké Ball... Mieux vaut d\'abord parler au Professeur Saule.'); return; }
+    if (!st.flags.metProf) { await ui.say('Des Poké Balls attendent dans ce coffret... Mieux vaut d\'abord parler au Professeur Saule.'); return; }
     // la Poké Ball d'un type : deux ou trois partenaires au choix
     const C = STARTER_CHOICES[cap ?? Math.max(0, STARTERS.indexOf(sp))], picks = C.lines.map((l) => l[0]);
     const ORIG = picks.length === 3 ? ['Odyssée', 'Kanto', 'Johto'] : ['Kanto', 'Johto'];
@@ -2607,15 +2677,16 @@ async chooseStarter(sp, cap) {
     await ui.say(['Alors je prends celui-là !', `${SPECIES[rs].n} ! Il a une tête de gagnant, comme moi.`], { speaker: RIVAL_NAME });
     if (rival) rival.dir = 'left';
     await ui.say(['Hé, ' + st.name + ' ! On a nos Pokémon, alors...', 'On se fait un petit combat ? Allez !'], { speaker: RIVAL_NAME });
-    const rivalMon = createMon(rs, 5, { ot: RIVAL_NAME, iv: [10, 10, 10, 10, 10, 10], moves: SPECIES[rs].ls.filter(([l]) => l <= 1).map(([, id]) => id) });
+    const rMoves = SPECIES[rs].ls.filter(([l, id]) => l <= 4 && MOVES[id]?.t === 'normal').map(([, id]) => id);
+    const rivalMon = createMon(rs, 4, { ot: RIVAL_NAME, iv: [8, 8, 8, 8, 8, 8], moves: rMoves.length ? rMoves.slice(0, 2) : SPECIES[rs].ls.filter(([l]) => l <= 1).map(([, id]) => id) });
     const res = await this.runBattle({ trainer: { cls: 'Rival', name: RIVAL_NAME, prize: 30, bs: 'theo', ai: 'normal', friendly: true, lose: 'Quoi ?! J\'aurais dû choisir l\'autre !' }, party: [rivalMon], music: 'rival', rival: true, noWhiteout: true });   // premier combat : à armes égales (même niveau, IA simple)
     for (const m of st.party) healFull(m);
     st.flags.rival1 = true;
     await ui.say(res === 'win' ? 'Pfff... Bon, c\'était juste un échauffement !' : 'Ha ha ! Je suis trop fort ! Mais t\'inquiète, tu t\'améliores déjà.', { speaker: RIVAL_NAME });
     await ui.say([res === 'win' ? 'Quel combat ! Tes Pokémon ont déjà l\'air de t\'adorer.' : 'Ne te décourage pas, ' + st.name + '. Ce n\'était que votre tout premier combat !', `${st.name}, prends aussi ceci.`], { speaker: 'Prof. Saule' });
     this.sound.sfx('item');
-    st.flags.dex = true; st.bag['poke-ball'] = (st.bag['poke-ball'] || 0) + 5; st.bag.potion = (st.bag.potion || 0) + 2; this.give('town-map'); this.give('astrolabe'); st.flags.astrolabeGiven = true;
-    await ui.say([`${st.name} reçoit le Pokédex, la Carte, l'Astrolabe, 5 Poké Balls et 2 Potions !`, 'Le Pokédex enregistre chaque Pokémon que tu vois ou captures.', 'Quand tes Pokémon sont fatigués, reviens voir ta mère ou passe au Centre de soins.', 'La première Arène se trouve à Sylvebourg, au nord. Bonne route !'], { speaker: 'Prof. Saule' });
+    st.flags.dex = true; st.bag['poke-ball'] = (st.bag['poke-ball'] || 0) + 5; st.bag.potion = (st.bag.potion || 0) + 2; this.give('town-map');
+    await ui.say([`${st.name} reçoit le Pokédex, la Carte, 5 Poké Balls et 2 Potions !`, 'Le Pokédex enregistre chaque Pokémon que tu vois ou captures.', 'Quand tes Pokémon sont fatigués, reviens voir ta mère ou passe au Centre de soins.', 'La première Arène se trouve à Sylvebourg, au nord. Bonne route !'], { speaker: 'Prof. Saule' });
     await ui.say('Je file ! À plus, ' + st.name + ' !', { speaker: RIVAL_NAME });
     if (rival) { await this.npcWalk(rival, 'down', 2); this.npcs = this.npcs.filter((q) => q !== rival); this.view.removeActor('npc:rival-lab'); }
     this.save(true);

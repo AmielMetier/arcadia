@@ -63,6 +63,129 @@ const ease = (t) => t * t * (3 - 2 * t);
 const BOOST_NAMES = ['Atq', 'Déf', 'Atq Spé', 'Déf Spé', 'Vit', 'Préc', 'Esq'];
 const freshSpr = () => ({ visible: false, img: null, scale: 1, alpha: 1, dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, white: 0, whiteImg: null, darkImg: null, clipY: null });
 
+/**
+ * Fond de combat reteint (sans nouvelle image) : arènes de Voltacité (éclairs jaunes), Floralia (lumière verte de serre,
+ * feuillages), Mirage (lueur violette, étoiles), Port-Granit (ocre de carrière, strates et poussière), Cendrelune (rougeoiement
+ * de la lave par en dessous, braises) et Fort-Écaille (pénombre indigo, écailles d'or), les sept arènes des Terres du Sud
+ * (cotations de la Salle des Marchés, nuages des Hauteurs, lianes et brume du Marais, crêtes de sable des Dunes, poutrelles
+ * et fours de la Fonderie, rai de lumière du Jardin de Cristal, torches de l'Abîme), et la Nuit Violette dehors (assombri,
+ * ciel pourpre). Une toile par image et par teinte, gardée en cache.
+ */
+const FONDS_TEINTES = new Map();
+function fondTeinte(im, teinte) {
+  const cle = im.src + '|' + teinte;
+  if (FONDS_TEINTES.has(cle)) return FONDS_TEINTES.get(cle);
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const x = c.getContext('2d'), W = c.width, H = c.height;
+  x.drawImage(im, 0, 0);
+  const voile = (mode, col, a) => { x.globalCompositeOperation = mode; x.globalAlpha = a; x.fillStyle = col; x.fillRect(0, 0, W, H); };
+  if (teinte === 'eclipse') {
+    voile('multiply', '#4a3070', 0.55);
+    x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.5;
+    const g = x.createLinearGradient(0, 0, 0, H * 0.55); g.addColorStop(0, '#6a2aa8'); g.addColorStop(1, 'rgba(106,42,168,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H * 0.55);
+    // l'éclipse : un disque noir cerclé d'une couronne violette, haut dans le ciel
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 0.9;
+    x.fillStyle = '#c8a0ff'; x.beginPath(); x.arc(W * 0.78, H * 0.16, H * 0.075, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#120a1e'; x.beginPath(); x.arc(W * 0.78, H * 0.16, H * 0.066, 0, Math.PI * 2); x.fill();
+  } else {
+    const col = { electric: '#f0c838', grass: '#4aa850', psychic: '#9a6ae0', rock: '#c89a5a', fire: '#ff6a20', dragon: '#5a44c8',
+      normal: '#d8c088', flying: '#7ac0f4', poison: '#8a5ab8', ground: '#d8a858', steel: '#8aa0b8', fairy: '#f49ac8', dark: '#5a3a8a' }[teinte] || '#ffffff';
+    if (teinte === 'dragon') voile('multiply', '#8a84b8', 0.5);   // la Tour de Drakos est sombre
+    if (teinte === 'dark') voile('multiply', '#5a4c78', 0.62);     // l'Abîme de Corbin : presque le noir
+    if (teinte === 'poison') voile('multiply', '#8a9a84', 0.4);    // le Marais de Morgane : une pénombre glauque
+    if (teinte === 'steel') voile('multiply', '#a0a4ac', 0.3);     // la Fonderie : la fumée
+    voile('soft-light', col, teinte === 'fire' ? 0.4 : 0.55);
+    voile('source-over', col, 0.1);
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 0.5;
+    if (teinte === 'electric') {
+      // éclairs pâles en haut du décor
+      x.strokeStyle = '#fff4a0'; x.lineWidth = Math.max(1, W / 200);
+      for (const [px, s] of [[0.14, 1], [0.52, -1], [0.86, 1]]) { x.beginPath(); let y = 0; x.moveTo(W * px, 0); for (let k = 0; k < 4; k++) { y += H * 0.05; x.lineTo(W * px + s * (k % 2 ? -1 : 1) * W * 0.02, y); } x.stroke(); }
+    } else if (teinte === 'grass') {
+      // feuillages de serre qui retombent des coins
+      x.fillStyle = '#2e7a32';
+      for (let k = 0; k < 14; k++) { const L = k < 7, px = L ? W * (0.02 + k * 0.03) : W * (0.98 - (k - 7) * 0.03), py = H * (0.02 + (k % 7) * 0.025); x.beginPath(); x.ellipse(px, py, W * 0.03, H * 0.018, L ? 0.5 : -0.5, 0, Math.PI * 2); x.fill(); }
+    } else if (teinte === 'rock') {
+      // strates de la carrière en haut du décor, poussière en suspension
+      x.strokeStyle = '#6a4e2c'; x.lineWidth = Math.max(1, W / 240);
+      for (const [py, d] of [[0.05, 0.012], [0.11, -0.01], [0.18, 0.008]]) { x.beginPath(); x.moveTo(0, H * py); for (let k = 1; k <= 8; k++) x.lineTo(W * k / 8, H * (py + (k % 2 ? d : -d))); x.stroke(); }
+      x.fillStyle = '#f0dcb0';
+      for (let k = 0; k < 22; k++) { const r = Math.max(1, W / 360); x.fillRect(((k * 0.618) % 1) * W, ((k * 0.271) % 1) * H * 0.6, r, r); }
+    } else if (teinte === 'fire') {
+      // la lave éclaire le décor par en dessous, des braises montent
+      x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.55;
+      const g = x.createLinearGradient(0, H, 0, H * 0.45); g.addColorStop(0, '#ff5a10'); g.addColorStop(1, 'rgba(255,90,16,0)');
+      x.fillStyle = g; x.fillRect(0, H * 0.45, W, H * 0.55);
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 0.8;
+      for (let k = 0; k < 20; k++) { const r = Math.max(1, W / 320); x.fillStyle = k % 3 ? '#ffb040' : '#ffe890'; x.fillRect(((k * 0.618) % 1) * W, H * (0.2 + ((k * 0.377) % 1) * 0.6), r, r); }
+    } else if (teinte === 'dragon') {
+      // frise d'écailles d'or en haut du décor, deux lueurs violettes
+      x.strokeStyle = '#e8c860'; x.lineWidth = Math.max(1, W / 260);
+      const r = W / 26; for (let k = 0; k < 14; k++) { x.beginPath(); x.arc(r + k * 2 * r, H * 0.02, r, 0, Math.PI); x.stroke(); }
+      x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.45;
+      for (const px of [0.12, 0.88]) { const g = x.createRadialGradient(W * px, H * 0.22, 1, W * px, H * 0.22, W * 0.14); g.addColorStop(0, '#b080ff'); g.addColorStop(1, 'rgba(176,128,255,0)'); x.fillStyle = g; x.fillRect(W * (px - 0.14), 0, W * 0.28, H * 0.5); }
+    } else if (teinte === 'psychic') {
+      // petites étoiles qui flottent
+      x.fillStyle = '#fff0ff';
+      for (let k = 0; k < 18; k++) { const px = ((k * 0.618) % 1) * W, py = ((k * 0.377) % 1) * H * 0.45, r = Math.max(1, W / 320); x.fillRect(px - r, py, 3 * r, r); x.fillRect(px, py - r, r, 3 * r); }
+    } else if (teinte === 'normal') {
+      // la Salle des Marchés : le bandeau des cotations en haut du décor, bougies vertes et rouges, un filet d'or
+      const u = Math.max(1, Math.round(W / 320));
+      x.globalAlpha = 0.7; x.fillStyle = '#10201c'; x.fillRect(0, 0, W, H * 0.07);
+      x.globalAlpha = 0.9;
+      for (let k = 0; k < 34; k++) { const px = (k + 0.5) * W / 34, h = H * (0.012 + ((k * 0.377) % 1) * 0.035), v = (k * 7) % 5 !== 0; x.fillStyle = v ? '#3ad07a' : '#e0504a'; x.fillRect(px - u, H * 0.058 - h, 2 * u, h); }
+      x.fillStyle = '#d8b45a'; x.fillRect(0, H * 0.07, W, u);
+    } else if (teinte === 'flying') {
+      // les Hauteurs : des nuages qui passent, le ciel qui éclaire d'en haut
+      x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.5;
+      const g = x.createLinearGradient(0, 0, 0, H * 0.5); g.addColorStop(0, '#d8f0ff'); g.addColorStop(1, 'rgba(216,240,255,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H * 0.5);
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 0.75; x.fillStyle = '#ffffff';
+      for (const [px, py, s] of [[0.14, 0.09, 1], [0.46, 0.05, 0.7], [0.78, 0.12, 1.2], [0.94, 0.04, 0.6]]) for (const [dx, dy, r] of [[0, 0, 1], [-0.9, 0.2, 0.7], [0.9, 0.25, 0.75], [0.3, -0.4, 0.7]]) { x.beginPath(); x.ellipse(W * px + dx * W * 0.03 * s, H * py + dy * H * 0.03 * s, W * 0.034 * s * r, H * 0.026 * s * r, 0, 0, Math.PI * 2); x.fill(); }
+    } else if (teinte === 'poison') {
+      // le Marais : des lianes qui pendent, une brume verte au ras du sol, des bulles
+      x.strokeStyle = '#3a5a34'; x.lineWidth = Math.max(1, W / 220);
+      for (let k = 0; k < 11; k++) { const px = W * (0.04 + k * 0.094), L = H * (0.06 + ((k * 0.618) % 1) * 0.14); x.beginPath(); x.moveTo(px, 0); x.quadraticCurveTo(px + W * 0.012, L * 0.5, px - W * 0.006, L); x.stroke(); }
+      x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.4;
+      const g = x.createLinearGradient(0, H, 0, H * 0.55); g.addColorStop(0, '#7ad08a'); g.addColorStop(1, 'rgba(122,208,138,0)'); x.fillStyle = g; x.fillRect(0, H * 0.55, W, H * 0.45);
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 0.55; x.strokeStyle = '#c8a0f0';
+      for (let k = 0; k < 9; k++) { x.beginPath(); x.arc(((k * 0.618) % 1) * W, H * (0.5 + ((k * 0.377) % 1) * 0.4), Math.max(1.5, W / 200) * (1 + (k % 3) * 0.5), 0, Math.PI * 2); x.stroke(); }
+    } else if (teinte === 'ground') {
+      // les Dunes : des crêtes de sable au fond, la poussière dorée
+      x.fillStyle = '#b88a48'; x.globalAlpha = 0.35;
+      for (const [py, a] of [[0.2, 0.03], [0.27, -0.025]]) { x.beginPath(); x.moveTo(0, H * py); for (let k = 1; k <= 12; k++) x.lineTo(W * k / 12, H * (py + Math.sin(k * 1.3 + py * 20) * a)); x.lineTo(W, H * (py + 0.06)); x.lineTo(0, H * (py + 0.06)); x.fill(); }
+      x.globalAlpha = 0.6; x.fillStyle = '#f6e0b0';
+      for (let k = 0; k < 26; k++) { const r = Math.max(1, W / 360); x.fillRect(((k * 0.618) % 1) * W, ((k * 0.271) % 1) * H * 0.7, r * (1 + k % 2), r); }
+    } else if (teinte === 'steel') {
+      // la Fonderie : des poutrelles rivetées en haut du décor, la lueur des fours sur les côtés
+      const u = Math.max(1, Math.round(W / 320));
+      x.globalAlpha = 0.75; x.fillStyle = '#2c3038'; x.fillRect(0, 0, W, H * 0.045); x.fillRect(0, H * 0.085, W, u * 2);
+      for (let k = 0; k < 16; k++) { x.fillRect(W * k / 16, H * 0.045, u * 2, H * 0.04); x.beginPath(); x.moveTo(W * k / 16, H * 0.045); x.lineTo(W * (k + 1) / 16, H * 0.085); x.lineWidth = u; x.strokeStyle = '#2c3038'; x.stroke(); }
+      x.fillStyle = '#a8b4c4'; for (let k = 0; k < 32; k++) x.fillRect(W * (k + 0.5) / 32, H * 0.02, u, u);
+      x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.5;
+      for (const px of [0, 1]) { const g = x.createRadialGradient(W * px, H * 0.6, 1, W * px, H * 0.6, W * 0.3); g.addColorStop(0, '#ff8a20'); g.addColorStop(1, 'rgba(255,138,32,0)'); x.fillStyle = g; x.fillRect(px ? W * 0.7 : 0, H * 0.2, W * 0.3, H * 0.8); }
+    } else if (teinte === 'fairy') {
+      // le Jardin de Cristal : un rai de lumière en travers du décor, des éclats de cristal
+      x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.35;
+      x.fillStyle = '#fff0fa'; x.beginPath(); x.moveTo(W * 0.08, 0); x.lineTo(W * 0.2, 0); x.lineTo(W * 0.62, H); x.lineTo(W * 0.42, H); x.fill();
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 0.85;
+      for (let k = 0; k < 16; k++) { const px = ((k * 0.618) % 1) * W, py = ((k * 0.377) % 1) * H * 0.5, r = Math.max(1, W / 300) * (1 + k % 2); x.fillStyle = k % 3 ? '#ffd0ec' : '#ffffff'; x.beginPath(); x.moveTo(px, py - 2 * r); x.lineTo(px + r, py); x.lineTo(px, py + 2 * r); x.lineTo(px - r, py); x.fill(); }
+    } else if (teinte === 'dark') {
+      // l'Abîme : cinq torches violettes dans le noir, le vide en bas du décor
+      x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.6;
+      for (const px of [0.08, 0.3, 0.5, 0.7, 0.92]) { const g = x.createRadialGradient(W * px, H * 0.2, 1, W * px, H * 0.2, W * 0.09); g.addColorStop(0, '#c890ff'); g.addColorStop(1, 'rgba(200,144,255,0)'); x.fillStyle = g; x.fillRect(W * (px - 0.09), 0, W * 0.18, H * 0.45); }
+      x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.5;
+      const g = x.createLinearGradient(0, H, 0, H * 0.6); g.addColorStop(0, '#08040e'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, H * 0.6, W, H * 0.4);
+    }
+  }
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  FONDS_TEINTES.set(cle, c);
+  return c;
+}
+
+/** l'air d'un lieu (météo de décor, game.js : METEO_ARENE) : dessiné même quand une vraie météo règne sur le combat */
+const AIRS = new Set(['sable', 'spores', 'ombre', 'etincelles', 'paillettes', 'vent']);
+
 export class BattleView {
   constructor(game) { this.game = game; this.ui = game.ui; this.sound = game.sound; }
 
@@ -116,29 +239,50 @@ export class BattleView {
     return c;
   }
   drawPlatform(x, cx, cy, rx, ry, kind) {
+    if (kind === 'faille') { this.socleFaille(x, cx, cy, rx, ry); return; }
     const cols = kind === 'cave' || kind === 'gym_rock' ? ['#4a3a2c', '#8a7258', '#a08a6c'] : kind === 'indoor' || kind === 'gym' || kind === 'league' || kind === 'city' ? ['#9098a8', '#d8dce8', '#f2f4f8'] : kind === 'water' ? ['#c0a060', '#f0dca0', '#fbecc0'] : kind === 'volcanic' ? ['#5a5250', '#8a8280', '#a8a09c'] : kind === 'snow' ? ['#a0b4cc', '#dce8f4', '#ffffff'] : ['#3c8a3c', '#6cc458', '#90dc78'];
     x.fillStyle = cols[0]; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 7); x.fill();
     x.fillStyle = cols[1]; x.beginPath(); x.ellipse(cx, cy - 2, rx - 3, ry - 3, 0, 0, 7); x.fill();
     x.fillStyle = cols[2]; x.beginPath(); x.ellipse(cx - rx * 0.15, cy - 4, rx * 0.55, ry * 0.4, 0, 0, 7); x.fill();
   }
-  async loadBattleDecor(kind, night) {
+  /** îlot de roche arraché au monde, qui flotte dans la faille */
+  socleFaille(x, cx, cy, rx, ry) {
+    const { core = '#38e8ff', rim = '#a848ff' } = this.fond?.info || {}, t = performance.now() / 1000;
+    cx = Math.round(cx); cy = Math.round(cy);
+    const rang = (y, w, c) => { x.fillStyle = c; x.fillRect(cx - w, y, w * 2, 1); };
+    // dessous en pointes
+    const prof = Math.round(ry * 1.7);
+    for (let j = 0; j < prof; j++) {
+      const u = j / prof, w = Math.round(rx * 0.92 * Math.pow(1 - u, 1.5) * (0.92 + 0.08 * Math.sin(j * 1.9)));
+      if (w > 0) { rang(cy + j, w, j % 4 === 3 ? '#1c1030' : '#2a1846'); x.fillStyle = '#3c2460'; x.fillRect(cx - w, cy + j, Math.max(1, Math.round(w * 0.22)), 1); }
+    }
+    // lueur du bord, dessus de pierre
+    for (let j = -ry; j <= ry; j++) { const w = Math.round(rx * Math.sqrt(1 - (j * j) / (ry * ry))); if (w > 0) rang(cy + j, w, rim); }
+    for (let j = -ry + 1; j <= ry - 1; j++) { const w = Math.round((rx - 2) * Math.sqrt(1 - (j * j) / ((ry - 1) * (ry - 1)))); if (w > 0) rang(cy + j - 1, w, j < -ry * 0.2 ? '#6a5490' : j < ry * 0.45 ? '#5a4580' : '#48366c'); }
+    x.fillStyle = core;
+    for (let k = 0; k < 5; k++) { const a = k * 1.9 + 0.6, px = Math.round(cx + Math.cos(a) * rx * 0.62), py = Math.round(cy - 1 + Math.sin(a) * ry * 0.5); x.globalAlpha = 0.35 + 0.35 * Math.sin(t * 2 + k); x.fillRect(px - 2, py, 4, 1); x.fillRect(px, py - 1, 1, 3); }
+    x.globalAlpha = 1;
+    // éclats qui tournent autour
+    for (let k = 0; k < 4; k++) { const a = t * 0.5 + k * 1.57, px = Math.round(cx + Math.cos(a) * rx * 1.12), py = Math.round(cy + ry * 0.7 + Math.sin(a) * ry * 0.9 + Math.sin(t * 1.4 + k) * 2); x.fillStyle = '#4a3070'; x.fillRect(px - 2, py - 2, 4, 4); x.fillStyle = core; x.fillRect(px - 1, py - 2, 2, 1); }
+  }
+  async loadBattleDecor(kind, night, teinte = null) {
     const bgMap = {
       cave: 'bg_cave', gym: 'bg_gym', gym_rock: 'bg_gym_rock', league: 'bg_league', indoor: 'bg_indoor',
       city: 'bg_city', village: 'bg_village', water: night ? 'bg_water_night' : 'bg_water',
       snow: night ? 'bg_snow_night' : 'bg_snow', volcanic: 'bg_volcanic',
     };
-    const drawn = kind === 'lab';
+    const drawn = kind === 'lab' || kind === 'faille', nu = kind === 'faille';
     const bgKey = bgMap[kind] || (night ? 'bg_grass_night' : 'bg_grass');
     const platMap = { cave: 'cave', gym: 'stone', gym_rock: 'cave', league: 'stone', indoor: 'stone', lab: 'stone', city: 'stone', village: 'grass', water: 'water', snow: 'snow', volcanic: 'volcanic' };
     const platKey = platMap[kind] || (this.battle?.wild ? 'tallgrass' : 'grass');
     const ballPromises = Object.entries(BALL_SPRITE_PATHS).map(async ([k, p]) => [k, await loadImg(p)]);
     const [bgImg, platE, platP, ...ballEntries] = await Promise.all([
       drawn ? Promise.resolve(null) : loadImg(`img/battle/${bgKey}.png`),
-      loadImg(`img/battle/plat_${platKey}_e.png`),
-      loadImg(`img/battle/plat_${platKey}_p.png`),
+      nu ? Promise.resolve(null) : loadImg(`img/battle/plat_${platKey}_e.png`),
+      nu ? Promise.resolve(null) : loadImg(`img/battle/plat_${platKey}_p.png`),
       ...ballPromises,
     ]);
-    this.bgImg = bgImg; this.platE = platE; this.platP = platP;
+    this.bgImg = bgImg && teinte ? fondTeinte(bgImg, teinte) : bgImg; this.platE = platE; this.platP = platP;
     this.ballImgs = Object.fromEntries(ballEntries);
   }
 
@@ -198,7 +342,9 @@ export class BattleView {
     x.imageSmoothingEnabled = false;
     x.clearRect(0, 0, W, BH);
     x.save(); x.translate(Math.round(s.shakeX), Math.round(s.shakeY));
-    if (this.bgImg) x.drawImage(this.bgImg, 0, 0, W, BH);
+    const vivant = this.fond?.dessine(now);   // l'intérieur d'une faille, qui continue de défiler derrière le combat
+    if (vivant) x.drawImage(vivant, 0, 0, W, BH);
+    else if (this.bgImg) x.drawImage(this.bgImg, 0, 0, W, BH);
     else x.drawImage(this.bg, 0, 0);
 
     // Socles de combat (par emplacement)
@@ -389,9 +535,65 @@ export class BattleView {
   };
 
   drawWeatherFx(x, W, now) {
-    const w = this.battle?.weather;
+    // la météo du combat passe devant ; sans elle, le décor du lieu (cendres de Cendrelune : sans effet sur le combat).
+    // L'air d'un lieu (spores, sable, cendres violettes…) flotte aussi sous une vraie météo : elle est dessinée par-dessus
+    const w0 = this.battle?.weather, reel = !!w0 && w0 !== 'none';
+    if (reel && AIRS.has(this.meteoDecor)) this.dessinerMeteo(x, W, now, this.meteoDecor);
+    this.dessinerMeteo(x, W, now, reel ? w0 : this.meteoDecor);
+  }
+  dessinerMeteo(x, W, now, w) {
     if (!w || w === 'none') return;
     x.save();
+    if (w === 'ash') {
+      // cendres : flocons gris qui tombent en biais, quelques braises qui montent
+      for (let i = 0; i < 30; i++) {
+        const px = ((i * 59 + now * 0.03 + Math.sin(now * 0.0015 + i) * 9) % (W + 20) + W + 20) % (W + 20) - 10;
+        const py = ((i * 41 + now * 0.05) % (BH + 10)) - 5;
+        x.fillStyle = i % 4 === 0 ? 'rgba(120, 112, 110, 0.6)' : 'rgba(200, 194, 190, 0.5)';
+        x.fillRect(Math.round(px), Math.round(py), i % 5 === 0 ? 3 : 2, 2);
+      }
+      for (let i = 0; i < 8; i++) {
+        const px = (i * 97 + Math.sin(now * 0.002 + i * 2) * 12 + W) % W;
+        const py = BH - ((i * 53 + now * 0.04) % (BH * 0.8));
+        x.fillStyle = `rgba(255, ${150 + (i % 3) * 30}, 60, ${0.5 + 0.3 * Math.sin(now * 0.006 + i)})`;
+        x.fillRect(Math.round(px), Math.round(py), 2, 2);
+      }
+      x.restore(); return;
+    }
+    // l'air des arènes du Sud et d'Ombreval (décor seulement). Sable : grains dorés qui filent ; spores : grains verts et
+    // violets qui montent en flottant ; ombre : cendres violettes qui tombent ; étincelles : gerbes orange qui retombent ;
+    // paillettes : éclats roses qui scintillent ; vent : traits blancs qui traversent
+    if (w === 'sable' || w === 'spores' || w === 'ombre' || w === 'etincelles' || w === 'paillettes' || w === 'vent') {
+      const mod = (a, b) => ((a % b) + b) % b;
+      if (w === 'sable') for (let i = 0; i < 22; i++) {
+        x.fillStyle = i % 3 ? 'rgba(232, 196, 128, 0.4)' : 'rgba(250, 226, 170, 0.5)';
+        x.fillRect(Math.round(mod(i * 71 + now * 0.16, W + 20) - 10), Math.round(mod(i * 29 + Math.sin(now * 0.002 + i) * 6, BH)), i % 4 === 0 ? 3 : 2, 1);
+      }
+      else if (w === 'spores') for (let i = 0; i < 20; i++) {
+        x.fillStyle = i % 3 === 0 ? `rgba(190, 140, 240, ${0.35 + 0.25 * Math.sin(now * 0.003 + i)})` : `rgba(150, 220, 130, ${0.35 + 0.25 * Math.sin(now * 0.004 + i * 2)})`;
+        x.fillRect(Math.round(mod(i * 83 + Math.sin(now * 0.0012 + i * 1.7) * 14, W)), Math.round(BH - mod(i * 47 + now * 0.012, BH + 8)), 2, 2);
+      }
+      else if (w === 'ombre') for (let i = 0; i < 24; i++) {
+        x.fillStyle = i % 4 === 0 ? 'rgba(200, 150, 255, 0.5)' : 'rgba(120, 90, 170, 0.45)';
+        x.fillRect(Math.round(mod(i * 59 + now * 0.012 + Math.sin(now * 0.0013 + i) * 10, W + 20) - 10), Math.round(mod(i * 41 + now * 0.03, BH + 10) - 5), i % 5 === 0 ? 3 : 2, 2);
+      }
+      else if (w === 'etincelles') for (let i = 0; i < 14; i++) {
+        const t = mod(now * 0.0009 + i * 0.37, 1), cote = i % 2 ? W - 6 : 6, vx = (i % 2 ? -1 : 1) * (18 + (i * 13) % 40);
+        x.fillStyle = `rgba(255, ${170 + (i % 3) * 30}, 70, ${0.8 * (1 - t)})`;
+        x.fillRect(Math.round(cote + vx * t), Math.round(BH * (0.45 + (i % 5) * 0.06) - 46 * t + 70 * t * t), 2, 2);
+      }
+      else if (w === 'paillettes') for (let i = 0; i < 16; i++) {
+        const a = 0.5 + 0.5 * Math.sin(now * 0.004 + i * 1.9); if (a < 0.25) continue;
+        const px = Math.round(mod(i * 97 + Math.sin(now * 0.0007 + i) * 6, W)), py = Math.round(mod(i * 53 + now * 0.008, BH));
+        x.fillStyle = i % 3 ? `rgba(255, 190, 228, ${a * 0.8})` : `rgba(255, 255, 255, ${a * 0.9})`;
+        x.fillRect(px - 1, py, 3, 1); x.fillRect(px, py - 1, 1, 3);
+      }
+      else for (let i = 0; i < 9; i++) {
+        const px = mod(i * 131 + now * (0.22 + (i % 3) * 0.05), W + 80) - 40, py = Math.round(mod(i * 37 + Math.sin(now * 0.001 + i) * 5, BH * 0.9));
+        x.fillStyle = 'rgba(255, 255, 255, 0.32)'; x.fillRect(Math.round(px), py, 14 + (i % 3) * 8, 1);
+      }
+      x.restore(); return;
+    }
     if (w === 'rain') {
       x.strokeStyle = 'rgba(160, 210, 255, 0.45)'; x.lineWidth = 1;
       for (let i = 0; i < 24; i++) {
@@ -528,8 +730,8 @@ export class BattleView {
     if (!this.anomalyBadge) this.anomalyBadge = this.root?.querySelector('.battle-anomaly-badge');
     if (!this.anomalyBadge) return;
     const b = this.battle;
-    const info = b?.inverse ? { cls: 'inverse', icon: '⚡', label: 'Types Inversés' }
-      : b?.chaosWeather ? { cls: 'chaos', icon: '🌀', label: 'Météo Chaotique' }
+    const info = b?.inverse ? { cls: 'inverse', icon: '⚡', label: b.alpha ? 'Inversé · Alpha' : 'Types Inversés' }
+      : b?.chaosWeather ? { cls: 'chaos', icon: '🌀', label: b.alpha ? 'Chaos · Alpha' : 'Météo Chaotique' }
         : b?.alpha ? { cls: 'alpha', icon: '🔥', label: 'Alpha Géant' }
           : null;
     if (!info) {
@@ -635,7 +837,7 @@ export class BattleView {
 
   /* ---------------- lancement ---------------- */
   async run(battle, o = {}) {
-    this.battle = battle; this.slots = battle.slots || 1; this.kind = o.bg || 'grass'; this.alive = true;
+    this.battle = battle; this.slots = battle.slots || 1; this.kind = o.bg || 'grass'; this.alive = true; this.fond = o.fond || null; this.teinte = o.teinte || null; this.meteoDecor = o.meteoDecor || null;
     this.lastMove = 0; this.lastMoveMon = null;
     this.seenInBattle = new Set();
     this.W = Math.max(256, Math.min(420, Math.round(BH * innerWidth / innerHeight)));
@@ -647,7 +849,7 @@ export class BattleView {
     this.updateWeather(battle.weather);
     this.updateAnomaly();
     for (let sl = 0; sl < this.slots; sl++) { this.setHud(1, null, 0, sl); this.setHud(0, null, 0, sl); }
-    const jobs = [this.loadBattleDecor(this.kind, o.night)];
+    const jobs = [this.loadBattleDecor(this.kind, o.night, this.teinte)];
     for (let sl = 0; sl < this.slots; sl++) { jobs.push(this.loadSide(1, sl), this.loadSide(0, sl)); }
     await Promise.all(jobs);
     if (battle.sides[1].trainer) this.st.trainer.img = await loadImg(ASSETS.trainer(battle.sides[1].trainer.bs));
@@ -1045,7 +1247,7 @@ export class BattleView {
       ov.remove();
     }
   }
-  close() { this.alive = false; this.targetHint = null; this.root?.remove(); this.ui.closeDialog(); this.game.input.clearDirs?.(); }
+  close() { this.alive = false; this.fond = null; this.targetHint = null; this.root?.remove(); this.ui.closeDialog(); this.game.input.clearDirs?.(); }
 
   /* ---------------- choix du joueur ---------------- */
   async chooseActionForSlot(sl, { allowBack = false, reservedSwitches = new Set(), megaAlreadyArmed = false, usedItems = {} } = {}) {
@@ -1079,7 +1281,7 @@ export class BattleView {
       if (c === 1 && b.pvp) { await this.msg('Pas d\'objets dans un combat entre dresseurs !', { wait: true }); continue; }
       if (c === 3 && b.pvp) { if (await this.ui.yesNo('Abandonner le combat ?')) return { slot: sl, type: 'forfeit' }; continue; }
       if (c === 1) {
-        const r = await bagScreen(this.game, { battle: true, initialItem: this.lastBattleItem || this.game._lastBattleItem }); if (!r) continue;
+        const r = await bagScreen(this.game, { battle: true, sansSoins: !!b.sansSoins, initialItem: this.lastBattleItem || this.game._lastBattleItem }); if (!r) continue;
         const leftQty = (this.game.state.bag[r.item] || 0) - (usedItems[r.item] || 0);
         if (leftQty <= 0) { await this.msg(`Tu n'as plus de ${itemName(r.item)} disponible ce tour !`, { wait: true }); continue; }
         this.lastBattleItem = r.item; this.game._lastBattleItem = r.item;
@@ -1104,7 +1306,7 @@ export class BattleView {
         return { slot: sl, type: 'switch', idx: k };
       }
       if (c === 3) {
-        if (!b.wild) { this.sound.sfx('bump'); await this.msg('Impossible de fuir un combat de Dresseur !', { wait: true }); continue; }
+        if (!b.wild || b.sansFuite) { this.sound.sfx('bump'); await this.msg(b.wild ? 'La faille s\'est refermée : impossible de fuir !' : 'Impossible de fuir un combat de Dresseur !', { wait: true }); continue; }
         return { slot: sl, type: 'run' };
       }
     }
@@ -1149,9 +1351,9 @@ export class BattleView {
       const fastBall = this.getFastBall();
       const items = [
         { label: 'ATTAQUE', sub: 'Capacités', cls: 'fight', icon: 'img/battle/fight.png' },
-        { label: 'SAC', sub: 'Objets & Balls', cls: 'bag', icon: 'img/hud/bag.png' },
+        { label: 'SAC', sub: this.battle.sansSoins ? 'Balls seulement' : 'Objets & Balls', cls: 'bag', icon: 'img/hud/bag.png' },
         { label: 'ÉQUIPE', sub: 'Changer', cls: 'mon', icon: 'img/hud/team.png' },
-        { label: allowBack ? 'RETOUR' : this.battle.pvp ? 'ABANDON' : 'FUITE', sub: allowBack ? 'Précédent' : this.battle.pvp ? 'Forfait' : 'Quitter', cls: 'run', icon: 'img/hud/run.png' },
+        { label: allowBack ? 'RETOUR' : this.battle.pvp ? 'ABANDON' : 'FUITE', sub: allowBack ? 'Précédent' : this.battle.pvp ? 'Forfait' : this.battle.sansFuite ? 'Impossible' : 'Quitter', cls: !allowBack && this.battle.sansFuite ? 'run interdit' : 'run', icon: 'img/hud/run.png' },
       ];
       const fastHtml = fastBall ? `<div class="fast-ball-banner" title="Lancer rapide (Touche B ou Clic)"><div class="fbb-left"><span class="fbb-key-pill">B</span><img class="fbb-ico" src="${ASSETS.item(fastBall.id)}" alt="${esc(fastBall.name)}"><div class="fbb-text"><span class="fbb-sub">Lancer rapide</span><span class="fbb-name">${esc(fastBall.name)}</span></div></div><div class="fbb-right"><span class="fbb-count">×${fastBall.count}</span></div></div>` : '';
       this.cmd.innerHTML = `${fastHtml}<div class="cmd-grid">${items.map((it, i) => `<div class="cbtn ${it.cls}" data-i="${i}"><img class="cbtn-ico" src="${it.icon}" alt=""><div class="cbtn-txt"><span class="cbtn-lbl">${it.label}</span><span class="cbtn-sub">${it.sub}</span></div></div>`).join('')}</div>`;

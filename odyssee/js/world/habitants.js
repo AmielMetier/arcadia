@@ -22,10 +22,12 @@ Object.assign(ITEMS, {
   'casque-mineur': { pocket: 'cles', price: 0, key: true, icon: 'explorer-kit', name: 'Casque de mineur', desc: 'Un casque jaune cabossé, avec une lampe frontale. Il appartient à un mineur de Pierrefort.' },
   'lettre-mineurs': { pocket: 'cles', price: 0, key: true, icon: 'letter', name: 'Lettre des mineurs', desc: 'Une lettre signée par tous les mineurs de Pierrefort, pour la mère de Basalte.' },
   'bouteille-mer': { pocket: 'cles', price: 0, key: true, icon: 'fresh-water', name: 'Bouteille à la mer', desc: 'Une bouteille avec un message : « Je suis Sven, pêcheur à Givrebourg. Écris-moi ! »' },
-  'flacon-parfum': { pocket: 'cles', price: 0, key: true, icon: 'gift', name: 'Flacon de parfum', desc: 'Un parfum de fleurs de Floralia, pour Madame Opaline, à Mirage.' },
+  'flacon-parfum': { pocket: 'cles', price: 0, key: true, icon: 'flacon-parfum', name: 'Flacon de parfum', desc: 'Un parfum de fleurs de Floralia, pour Madame Opaline, à Mirage.' },
   'collier-miaouss': { pocket: 'cles', price: 0, key: true, icon: 'soothe-bell', name: 'Collier à clochette', desc: 'Un petit collier rouge avec une clochette. Celui d\'un Miaouss ?' },
-  'colis-postal': { pocket: 'cles', price: 0, key: true, icon: 'gift', name: 'Colis', desc: 'Un colis bien ficelé, adressé à Mme Léonie, Port-Granit. Il est tout mou.' },
+  'colis-postal': { pocket: 'cles', price: 0, key: true, icon: 'colis-postal', name: 'Colis', desc: 'Un colis bien ficelé, adressé à Mme Léonie, Port-Granit. Il est tout mou.' },
   clochette: { pocket: 'cles', price: 0, key: true, icon: 'clear-bell', name: 'Clochette de vent', desc: 'Une clochette du Jardin de la Grue, emportée par la tempête. Il y en a trois.' },
+  'boussole-ocre': { pocket: 'cles', price: 0, key: true, icon: 'explorer-kit', name: 'Boussole d\'Ocre', desc: 'Une boussole en laiton doré appartenant à la guide Yasmina des Dunes d\'Ocre.' },
+  'lettre-sud': { pocket: 'cles', price: 0, key: true, icon: 'letter', name: 'Lettre du Sud', desc: 'Une lettre parfumée aux roses sauvages, adressée à Hortense à Rosebrume.' },
 });
 
 // la Master Ball (donnée par le Dr Lumen, le chercheur de Mirage, l'Ancien de Fumerolle et Drakos) : connue dès le départ
@@ -38,14 +40,14 @@ const caughtOfType = (st, t) => st.dex.caught.filter((sp) => SPECIES[sp]?.t.incl
    Les missions
    ====================================================================== */
 export const MISSIONS = [
-  { id: 'mPanier', town: 'A', at: [7, 14], sprite: 'habitante', who: 'Mme Rose', kind: 'relay', item: 'panier-gouter',
+  { id: 'mPanier', town: 'A', at: [7, 14], sprite: 'habitante', who: 'Mme Bérénice', kind: 'relay', item: 'panier-gouter',
     to: { town: 'B', at: [12, 16], sprite: 'gamin', who: 'Nils', reward: [['super-potion', 2]],
       idle: ['Je suis venu tout seul jusqu\'à Sylvebourg ! Mais... j\'ai un peu faim.'],
       thanks: ['Mon goûter ! Maman pense vraiment à tout.', 'Tiens, prends ça. Maman dit qu\'il faut toujours en avoir sur soi.'],
       done: ['Miam ! Je vais pouvoir aller voir l\'Arène d\'Hector.'] },
     ask: ['Bonjour ! Mon fils Nils est parti ce matin pour Sylvebourg, et il a oublié son goûter.', 'Tu vas vers le nord, toi aussi ? Tu veux bien lui apporter ce panier ?'],
     wait: ['Nils doit avoir faim, le pauvre...'], done: ['Nils a eu son goûter ? Merci, tu es un amour !'],
-    journal: { name: 'Le goûter de Nils', start: 'Mme Rose, à Bourg-Aube, m\'a confié le goûter de son fils Nils, parti pour Sylvebourg.', end: 'Nils a eu son goûter.' } },
+    journal: { name: 'Le goûter de Nils', start: 'Mme Bérénice, à Bourg-Aube, m\'a confié le goûter de son fils Nils, parti pour Sylvebourg.', end: 'Nils a eu son goûter.' } },
 
   { id: 'mInsecte', town: 'B', at: [24, 21], sprite: 'insectomane', who: 'Jules', kind: 'show', test: (m, st) => has('bug')(m) && m.ot === st.name, reward: [['great-ball', 3]],
     ask: ['Je suis le plus grand chasseur d\'insectes de Sylvebourg ! Enfin... après Hector.', 'Montre-moi un Pokémon Insecte que tu as attrapé toi-même !'],
@@ -53,11 +55,11 @@ export const MISSIONS = [
     thanks: ['Pas mal du tout ! On voit que tu l\'as bien choisi.', 'Tiens, des Super Balls. Les insectes rapides s\'échappent souvent.'], done: ['Un jour, j\'aurai mon arène à moi !'],
     journal: { name: 'Le chasseur d\'insectes', start: 'Jules, un chasseur d\'insectes de Sylvebourg, veut voir un Pokémon Insecte que j\'ai capturé moi-même.', end: 'Jules a vu mon Pokémon Insecte. Il m\'a donné des Super Balls.' } },
 
-  { id: 'mJumelles', town: 'B', at: [3, 13], sprite: 'vieil_homme', who: 'Papi Gustave', kind: 'bring', item: 'jumelles', place: { route: 'bois', t: 0.36, side: 1, off: 6 }, reward: [['rare-candy', 1]],
+  { id: 'mJumelles', town: 'B', at: [3, 13], sprite: 'vieil_homme', who: 'Papi Joachim', kind: 'bring', item: 'jumelles', place: { route: 'bois', t: 0.36, side: 1, off: 6 }, reward: [['rare-candy', 1]],
     ask: ['Mes jumelles ! Je les ai posées pour observer un Coxy dans le Bois Murmure... et je suis rentré sans elles.', 'Mes jambes ne me portent plus aussi loin. Si tu les vois, rapporte-les-moi.'],
     again: ['Mes jumelles... Tu ne les aurais pas vues ?'],
     thanks: ['Mes jumelles ! Je vais enfin revoir les Coxy danser.', 'Prends ça, tu l\'as bien mérité.'], done: ['Regarde là-haut... un Roucool qui plane !'],
-    journal: { name: 'Les jumelles de Gustave', start: 'Papi Gustave, à Sylvebourg, a oublié ses jumelles dans le Bois Murmure.', end: 'J\'ai rendu ses jumelles à Papi Gustave.' } },
+    journal: { name: 'Les jumelles de Joachim', start: 'Papi Joachim, à Sylvebourg, a oublié ses jumelles dans le Bois Murmure.', end: 'J\'ai rendu ses jumelles à Papi Joachim.' } },
 
   { id: 'mCasque', town: 'C', at: [25, 22], sprite: 'montagnard', who: 'Firmin', kind: 'bring', item: 'casque-mineur', place: { cave: 'grotte', x: 22, y: 12 }, reward: [['escape-rope', 3], ['moon-stone', 1]],
     ask: ['La Team Éclipse a semé la pagaille dans la Grotte Lunaire. J\'ai filé si vite que j\'y ai laissé mon casque !', 'Un casque jaune, avec une lampe. Il est quelque part dans les galeries.'],
@@ -68,9 +70,11 @@ export const MISSIONS = [
   { id: 'mLettre', town: 'C', at: [28, 9], sprite: 'vieil_homme', who: 'Vieux Léon', kind: 'relay', item: 'lettre-mineurs',
     to: { town: 'K', at: [26, 14], sprite: 'habitante', who: 'Mère Ardoise', reward: [['hyper-potion', 3]],
       idle: ['Je suis la mère des trois frères. Drakos, Pyros, Basalte...', 'Ils ne viennent plus me voir. Le continent non plus.'],
-      thanks: ['Une lettre de Pierrefort ? Les mineurs se souviennent de mon Basalte...', 'Mes trois garçons se sont perdus dans la rancune de l\'aîné.', 'Merci, petit. Prends ça. Et si tu les croises, dis-leur que leur mère les attend pour dîner.'],
+      thanks: (st) => ['Une lettre de Pierrefort ? Les mineurs se souviennent de mon Basalte...', 'Mes trois garçons se sont perdus dans la rancune de l\'aîné.', `Merci, petit${st.gender === 'f' ? 'e' : ''}. Prends ça. Et si tu les croises, dis-leur que leur mère les attend pour dîner.`],
       done: (st) => (st.badges[7] ? ['Ils sont venus dîner, tous les trois. Pour la première fois depuis dix ans.'] : ['Basalte m\'a répondu. Les choses changent, je crois.']) },
-    ask: ['Basalte travaillait ici, avec nous. Le meilleur mineur que j\'aie connu.', 'Sa mère vit toujours à Port-Granit, sur l\'Île de Granit. Elle n\'a plus de nouvelles du continent depuis que Drakos a fermé les ports.', 'Si un jour tu passes là-bas, apporte-lui cette lettre de la part des mineurs.'],
+    ask: (st) => (st.badges[7] || st.flags.drakos)
+      ? ['Basalte travaillait ici, avec nous. Le meilleur mineur que j\'aie connu.', 'Sa mère vit toujours à Port-Granit, sur l\'Île de Granit. Maintenant que les îles s\'ouvrent, apporte-lui cette lettre de la part des mineurs !']
+      : ['Basalte travaillait ici, avec nous. Le meilleur mineur que j\'aie connu.', 'Sa mère vit toujours à Port-Granit, sur l\'Île de Granit. Elle n\'a plus de nouvelles du continent depuis que Drakos a fermé les ports.', 'Si un jour tu passes là-bas, apporte-lui cette lettre de la part des mineurs.'],
     wait: ['L\'Île de Granit est loin, au-delà du Cap Mirage. Prends ton temps.'], done: ['La mère de Basalte a eu notre lettre ? Les mineurs vont être contents.'],
     journal: { name: 'Des nouvelles du continent', start: 'Le vieux Léon, à Pierrefort, m\'a confié une lettre des mineurs pour la mère de Basalte, qui vit à Port-Granit.', end: 'La mère des trois frères a reçu la lettre des mineurs.' } },
 
@@ -90,7 +94,10 @@ export const MISSIONS = [
     journal: { name: 'Le registre du capitaine', start: 'Le capitaine Corentin, à Port-Azur, veut que j\'enregistre dix Pokémon Eau dans mon Pokédex.', end: 'Mon nom est dans le registre du capitaine Corentin.' } },
 
   { id: 'mWatt', town: 'E', at: [23, 22], sprite: 'scientifique', who: 'Mlle Watt', kind: 'show', test: (m) => has('electric')(m) && m.lvl >= 25, reward: [['thunder-stone', 1], ['elixir', 1]],
-    ask: ['Depuis que la Team Éclipse a vidé les générateurs, je cherche des Pokémon Électrik puissants pour relancer mes expériences.', 'Montre-moi un Pokémon Électrik au moins au niveau 25 !'],
+    // tant que la Centrale est occupée, Mlle Watt n'en parle pas au passé
+    ask: (st) => (st.flags['T:ecl:erebe2']
+      ? ['La Centrale tourne de nouveau, mais la Team Éclipse a vidé les générateurs. Il me faut des Pokémon Électrik puissants pour relancer mes expériences.', 'Montre-moi un Pokémon Électrik au moins au niveau 25 !']
+      : ['La Team Éclipse occupe la Centrale et pompe toute l\'électricité de la ville... Mes expériences sont à l\'arrêt.', 'En attendant, je cherche des Pokémon Électrik puissants. Montre-m\'en un au moins au niveau 25 !']),
     again: ['Un Pokémon Électrik, niveau 25 au moins. Je suis prête à mesurer !'],
     thanks: ['Regarde-moi ces étincelles ! Mon voltmètre s\'affole.', 'Merci ! Prends ça pour ta peine.'], done: ['Mes expériences avancent à pleine tension !'],
     journal: { name: 'Haute tension', start: 'Mlle Watt, chercheuse à Voltacité, veut mesurer un Pokémon Électrik au moins au niveau 25.', end: 'Mlle Watt a pu mesurer mon Pokémon Électrik.' } },
@@ -125,11 +132,13 @@ export const MISSIONS = [
   { id: 'mReves', town: 'G', at: [26, 21], sprite: 'medium', who: 'Séraphine', kind: 'check', test: (st) => !!st.flags['VN:jardin'], reward: [['full-heal', 2], ['rare-candy', 1]],
     ask: ['Le Jardin des Songes... Les nuits de lune, les rêves y prennent forme.', 'Va t\'y promener une nuit, et reviens me dire ce que tu as ressenti.'],
     again: ['Une nuit au Jardin des Songes. Pas le jour : la nuit.'],
-    thanks: ['Je le vois dans tes yeux : tu y es allé, la nuit.', 'Garde ceci. Ça veille sur les dormeurs.'], done: ['Fais de beaux rêves, voyageur.'],
+    thanks: (st) => [`Je le vois dans tes yeux : tu y es allé${st.gender === 'f' ? 'e' : ''}, la nuit.`, 'Garde ceci. Ça veille sur les dormeurs.'], done: (st) => [`Fais de beaux rêves, ${st.gender === 'f' ? 'voyageuse' : 'voyageur'}.`],
     journal: { name: 'Une nuit au jardin', start: 'Séraphine, à Mirage, m\'a demandé de me promener une nuit au Jardin des Songes.', end: 'J\'ai raconté ma nuit au Jardin des Songes à Séraphine.' } },
 
   { id: 'mPierreFeu', town: 'H', at: [26, 22], sprite: 'habitante', who: 'Salomé', kind: 'bring', item: 'fire-stone', reward: [['full-restore', 1], ['burn-heal', 3]],
-    ask: ['Mon Goupix rêve d\'évoluer, mais on ne trouve plus aucune Pierre Feu sur l\'île depuis que les ports sont fermés.', 'Si tu en as une, je te l\'échange contre de quoi soigner ton équipe !'],
+    ask: (st) => (st.badges[7] || st.flags.drakos)
+      ? ['Mon Goupix rêve d\'évoluer, et les bateaux arrivent encore timidement jusqu\'ici.', 'Si tu as une Pierre Feu en trop, je te l\'échange contre de quoi soigner ton équipe !']
+      : ['Mon Goupix rêve d\'évoluer, mais on ne trouve plus aucune Pierre Feu sur l\'île depuis que les ports sont fermés.', 'Si tu en as une, je te l\'échange contre de quoi soigner ton équipe !'],
     again: ['Une Pierre Feu... On en vendait dans les boutiques du continent.'],
     thanks: ['Une Pierre Feu ! Goupix, regarde !', 'Voilà, comme promis.'], done: ['Mon Feunard est magnifique, non ?'],
     journal: { name: 'La pierre de Goupix', start: 'Salomé, à Cendrelune, cherche une Pierre Feu pour faire évoluer son Goupix.', end: 'Le Goupix de Salomé est devenu un Feunard.' } },
@@ -162,7 +171,7 @@ export const MISSIONS = [
     place: [{ route: 'grue1', t: 0.3, side: -1, off: 5 }, { route: 'grue2', t: 0.55, side: 1, off: 5 }, { route: 'grue1', t: 0.85, side: 1, off: 5 }], reward: [['rare-candy', 2]],
     ask: ['La tempête a arraché les trois clochettes de vent du Jardin de la Grue.', 'Les Sages de la Tour Dorée venaient méditer à leur chant... Si tu les trouves, rapporte-les-moi.'],
     again: (st) => [`Il manque encore ${3 - (st.bag.clochette || 0)} clochette${3 - (st.bag.clochette || 0) > 1 ? 's' : ''}...`],
-    thanks: ['Les trois clochettes ! Écoute : le jardin chante de nouveau.', 'Que le vent te porte, voyageur.'], done: ['Ding... Ding... Le jardin respire.'],
+    thanks: (st) => ['Les trois clochettes ! Écoute : le jardin chante de nouveau.', `Que le vent te porte, ${st.gender === 'f' ? 'voyageuse' : 'voyageur'}.`], done: ['Ding... Ding... Le jardin respire.'],
     journal: { name: 'Les clochettes de vent', start: 'Frère Anselme, à Hautegrue, a perdu les trois clochettes de vent du Jardin de la Grue dans la tempête.', end: 'Les trois clochettes chantent de nouveau au Jardin de la Grue.' } },
 
   { id: 'mGlace', town: 'V', at: [9, 18], sprite: 'enfant', who: 'Inuk', kind: 'show', test: has('ice'), reward: [['ice-heal', 3], ['ultra-ball', 2]],
@@ -173,18 +182,18 @@ export const MISSIONS = [
 
   // après la Ligue : la fin de l'histoire des trois frères et de Théo
   { id: 'mRevanche', town: 'L', at: [22, 5], sprite: 'drakos', who: 'Drakos', kind: 'duel', showIf: 'champion', cat: 'main',
-    duel: { cls: 'Champion', name: 'Drakos', bs: 'drakos', team: [[149, 83], [1051, 84], [715, 82], [373, 83], [445, 85], [1044, 82]], prize: 300 },
-    ask: ['Maître de la Ligue, hein ? Célestine a trouvé son successeur.', 'Je t\'avais dit que le vieux Drakos attendait sa revanche. Pas contre elle. Contre toi.', 'Cette fois, mes dragons ne retiendront rien.'],
+    duel: { cls: 'Champion', name: 'Drakos', bs: 'drakos', team: [[149, 83], [1051, 84], [715, 82], [373, 83], [445, 85], [330, 84]], megaSp: 330, boss: true, prize: 300 },
+    ask: (st) => [`Maître de la Ligue, hein ? Célestine a trouvé ${st.gender === 'f' ? 'celle qui lui succède' : 'son successeur'}.`, 'Je t\'avais dit que le vieux Drakos attendait sa revanche. Pas contre elle. Contre toi.', 'Cette fois, mes dragons ne retiendront rien.'],
     lose: 'Ha ! Je savais que tu ne me ferais pas de cadeau.',
     thanks: ['... Deux fois. Tu m\'as battu deux fois.', 'Ma mère m\'a dit : « Un frère qui perd avec honneur vaut mieux qu\'un roi qui gagne seul. »', 'Les îles sont ouvertes, pour de bon. Prends ceci, Maître.'], reward: [['master-ball', 1]],
-    again: ['Prêt pour ma revanche ?'], done: ['Pyros et Basalte veulent t\'affronter aussi. Les îles t\'appartiennent, Maître.'],
-    journal: { name: 'La revanche de Drakos', start: 'Drakos m\'a défié à Fort-Écaille : il voulait sa revanche contre le nouveau Maître de la Ligue.', end: 'J\'ai battu Drakos une seconde fois. Les îles sont ouvertes pour de bon.' } },
+    again: (st) => [`Prêt${st.gender === 'f' ? 'e' : ''} pour ma revanche ?`], done: ['Basalte et Pyros t\'ont déjà salué à leur manière, mais les îles se souviendront longtemps de toi, Maître.'],
+    journal: { name: 'La revanche de Drakos', start: (f, g) => `Drakos m'a ${g?.state?.gender === 'f' ? 'défiée' : 'défié'} à Fort-Écaille : il voulait sa revanche contre ${g?.state?.gender === 'f' ? 'la nouvelle' : 'le nouveau'} Maître de la Ligue.`, end: 'J\'ai battu Drakos une seconde fois. Les îles sont ouvertes pour de bon.' } },
 
   { id: 'mTheo', town: 'A', at: [17, 21], sprite: 'theo', who: 'Théo', kind: 'duel', showIf: 'champion', cat: 'main',
     duel: { cls: 'Rival', name: 'Théo', bs: 'theo', team: (st, g) => { const R = g.rivalLine(); return [[1012, 82], [1035, 82], [1022, 83], [1040, 83], [1051, 84], [R[2], 85]]; }, prize: 200 },
     ask: [`Hé ! Le Maître de la Ligue revient à Bourg-Aube ?`, 'Tu te souviens de notre premier combat, au labo ? Moi, oui. Tous les jours.', 'On rejoue ? Là où tout a commencé. Sans retenue !'],
     lose: 'Encore toi... Toujours toi.',
-    thanks: ['... Bon. Tu es vraiment le Maître.', 'Tu sais quoi ? Je vais partir pour une autre région. Voir des Pokémon que personne ici ne connaît.', 'Mais je reviendrai. Et ce jour-là, c\'est moi qui gagnerai ! Tiens, un souvenir.'], reward: [['rare-candy', 3]],
+    thanks: (st) => [`... Bon. Tu es vraiment ${st.gender === 'f' ? 'la' : 'le'} Maître.`, 'Tu sais quoi ? Je vais partir pour une autre région. Voir des Pokémon que personne ici ne connaît.', 'Mais je reviendrai. Et ce jour-là, c\'est moi qui gagnerai ! Tiens, un souvenir.'], reward: [['rare-candy', 3]],
     again: ['Alors, on se le fait, ce dernier combat ?'], done: ['Je pars demain. Prends soin de Bourg-Aube pour moi !'],
     journal: { name: 'Là où tout a commencé', start: 'Théo m\'attendait à Bourg-Aube pour un dernier combat, là où tout a commencé.', end: 'J\'ai battu Théo une dernière fois. Il part découvrir une autre région.' } },
   // petites quêtes de voisinage : un colis à livrer, un Psykokwak perdu
@@ -194,34 +203,41 @@ export const MISSIONS = [
       thanks: ['Mon colis ! Des pulls tricotés par ma sœur, je reconnais son emballage.', 'Tiens, pour ta peine. Les dresseurs ont toujours besoin de ça.'],
       done: ['Ma sœur tricote les plus beaux pulls de la région. Celui-ci a même une poche pour une Poké Ball !'] },
     ask: ['Ma tournée est bien trop longue aujourd\'hui… Ce colis doit partir à Port-Granit, pour Mme Léonie.', 'Tu voyages, toi ? Tu veux bien le lui porter ? Elle saura te remercier.'],
-    wait: ['Le colis de Mme Léonie, à Port-Granit… Tu ne l\'as pas perdu, j\'espère ?'], done: ['Merci pour le coup de main ! Tu ferais un sacré facteur.'],
+    wait: ['Le colis de Mme Léonie, à Port-Granit… Tu ne l\'as pas perdu, j\'espère ?'], done: (st) => [`Merci pour le coup de main ! Tu ferais ${st.gender === 'f' ? 'une sacrée factrice' : 'un sacré facteur'}.`],
     journal: { name: 'Le colis de Port-Granit', start: 'Le facteur Albin, à Voltacité, m\'a confié un colis pour Mme Léonie, à Port-Granit.', end: 'Mme Léonie a reçu son colis.' } },
 
   { id: 'mPsyko', town: 'F', at: [20, 8], sprite: 'vieil_homme', who: 'Papi Octave', kind: 'check', test: (st) => !!st.flags.psykoRetrouve, reward: [['rare-candy', 1], ['lum-berry', 2]],
     ask: ['Mon Psykokwak a encore filé ! Il a mal à la tête, alors il marche tout droit sans réfléchir…', 'La dernière fois, je l\'ai retrouvé sur la route 5, à regarder les nuages. Tu pourrais aller voir ?'],
     again: ['Toujours pas de nouvelles de mon Psykokwak ? Il doit traîner sur la route 5…'],
-    thanks: ['Psykokwak ! Te revoilà, gros malin. Tu m\'as fait une de ces peurs.', 'Merci, petit. Prends ça : ça lui sert quand sa migraine le reprend.'], done: ['Psykokwak se tient la tête… C\'est bon signe, il réfléchit !'],
-    journal: { name: 'Le Psykokwak de Papi Octave', start: 'Le Psykokwak de Papi Octave, à Floralia, s\'est perdu du côté de la route 5.', end: 'Psykokwak est rentré chez Papi Octave.' } },
+    thanks: (st) => ['Psykokwak ! Te revoilà, gros malin. Tu m\'as fait une de ces peurs.', `Merci, petit${st.gender === 'f' ? 'e' : ''}. Prends ça : ça lui sert quand sa migraine le reprend.`], done: ['Psykokwak se tient la tête… C\'est bon signe, il réfléchit !'],
+    journal: {
+      name: 'Le Psykokwak de Papi Octave',
+      notes: [
+        [(f) => f['A:mPsyko'], 'Le Psykokwak de Papi Octave, à Floralia, s\'est perdu du côté de la route 5.'],
+        [(f) => f.psykoRetrouve && !f.mPsyko, 'J\'ai retrouvé Psykokwak sur la route 5 : il est reparti vers Floralia.'],
+        [(f) => f.mPsyko, 'Psykokwak est rentré chez Papi Octave.'],
+      ],
+    } },
 
   // lore des phénomènes célestes, des failles spatio-temporelles, des Colosses Alpha et des souvenirs d'équipe
   { id: 'mAstronome', town: 'A', at: [42, 12], sprite: 'savant', who: 'Astronome Orion', cat: 'side', kind: 'bring', item: 'fragment-meteore', qty: 3,
     reward: [['moon-stone', 1], ['sun-stone', 1], ['rare-candy', 2]],
     ask: [
       'Les anciens navigateurs racontaient qu\'avant la fondation de la Ligue Céleste, les aurores boréales traçaient la route d\'Odyssor jusque vers nos côtes.',
-      'J\'ai poli les lentilles de l\'Astrolabe avec le Prof. Saule, mais depuis quelque temps une ombre trouble le ciel, et les étoiles chutent de manière irrégulière.',
+      'J\'observe le firmament avec le Prof. Saule, mais depuis quelque temps une ombre trouble le ciel, et les étoiles chutent de manière irrégulière.',
       'Apporte-moi 3 Fragments Météoriques tombés lors des pluies d\'étoiles, et je pourrai recalibrer ma carte du firmament !',
     ],
     again: (st) => {
       const n = st.bag?.['fragment-meteore'] || 0;
       return [
         `Tu as déjà ${n} Fragment${n > 1 ? 's' : ''} Météorique${n > 1 ? 's' : ''} sur 3.`,
-        'Sers-toi de ton Astrolabe à ciel ouvert ou guette les pluies nocturnes : leurs pierres étincelantes renferment des éclats précieux.',
+        'Guette les pluies d\'étoiles, la nuit : leurs pierres étincelantes renferment des éclats précieux. Les failles des routes en laissent aussi parfois.',
       ];
     },
-    thanks: [
+    thanks: (st) => [
       'Trois fragments encore vibrants de lumière stellaire ! Regarde comme leur poussière s\'aimante vers la constellation du Dragon.',
       'Selon mes relevés, ces météorites attirent des Pokémon venus des cimes célestes — et même les aurores en amplifient l\'éclat.',
-      'Garde ces pierres astrales pour ton équipe, voyageur.',
+      (st.gender === 'f' ? 'Garde ces pierres astrales pour ton équipe, voyageuse.' : 'Garde ces pierres astrales pour ton équipe, voyageur.'),
     ],
     done: ['Grâce à toi, ma carte du ciel d\'Odyssée est de nouveau fidèle aux étoiles.'],
     journal: {
@@ -246,7 +262,7 @@ export const MISSIONS = [
       const manque = [!f['riftKind:inverse'] && 'Inversée', !f['riftKind:chaos'] && 'Chaotique', !f['riftKind:alpha'] && 'Alpha'].filter(Boolean);
       return [
         `Anomalies restantes à sceller : ${manque.join(', ')}.`,
-        'L\'Astrolabe repère les failles ouvertes sur les routes — et, avec un Fragment Météorique, il peut même déchirer l\'espace !',
+        'Elles s\'ouvrent au hasard, où que tu marches. Ton Pokémon les sent souvent avant toi !',
       ];
     },
     thanks: [
@@ -308,6 +324,38 @@ export const MISSIONS = [
         [(f) => f.mMemoire, 'Éléonore a écouté les quatre souvenirs gravés par mon compagnon et salué notre complicité.'],
       ],
     } },
+
+  // quêtes des Terres du Sud
+  { id: 'mBourse', town: 'SM', at: [62, 16], sprite: 'topdresseur', who: 'Courtier Rémy', kind: 'show', test: (m) => has('normal')(m) && m.lvl >= 55, reward: [['silk-scarf', 1], ['rare-candy', 1]],
+    ask: ['À Métropole, le secteur Normal reste la valeur la plus solide de toute la cote !', 'Montre-moi un Pokémon de type Normal au moins au niveau 55 et je t\'offre un Mouchoir Soie de collection.'],
+    again: ['Un Pokémon Normal niveau 55 ou plus… C\'est mon critère d\'audit !'],
+    thanks: ['Superbe actif ! Solide, fiable, sans mauvaise surprise.', 'Tiens, voici ce Mouchoir Soie et un Super Bonbon pour ton équipe.'],
+    done: ['La Bourse monte quand les fondamentaux sont bons !'],
+    journal: { name: 'Valeur sûre à la Bourse', start: 'Le courtier Rémy, à Métropole, souhaite inspecter un Pokémon Normal de niveau 55 ou plus.', end: 'Rémy a validé mon Pokémon Normal et m\'a offert un Mouchoir Soie.' } },
+
+  { id: 'mSable', town: 'SD', at: [24, 20], sprite: 'randonneuse', who: 'Guide Yasmina', kind: 'bring', item: 'boussole-ocre', place: { route: 'r16', t: 0.48, side: 1, off: 5 }, reward: [['soft-sand', 1], ['max-potion', 2]],
+    ask: ['La tempête de la route 16 m\'a fait lâcher ma vieille boussole au milieu des cactus !', 'Sans elle, impossible d\'emmener les caravanes à travers les dunes. Tu me la rapporterais ?'],
+    again: ['Ma boussole est quelque part dans les sables de la route 16…'],
+    thanks: ['Ma boussole ! Elle indique toujours le nord, malgré le sable !', 'Prends ce Sable Doux et ces Potions Max : le canyon devant toi est rude.'],
+    done: ['Les caravanes des Dunes d\'Ocre te doivent une fière chandelle !'],
+    journal: { name: 'La boussole des dunes', start: 'Yasmina, guide aux Dunes d\'Ocre, a perdu sa boussole pendant une tempête sur la route 16.', end: 'J\'ai retrouvé la boussole de Yasmina dans les sables.' } },
+
+  { id: 'mAcier', town: 'SF', at: [19, 17], sprite: 'montagnard', who: 'Forgeron Ambroise', kind: 'show', test: (m) => has('steel')(m) && m.lvl >= 65, reward: [['metal-coat', 1], ['ultra-ball', 5]],
+    ask: ['Dans ma forge, seuls comptent le feu et l\'acier véritable !', 'Montre-moi un Pokémon Acier au moins au niveau 65, que j\'admire la trempe de sa carapace !'],
+    again: ['Un Pokémon Acier niveau 65 minimum… Ne me montre pas de la tôle froissée !'],
+    thanks: ['Quelle trempe ! Ferdinand lui-même saluerait un tel alliage.', 'Prends cette Peau Métal fraîchement polie et ces Hyper Balls !'],
+    done: ['Mon marteau chante plus clair depuis que j\'ai vu ton compagnon d\'acier.'],
+    journal: { name: 'Acier trempé à Forge-Acier', start: 'Le forgeron Ambroise, à Forge-Acier, veut examiner un Pokémon Acier d\'au moins niveau 65.', end: 'Ambroise a admiré mon Pokémon Acier et m\'a remis une Peau Métal.' } },
+
+  { id: 'mCourrierSud', town: 'SP', at: [14, 16], sprite: 'facteur', who: 'Facteur Colin', kind: 'relay', item: 'lettre-sud',
+    to: { town: 'SR', at: [14, 15], sprite: 'dame', who: 'Fleuriste Hortense', reward: [['shiny-stone', 1], ['full-restore', 2]],
+      idle: ['Le vent marin apporte rarement le courrier depuis Port-Lisière… j\'attends toujours des nouvelles de mon frère !'],
+      thanks: ['La lettre de mon frère ! Et elle sent encore les embruns de Port-Lisière…', 'Merci infiniment ! Garde cette Pierre Éclat que j\'ai trouvée sous un rosier, et de quoi soigner ton équipe.'],
+      done: ['J\'ai posé sa lettre sur ma cheminée. Rosebrume et Port-Lisière sont moins loin qu\'il n\'y paraît !'] },
+    ask: ['Avec les coups de vent sur les falaises de Port-Lisière, mon vélo ne passe jamais jusqu\'à Rosebrume !', 'Tu veux bien porter cette lettre de famille à la fleuriste Hortense, à Rosebrume ?'],
+    wait: ['La fleuriste Hortense t\'attend à Rosebrume avec impatience.'],
+    done: ['Hortense a bien reçu la lettre ? Formidable ! Je vais pouvoir reprendre ma tournée.'],
+    journal: { name: 'Courrier par-delà les vents', start: 'Le facteur Colin, à Port-Lisière, m\'a confié une lettre pour Hortense à Rosebrume.', end: 'Hortense a reçu la lettre de son frère à Rosebrume.' } },
 ];
 
 /** missions par identifiant (pour le journal) */
@@ -349,15 +397,7 @@ export function addHabitants({ W, maps, towns, routes }) {
   };
   // les dresseurs d'une route (pour « bats-les tous »)
   // chaque dresseur de la grande carte appartient à la route dont le tracé passe le plus près de lui
-  const trainersOn = {};
-  const segDist = (px, py, [ax, ay], [bx, by]) => { const vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L)); return Math.hypot(px - ax - u * vx, py - ay - u * vy); };
-  for (const n of W.npcs) {
-    if (!n.trainer || W.zoneAt(n.x, n.y)?.town) continue;
-    let best = null, bd = 9;
-    for (const r of routes) for (let i = 1; i < r.pts.length; i++) { const d = segDist(n.x, n.y, r.pts[i - 1], r.pts[i]); if (d < bd) { bd = d; best = r.id; } }
-    if (best) (trainersOn[best] ||= []).push(n.id);
-  }
-  W.missionTrainers = trainersOn;
+  indexMissionTrainers(W, routes);
   for (const M of MISSIONS) {
     const t = towns[M.town]; if (!t) continue;
     const [x, y] = free(W, t.x + (t.decal?.[0] || 0) + M.at[0], t.y + (t.decal?.[1] || 0) + M.at[1]);   // decal : déplacement de l'ancien centre d'une ville agrandie
@@ -369,5 +409,16 @@ export function addHabitants({ W, maps, towns, routes }) {
     }
     if (M.place) for (const p of [].concat(M.place)) placeItem(p, M.item);
   }
+}
+export function indexMissionTrainers(W, routes) {
+  const trainersOn = {};
+  const segDist = (px, py, [ax, ay], [bx, by]) => { const vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L)); return Math.hypot(px - ax - u * vx, py - ay - u * vy); };
+  for (const n of W.npcs) {
+    if (!n.trainer || W.zoneAt(n.x, n.y)?.town) continue;
+    let best = null, bd = 9;
+    for (const r of routes) for (let i = 1; i < r.pts.length; i++) { const d = segDist(n.x, n.y, r.pts[i - 1], r.pts[i]); if (d < bd) { bd = d; best = r.id; } }
+    if (best) (trainersOn[best] ||= []).push(n.id);
+  }
+  W.missionTrainers = trainersOn;
 }
 void key;

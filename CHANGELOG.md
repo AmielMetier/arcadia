@@ -1,57 +1,212 @@
 # Journal des versions — Arcadia
 
-## 5.166 — 22 décembre 2026
-- **Arcadia Casino** — La salle est entièrement refaite pour ressembler à un vrai casino.
-  - De vraies ombres douces sous les tables, les chaises, les bornes et les fauteuils, et la lumière des spots en flaques sur les murs. Elles apparaissent quelques secondes après l'entrée, sans ralentir le jeu ensuite.
-  - Nouveau plan, comme dans les grands casinos : des murs qui ondulent, des allées de marbre qui serpentent dans la moquette et des plafonds suspendus aux bords courbes. Fini la grande pièce carrée découpée en zones.
-  - 43 machines à sous au lieu de 18, en carrousels ronds, en îlots et le long des murs.
-  - Un bar rond au milieu de la salle, les tables de cartes en cercle autour des croupiers et des gradins en arc devant la roulette.
-  - Murs tendus de tissu dans des cadres de laiton, boiseries d'acajou, appliques, colonnes de marbre et parquet au bar.
-  - Les bornes Fruit Royal ont une carrosserie sculptée en laque sombre, avec un pupitre à touches éclairées.
-  - Fauteuils rembourrés à accoudoirs de bois, nappes qui tombent en plis, tables de jeu bordées de cuir, bouteilles de couleur au bar.
-  - Les chaises, tabourets et canapés retrouvent leur bois et leur cuir : ils s'affichaient tout noirs.
-  - La salle est vivante : des croupiers aux tables et à la roulette, un barman, et une trentaine de clients réalistes qui jouent, discutent, boivent un verre ou se promènent dans les allées.
-  - Des clients sont assis à côté de toi au blackjack et au Hold'em : ils reçoivent leurs cartes, décident, gagnent ou perdent leurs jetons. À la roulette, ils misent sur le tapis.
-  - Neuf machines et une table de cartes sont prises par des clients ; toutes les autres restent libres.
-  - Les plantes qui sortaient du sol ont disparu : il ne reste que celles en pot.
-  - Enseignes laquées à lettres dorées et grande roue aux couleurs plus sobres.
-  - Les fruits, la cloche, le 7 et l'étoile des bornes Fruit Royal sont en vraie 3D, sur des rouleaux ivoire.
-  - Les barres de jeu, le compteur et les fenêtres passent au laqué noir et au laiton, avec un vrai tapis vert pour miser à la roulette.
+## 5.187 — 22 décembre 2026
+- **Arcadia Casino** — Un nouveau jeu : un grand casino en 3D où l'on se promène entre les machines et les tables, avec de l'argent fictif.
+  - Une salle comme dans les vrais casinos : hall de marbre et tapis rouge, murs qui ondulent, allées qui serpentent entre les îlots de machines, bar rond, restaurant et tables de cartes en cercle.
+  - La salle est vivante : des croupiers, un barman et une trentaine de clients réalistes jouent, discutent, boivent un verre ou se promènent. Au blackjack et au Hold'em, ils reçoivent leurs cartes à côté de toi.
+  - 5 € fictifs offerts chaque jour à minuit, et une grande roue gratuite toutes les 3 h, de 3 € (le plus souvent) à 20 € (le plus rare).
+  - 43 machines à sous. Sur les Fruit Royal, tu choisis tes lignes (10, 20, 30 ou 50) et ta mise par ligne ; le taux de retour est affiché. Trois grandes bornes ajoutent une roue bonus, un garde et relance et des jackpots qui suivent ta mise.
+  - Bouton **Auto** (touche A) pour enchaîner les lancers. Les rouleaux tournent sur la borne elle-même : tout le salon voit tes lancers en direct.
+  - La roulette européenne sur écran géant : tout le salon joue la même manche, avec 20 secondes pour miser sur le tapis.
+  - Le blackjack (3 pour 2, doubler, séparer, assurance) et le Casino Hold'em contre la banque : les cartes sortent du sabot et se posent sur le tapis vert.
+  - Trois caisses à ouvrir, à 0,50 €, 2 € et 10 €, avec la chance de chaque lot affichée.
+  - Le classement du salon, au mur et dans le menu, et tes comptes : mises, gains, bonus reçus et dernières opérations.
+  - Une machine ou une table est réservée à celui qui y est assis. Une partie des machines est déjà prise par des clients.
+  - Les ombres de la salle apparaissent quelques secondes après l'entrée. Si l'ordinateur peine, le halo des lumières se coupe dans les Réglages.
+
+## 5.186 — 18 décembre 2026
+- **Crue** — le jeu change du tout au tout : la crue envoie maintenant ses créatures vers le village.
+  - Six créatures : gouttes, anguilles rapides, crabes à carapace, méduses volantes, golems de vase qui se divisent, et le kraken.
+  - Sept tours avec trois niveaux chacune : pompe, brasier, barrage (à poser sur le lit), givre, harpon, éclair et mortier.
+  - Une campagne de dix niveaux, de 1 à 3 étoiles selon les vies du village ; chaque victoire ouvre le niveau suivant et, parfois, une nouvelle tour.
+  - Toujours en coop jusqu'à quatre, avec la caisse commune, et le mode sans fin.
+  - Nouveau mode Duel : un camp défend, l'autre envoie les créatures avec sa propre caisse, achète des revenus et lâche le Déluge. Seul, on affronte l'ordinateur, dans le camp de son choix.
+  - Tout est redessiné en pixel art : relief en terrasses, forêts, villages, créatures animées.
+
+## 5.185 — 14 décembre 2026
+- **Crue** — Nouveau jeu : un tower defense où l'ennemi est une vraie inondation, seul ou jusqu'à quatre en coop.
+  - L'eau dévale la vallée, remplit les creux et cherche la moindre brèche jusqu'au village.
+  - Le courant ronge les berges : une tour posée au bord d'un torrent finit par tomber avec elle.
+  - Quatre tours à améliorer (digue, pompe, brasier, givre) et trois pouvoirs : Boule de feu, Mur de glace et Reflux, qui renvoie l'eau vers les sources.
+  - Trois cartes, trois difficultés, une campagne de 12 vagues (orages et ruptures de barrage compris) ou un mode sans fin.
+  - À plusieurs, la caisse est commune et on voit où vise chacun.
+
+## 5.184 — 1er décembre 2026
+- **Pokémon Odyssée 4.1 — Finitions Acte 4 (Terres du Sud)** — Ajout des 11 bustes HD manquants (Margot, Aurèle, Morgane, Gaspard, Ferdinand, Lilas, Corbin, Pierre, Sylas, Ariane et Nox) dans le registre des portraits (`SPRITES.bustes`) et mise à jour des versions Odyssée (`4.1`) et Hub (`5.184`) à la suite de l'Acte 4.
+
+## 5.183 — 30 novembre 2026
+- **CRS vs Manifs** — Plus nerveux, plus simple à tenir en main, et plus fluide à plusieurs.
+  - Ta section reste face à la foule : la souris ne fait plus tourner tes agents, seulement ton chef.
+  - Ton chef passe entre ses agents sans buter dedans.
+  - La tête du cortège arrive tout de suite : le contact se fait en une dizaine de secondes, et la pause entre les vagues est plus courte.
+  - Les coups se sentent : onomatopées de BD (BOING, BONK, K.O., SPLASH…), petites secousses et arrêts sur image, et les manifestants décollent plus souvent.
+  - À plusieurs, ton chef réagit tout de suite chez toi, même avec du décalage, et la partie envoie moins de données.
+
+## 5.182 — 30 novembre 2026
+- **CRS vs Manifs** — Nouveau jeu d'humour : ta section de CRS tient l'avenue face à une manif qui grossit à chaque vague, seul ou jusqu'à 4 (et des chefs IA pour compléter).
+  - Ils réclament la sieste pour tous, des croissants et la fin du lundi : pancartes, chapeaux, perruques de clown, slogans scandés en bulles et casseurs cagoulés qui provoquent.
+  - Une cinématique ouvre la partie : le fourgon déboule sirène hurlante, la radio annonce une manif… pour la sieste, la section saute du fourgon et un casseur nargue la caméra (bouton Passer).
+  - Décor soigné : goudron, trottoirs et place pavée en textures photo, vrai ciel, fourgon, camion à eau et voitures de police en 3D.
+  - Un coup de bouclier, une charge ou le camion à eau, et les manifestants partent en vol plané (en criant).
+  - Bruitages de dessin animé : boing des boucliers, bonk de la matraque, sifflet à coulisse, trombone triste des bavures, corne de brume, fumigène qui fait pfffrt, et une fanfare qui s'emballe avec la tension.
+  - Quatre formations, tenir la position, charger ; embarque les casseurs au fourgon, mais pas de bavure sur les pacifiques.
+  - Entre deux vagues, l'armurerie : agents en renfort, casques, boucliers, grenades, citerne, médiateurs.
+
+## 5.181 — 29 novembre 2026
+- **Odyssée** — Les Chaussures de Course sont dans le Sac dès le début de l'aventure : on peut courir tout de suite. Une partie déjà commencée les reçoit au chargement.
+  - Maman donne toujours ses Baies Oran et rappelle comment courir.
+
+## 5.180 — 28 novembre 2026
+- **The Backrooms** — Level 0 : si l'hôte quitte la partie juste après l'ouverture de l'ascenseur, la traque finale se déclenche quand même chez le joueur qui prend sa place.
+
+## 5.179 — 28 novembre 2026
+- **Synapse** — Nouveau : épreuves Tracé et Voix, jeu au doigt, Temps large et forme du jour (Nicolas Muratore)
+  - Tracé : suivre d'un grand geste l'anneau qui parcourt une forme et gagner les étoiles
+  - Voix : tenir un son d'une voix forte au-dessus de la ligne ; le micro ne mesure que la force du son, rien n'est enregistré
+  - Tout se joue au toucher ; Double Tempo se joue aussi aux touches 1 à 9
+  - Session du jour : six épreuves de 50 s, toujours 5 minutes
+  - Réglage Temps large ; une erreur remet la série à zéro sans retirer de points
+  - Forme du jour demandée avant la première partie, reportée sur les courbes et l'historique
+
+## 5.178 — 28 novembre 2026
+- Odyssée 3.9 : Acte 4 Lot P1 (arènes Sud 8-14 & Margot Bourse, combat/stance-change/movesets, donjons/météo, Bourse/Casino, Rival Sud, 4 quêtes & Latias/Diancie) (Amiel)
+
+## 5.177 — 28 novembre 2026
+- Odyssée 3.9 : correctifs Acte 4 Lot P0 (Route 20 15 badges, Surf sud, niveaux troncons, Darkrai/Cresselia, Mélodelfe, exploits Casino, estrades Sud & icônes) (Amiel)
+
+## 5.176 — 28 novembre 2026
+- **Pokémon Odyssée 3.9** — Finitions Acte 3 & relief complet des arènes :
+  - Icône dédiée pour la **CS03 Éclate-Roc** (`cs-eclate.png`) et bustes HD de dialogue pour le **Professeur Cèdre**, **Maître Mamadou**, les **Gardes** et les **Vieils hommes**
+  - Relief étendu aux arènes de **Port-Azur** (bassins en contrebas), **Port-Lisière** (îles flottantes et passerelles au-dessus du ciel) et **Ombreval** (abîme profond et passerelles d'ombre)
+  - Carrière de **Port-Granit** plus lisible (plateaux en grès et trois niveaux de gradins mieux étagés), contrôlée avec les 12 autres arènes en mode Noir & Blanc
+
+## 5.175 — 28 novembre 2026
+- Nouveau : Acte 3 — le Musée des Dragons, la Caserne et la Tour de Drakos prennent forme, les arènes de l'archipel ont leurs couleurs (Claude)
+  - Cimelune : le Musée des Dragons devient un vrai musée (temple de montagne dehors, galerie de marbre, fresques, vitrines et squelette sur son estrade dedans)
+  - Fort-Écaille : la Caserne d'Écaille devient un corps de garde (bannières, râteliers, armures, table d'état-major) et l'arène une tour de dragon
+  - Arènes de Port-Granit, Cendrelune et Fort-Écaille : murs et estrade du Champion propres à chacune, répliques propres à chaque dresseur, fond de combat à leurs couleurs (Pyros se bat dans le volcan, sous les cendres)
+  - La lave coule ; les vannes tournées et les statues qui ont rugi se voient
+  - Noir & Blanc : arènes de l'archipel teintées, maisons, Centres et Boutiques des trois îles
+  - Français : Odyssor au masculin partout, accords au féminin pour la joueuse, coquilles corrigées
+- Correction : Acte 3 — le musée, la tour et les îles s'accordent à leur ville et à ce qu'en disent les habitants (Claude)
+  - Musée des Dragons : les deux fresques dont parle le scientifique sont au mur, côte à côte (Odyssor sous la mer étoilée, Lugia qui plonge), autour de la vitrine au crâne de dragon ; plus rien n'est caché derrière la vitrine du fossile
+  - Le musée prend la pierre grise et les lauzes enneigées des maisons de Cimelune
+  - La Tour de Drakos prend la pierre de l'arène Dragon, un chaînage blanc et des coupoles, comme la ville blanche de Fort-Écaille
+  - Noir & Blanc : les maisons des trois îles suivent mieux l'architecture de chacune (ardoise et rose à Port-Granit, toits rouges à Cendrelune, bleu à Fort-Écaille)
+- Nouveau : les arènes prennent du relief — estrade surélevée, lac de lave en contrebas, fosses creusées, vrai gouffre (Claude)
+  - Toutes les arènes : le Champion se tient sur une estrade surélevée d'une marche
+  - Port-Granit : la carrière monte en gradins, les fosses sont de vrais creux tant qu'un rocher ne les a pas comblées
+  - Cendrelune : les dalles de basalte dominent le lac de lave, leur tranche rougie par en dessous ; une coulée figée remonte au niveau des dalles
+  - Fort-Écaille : le gouffre est un vrai vide aux parois de pierre qui plongent dans le noir, les ponts-dragons sont des dalles au-dessus
+  - Les personnages prennent la hauteur de leur case. Rien ne change aux énigmes ni aux sauvegardes : le relief n'est que du dessin, lu dans l'état de chaque case
+
+## 5.174 — 28 novembre 2026
+- **Synapse** — Nouveau : Synapse, nouveau jeu de réflexes et de rythme (version 5.169) (Nicolas Muratore)
+  - Difficulté sur dix niveaux qui suit la réussite du joueur
+  - Tableau de bord dans le navigateur : série de jours, historique, courbes,
+  - Réglages dans le panneau commun : filtre des doubles appuis, calage du son,
+  - Accueil : nouvelle catégorie « Réflexion »
+  - Tools/affiche.html : t2 vide donne un titre en un mot
+- **Synapse** — Nouveau : un habillage plus vivant et plus clair pour les quatre épreuves (Nicolas Muratore)
+  - Chaque épreuve a sa couleur, reprise par le menu, la consigne, la partie et le bilan, et sa petite illustration
+  - Menu : la Session du jour en tête, les jours joués de la semaine, le niveau de chaque épreuve sur dix crans
+  - Consignes en trois étapes illustrées ; bilans avec le score en grand, le niveau, un record signalé
+  - Pendant la partie : un rappel de la consigne en haut (Pulse, Double Tempo), une barre de temps aux couleurs de l'épreuve
+  - Pulse : les signaux arrivent par quatre voies, un anneau se referme sur la cible à chaque temps
+  - Aiguillage : un anneau de temps autour de la figure, qui part du côté choisi ; le bon côté s'éclaire après une erreur
+- **Synapse** — Correction : le niveau de départ est annoncé dans la consigne, le bon côté ne reste plus allumé quand la règle change (Nicolas Muratore)
+
+## 5.173 — 27 novembre 2026
+- Odyssée 3.8 : correctifs Acte 3 Lot P1 (Dojo, bareme/Rival, arènes 6 & 8, Odyssor, continuité post-Drakos) (Amiel)
+
+## 5.172 — 27 novembre 2026
+- Odyssée 3.8 : correctifs Acte 3 Lot P0 (passeur Granit, barrages r11/Pont Austral, arènes 6-7, Méga fans, doMega/Dojo) (Amiel)
+
+## 5.171 — 27 novembre 2026
+- **Odyssée 3.8 — Acte 2 complet (Route 4 à Sanctuaire des Marées)** :
+  - Centrale de Voltacité et Tour Mirage dotées de vrais modèles 3D extérieurs et d'intérieurs dédiés (générateurs/turbines, sanctuaire à fresques).
+  - Repaire Éclipse entièrement refondu (façade dédiée aux plaques Team Éclipse violettes sans « R », sol obsidienne, murs liserés de violet, consoles et Prisme Noir).
+  - Arènes 3, 4 et 5 repensées : sol botanique pierre/mousse à Floralia, moulures murales et estrades de Champion dédiées, retour visuel dynamique sur les puzzles (armoires électriques, porte 0..3/3, dalles verrouillées, orbes et teinte lunaire/solaire/stellaire), fonds de combat différenciés et variante Nuit Violette.
+  - Sanctuaire des Marées enrichi (runes gravées autour de Lugia Obscur, cendres violettes, sons d'eau souterraine) ; Noir & Blanc enrichi pour Floralia, Mirage et la cuve industrielle (`d_cuve.png`).
+  - Portrait dédié pour Chef Nocturne, 7 icônes d'objets clés dédiées, musiques et dialogues enrichis, fautes de français et accords corrigés.
+
+## 5.170 — 27 novembre 2026
+- Odyssée 3.7 : correctifs Acte 2 Lot P1 (arènes 3-5, Éclipse, Rival, Force/Surf, audio, Sanctuaire) (Amiel)
+
+## 5.169 — 27 novembre 2026
+- Odyssée 3.7 : correctifs Acte 2 Lot P0 (progression 5e badge, courbes, arènes 4-5, Lugia, portraits) (Amiel)
+
+## 5.168 — 27 novembre 2026
+- Odyssée 3.7 : ajout des portraits/sprites P2, icônes objets clés et fix boutons Sac (Amiel)
+
+## 5.167 — 27 novembre 2026
+- **Odyssée** — Le début de l'aventure, de Bourg-Aube à la deuxième Arène, est plus soigné :
+  - Arène de Port-Azur : la passerelle d'entrée est dans le bon sens, les pontons et les radeaux portent la couleur de leur bassin (bleu à l'ouest, vert à l'est), et le sol ne scintille plus.
+  - Les arènes ont un vrai mur entre l'accueil et l'épreuve, et une estrade à leur image (rayon de miel chez Hector, pierre bleue chez Marine).
+  - L'arène d'Hector a son propre style Insecte, couleur miel. Le panneau de l'Arène de Port-Azur est maintenant à côté de sa porte, et le ponton du port ne creuse plus de canal dans la plage.
+  - Les ombres des murs intérieurs sont de retour.
+  - Les cinématiques d'Hector et de Marine ont leur propre ambiance, et le bon nom de badge (Badge Écume).
+  - Le Sac propose Utiliser, Donner, Jeter ou Enregistrer quand on touche un objet, au lieu de l'utiliser tout de suite.
+  - La Carte de Dresseur affiche les vrais niveaux maximum des Arènes, les bons noms de villes et le vrai total du Pokédex.
+  - En tapant ton prénom, la première lettre remplace le prénom proposé, et Espace ne valide plus par erreur.
+  - Les Médailles se parcourent avec les flèches.
+  - Courir demande les Chaussures de Course, et le vélo va nettement plus vite que la course.
+  - Les volumes des cinématiques et des cris respectent les réglages, et les premières villes et routes ont des musiques plus variées.
+  - La Brume (trafiquants en gris) et la Team Éclipse (en noir et violet) se distinguent mieux, et les noms comme « Sbire Sbire » ont disparu.
+  - Dialogues corrigés : le conseil de Marine, Hector l'apiculteur, la direction du Lac Miroir, le Magicarpe à pêcher, l'examen du permis bateau. Les répliques s'accordent mieux au féminin.
+  - Des maisons vides de Bourg-Aube et de Sylvebourg sont habitées. L'une d'elles explique pourquoi il y a un niveau maximum avant chaque Arène.
+  - Les Pokémon de départ attendent dans des coffrets.
+  - Retouches d'équilibre du début de partie : niveaux plus réguliers sur les premières routes, failles et météores selon tes badges, et plusieurs combats qui ne pouvaient plus bloquer la partie.
+
+## 5.166 — 27 novembre 2026
+- **The Backrooms** — Corrections du Level 0 et du Level 1 :
+  - Level 0 : la fin ne se déclenche plus tant que personne n'a trouvé la clé de l'escalier. Avant, un joueur tombé à l'étage du bas pouvait rester coincé quand l'ascenseur s'ouvrait en haut. Toutes les cassettes trouvées sans la clé, un message le dit et une flèche du caméscope mène à la clé.
+  - Level 0 : si toute l'équipe est tombée en bas sans la clé, un message rappelle que l'étage du bas a sa propre clé, et la flèche du caméscope y mène. Les invités voient enfin la flèche eux aussi (vers la clé, puis vers le vrai ascenseur).
+  - Level 1 : l'imitation des voix marche enfin à plusieurs. L'accord pour le clonage et les phrases enregistrées ne passaient pas d'un joueur à l'autre : l'entité n'avait ni vraie phrase ni voix clonée. Pendant le Level 0, chacun garde maintenant les phrases des autres, prépare leur voix clonée, puis des phrases inventées (environ deux douzaines par joueur en moins de dix minutes).
+  - Level 1 : l'entité ne reste plus coincée dans l'encadrement des portes : elle glisse le long des montants, et les portes des salles de sécurité sont plus larges. Elle ne s'acharne plus non plus sur une porte blindée fermée quand elle passe.
+  - Level 1 : l'entité ne saute plus sans arrêt entre l'attente, la marche et la course. Déguisée en joueur, elle marche enfin chez tout le monde (avant, elle glissait sans bouger les jambes chez les invités).
+  - Level 1 : l'entité imite les voix bien plus souvent quand l'équipe reste groupée. Elle parle avec la voix de quelqu'un dès qu'il est hors de vue, à plus de 10 m et silencieux.
+  - Level 1 : elle invente aussi des phrases avec la voix clonée de ses victimes, surtout pour appeler un joueur par son prénom. À l'arrivée dans le niveau, un message dit si la voix clonée est prête : chaque joueur doit l'autoriser dans les réglages.
+  - Level 1 : quand l'équipe n'avance plus, l'objectif réapparaît, avec des indices de plus en plus précis (caméscope, casiers, poste de garde, disjoncteurs).
+  - Level 1 : des bruits de pas plus discrets sur le béton. La voix de l'entité s'entend mieux de loin, et elle pousse des cris lointains quand elle rôde et se rapproche.
 
 ## 5.165 — 26 novembre 2026
-- **Arcadia Casino** — Les trois grandes bornes adoptent le style **Huff N' More Puff** (mêmes règles) et toutes les machines à sous gagnent le mode **Auto**.
-  - Bornes noires à néons vert émeraude, fronton **Huff N' More Puff**, rouleaux vert prairie bordés d'herbe, bandeaux `SUPER` / `GRAND` / `MAJOR` / `MINOR` / `MINI` et nouveaux symboles 3D (Grand Loup WILD, cochons bâtisseur et notable, caisse en bois, mètre ruban, scie circulaire, casques jaunes).
-  - Double roue concentrique fidèle à l'originale : l'anneau intérieur s'arrête sur un lot ou sur `UPGRADE` pour lancer le grand anneau extérieur (`SUPER JACKPOT`, `SUPER MEGA HAT`, `SUPER BUZZ SAW`, `MAJOR JACKPOT`, `SUPER MANSIONS`).
-  - Pendant le bonus des maisons, chaque casque construit une maison qui monte en Paille, Bois (porte bleue), Brique puis Grand Manoir, avant que le Loup ne souffle dessus à la fin pour révéler les gains.
-  - Bouton **AUTO** (touche <kbd>A</kbd>) sur toutes les machines à sous (Fruit Royal et Huff N' More Puff) pour enchaîner les lancers automatiquement.
+- **Odyssée** — Quelques retouches (Odyssée 3.6) :
+  - Plus de bouton « Sauvegarder » dans le menu : la partie se sauvegarde toute seule (à chaque porte, après chaque combat et chaque discussion, et quand on quitte le jeu), aussi en ligne sur le compte du Hub.
+  - L'objet tenu par un Pokémon se voit dans l'équipe (une petite icône sur le Pokémon, « Tient : … » sous celui en tête) et dans son résumé.
+  - L'équipe des autres joueurs reste un mystère : elle n'apparaît plus sur leur Carte de Dresseur.
+  - La Ruche, l'arène d'Hector, est plus simple : quatre ruchers bien choisis suffisent pour rejoindre le Champion (elle demandait neuf secousses et des allers-retours). Les murs repartent fermés pour tout le monde.
+  - Toutes les routes sont moins vides : le sol nu loin du sentier se couvre de grandes plaques d'herbes hautes, jusque dans les clairières et les boucles (jamais sur la neige ni la cendre).
+  - Les hautes herbes sont redessinées : en graphismes de base, de vraies touffes rangées en quinconce au lieu d'un tapis de bruit ; en Noir & Blanc, elles prennent le vert du biome avec des bords nets (fini les bandes de couleur et les carrés d'herbe sur le sable).
+  - Plus de passants qui ne font que parler ni de Pokémon de décor sur les routes : chaque personne croisée soigne ton équipe, offre quelque chose ou te défie, et il y a plus de dresseurs à affronter.
 
-## 5.164 — 26 novembre 2026
-- **Arcadia Casino** — Trois grandes bornes « Ruée vers l'or » remplacent trois Fruit Royal, au bout de l'allée des machines.
-  - De vraies grandes bornes : une carrosserie sculptée, un grand écran vertical et incurvé, des LED qui courent le long de la borne, un fronton à ampoules qui clignotent, des boutons éclairés et un halo de lumière au sol. Mise de 0,20 € à 5 € par lancer, 50 lignes.
-  - Des animations comme sur les vraies machines : symboles dessinés, rouleaux flous qui ralentissent et rebondissent, suspense quand le bonus est presque là, symboles gagnants qui s'animent et lignes montrées une à une.
-  - Les gros gains (BIG WIN, MEGA WIN, EPIC WIN) font pleuvoir les pièces sur l'écran avec un compteur qui défile ; des pièces jaillissent de la borne et ses lumières se mettent en fête.
-  - 3 symboles roue lancent la roue bonus : de 5 à 50 fois la mise, ou un jackpot (Mini, Minor, Major, Grand).
-  - 6 pépites lancent le garde et relance : les pépites restent, 3 relances, et chaque pépite qui retombe sur une autre la fait monter (lingot, coffre, filon). Les 15 cases remplies donnent le Grand.
-  - Tout le jeu, bonus compris, se déroule sur l'écran de la borne, et les autres joueurs le voient en direct.
-  - Un écran de grande machine : bandeau SUPER avec le GRAND, MAJOR, MINOR et MINI, la grande roue en éventail devant l'entrée de la mine, les rouleaux en bas et les compteurs de mise et de gain. Les symboles (pépites, dynamite, casque, wagonnet, lingot, lampe) sont rendus en 3D, en or et en reflets.
-  - La salle est plus réaliste : la lumière et les reflets viennent d'une vraie salle photographiée, la moquette a le tissage d'un vrai tissu, et un halo entoure les lumières (on peut le couper dans les Réglages si l'ordinateur peine).
+## 5.164 — 25 novembre 2026
+- **Odyssée** — Chaque route a maintenant son propre biome (Odyssée 3.5) :
+  - 26 biomes : blés dorés et moulin sur la Route 1, val fleuri et ses étangs, forêt aux champignons lumineux, alpages, cerisaie, lande de bruyère et ses cercles de pierres, savane aux baobabs, champs de lavande, prairie d'opale aux cristaux, jungle, gorge aux geysers, taïga enneigée, jardins célestes, côte aux palmiers et son phare…
+  - Dans le Sud : vergers, rizières et leurs diguettes, marais traversé sur des passerelles, mer de dunes, canyon rouge, roseraie pavée, forêt hantée et ses tombes, coteaux de vignes.
+  - Sur les îles : terres d'orage, bambouseraie, terres de braise et leurs mares de lave, pente givrée.
+  - Sol, sentier, hautes herbes, eau, falaises, arbres, rochers et lumière changent d'une route à l'autre ; pétales, spores, braises, feux follets ou flocons flottent dans l'air.
+  - Plus de 70 dessins nouveaux, des arches sous lesquelles on passe, des champs, des passerelles, des pierres gravées à lire.
+  - Les routes ne sont plus une ligne droite : le chemin serpente, se sépare et se rejoint, contourne des lacs, des bosquets et des rochers, monte sur des corniches. 80 boucles et clairières cachées s'ouvrent dans les forêts et les canyons.
+  - Elles sont habitées : campements où se reposer, pique-niques, chercheurs, gens du coin, troupeaux de Pokémon, et une trentaine de nouveaux dresseurs cachés dans les clairières.
+  - Plus de 120 objets nouveaux à trouver au bout des sentiers, et d'autres cachés sous les buissons, les rochers et les souches.
+  - Les dresseurs, les objets et les passages d'avant n'ont pas bougé. Marche avec les deux graphismes.
+- **Odyssée** — Les cinématiques des boss (Champions, Conseil 4, Lugia, légendaires) ne sautent plus quand on appuie vite pour passer les dialogues : seuls Échap ou le bouton « Passer » les interrompent.
+- **Odyssée** — Les marches posées de côté montent dans le bon sens, dans les deux graphismes, et l'herbe ne passe plus en travers (Noir & Blanc).
 
 ## 5.163 — 25 novembre 2026
-- **Arcadia Casino** — Un nouveau jeu : un grand casino en 3D où l'on se promène entre les machines et les tables, avec de l'argent fictif.
-  - On entre par un hall de marbre, tapis rouge et cordons de velours. Dans la salle : les machines à sous, un bar et son restaurant, et deux arènes où des rangées de fauteuils font face à un écran géant (roulette d'un côté, cartes de l'autre).
-  - 5 € offerts chaque jour à minuit, qui s'ajoutent à ton solde. À sec, tu attends le lendemain en te promenant dans la salle.
-  - La grande roue, au milieu de la salle : gratuite toutes les 3 h, de 3 € (le plus souvent) à 20 € (le plus rare). Chaque case a la même chance de tomber.
-  - Les machines à sous Fruit Royal : 5 rouleaux sur 3 rangées. Tu choisis combien de lignes tu joues (10, 20, 30 ou 50) et ta mise par ligne (de 0,01 € à 0,10 €). Une ligne gagne avec 3, 4 ou 5 symboles pareils depuis la gauche, et le joker ⭐ remplace tout. Le taux de retour est affiché sur la borne.
-  - Les rouleaux tournent sur l'écran de la borne elle-même : assis devant, tu vois tes lignes gagnantes s'y dessiner. Les autres joueurs du salon voient tes lancers en direct, et ton nom au-dessus de la machine : une machine occupée est réservée à celui qui y est assis.
-  - Le tableau du classement, au mur et dans le menu : capital, total misé, gain net et rentabilité de chaque joueur du salon.
-  - Mes comptes : solde, bonus reçus, mises, plus gros gains et dernières opérations.
-  - La roulette européenne, dans son arène : assieds-toi dans les gradins face au grand écran, et mise sur le tapis (plein, cheval, transversale, carré, sixain, douzaines, colonnes, rouge ou noir, pair ou impair, manque ou passe) pendant les 20 secondes des « faites vos jeux ».
-    - Tout le salon joue la même manche : sur le grand écran, le cylindre tourne, la bille ralentit et tombe dans sa case, avec les derniers numéros et les mises de chacun.
-    - « Rejouer » remet tes mises de la manche d'avant ; au clavier : R ou N pour rouge ou noir, des chiffres puis Entrée pour un plein.
-  - Le blackjack : assis à la table, tu vois les cartes sortir du sabot et se poser sur le tapis vert. La banque reste sur 17, le blackjack paie 3 pour 2, et tu peux doubler, séparer une paire ou prendre l'assurance quand la banque montre un as.
-  - Le Casino Hold'em contre la banque : ante, 2 cartes pour toi, 2 cachées pour la banque et le flop, puis tu suis (2 × l'ante) ou tu te couches. La banque doit avoir une paire de 4 pour se qualifier ; une quinte flush royale paie l'ante 100 pour 1.
-  - Les caisses : la Débutant à 0,50 €, la Risquée à 2 € et la High-Roller à 10 €. Le carrousel défile et ralentit jusqu'à ton lot, du bleu (commun) à l'or (mythique). Chaque caisse affiche la chance de chaque lot. Un lot légendaire ou mythique est annoncé à tout le salon.
-  - Une table ou une machine est réservée à celui qui y est assis, et les autres voient ses cartes arriver sur le tapis.
+- **Odyssée** — Les failles deviennent de vraies expéditions (Odyssée 3.4) :
+  - L'Astrolabe disparaît : failles, aurores et pluies d'étoiles arrivent au hasard (le ciel, la nuit). Une annonce te dit où chercher ; un fragment déjà dépensé pour une faille est rendu.
+  - Derrière une faille, trois îles flottantes où l'on se déplace, au-dessus du tunnel qui défile.
+  - Faille Inversée : des ponts de lumière s'échangent quand on marche sur un cristal. Faille Chaotique : des courants t'emportent d'une île à l'autre. Faille Alpha : le colosse te prend en chasse.
+  - Bats le Pokémon de l'île pour ouvrir deux portails : chacun annonce sa règle et sa récompense. Tu peux aussi rentrer avec ton butin par le passage du sud.
+  - Des éclats à ramasser, et un gardien Alpha à l'aura dorée sur la dernière île.
+  - Le butin n'est remis qu'à la sortie : une défaite après la première île, et il reste dans la faille.
+  - Dans une faille, ni fuite ni objets de soin : seules tes Balls sortent du Sac pendant les combats.
+  - Portails redessinés : une déchirure ouverte sur le tunnel, arête crépitante, éclats en orbite et runes au sol.
+  - Les combats se jouent dans la faille, sur des îlots de roche. À la sortie, la faille implose et te recrache sur la route.
+  - Cinq musiques nouvelles : les îles du Reflet, des Quatre Vents et du Colosse, le trône, et le combat du gardien.
+  - Nouvelle médaille : Au Bout de la Faille. Le Rappel Max retrouve son icône.
 
 ## 5.162 — 25 novembre 2026
 - **The Backrooms** — Un nouveau niveau : le Level 7, Thalassophobia, au bout du toboggan bleu des Poolrooms.
@@ -59,6 +214,7 @@
   - Une barque en bois à moteur attend au ponton. Monte dedans avec F : le premier tient la barre (Z / S pour le moteur, Q / D pour tourner). Pour descendre, il faut accoster un îlot.
   - Trois bidons d'essence sont cachés au fond de trois de ces maisons : accoste à leur ponton, entre, fouille les pièces. Le moteur en boit, et sans eux on n'ira pas loin. Tout au bout, sur un dernier îlot, une trappe de bunker ouverte sous un gyrophare : la sortie, par une échelle qui descend dans le noir.
   - Quelque chose d'immense vit sous la surface et entend le moteur. Le sonar dit quand ça approche : coupe le moteur et laisse-le passer. S'il atteint la barque en marche, il emporte quelqu'un. Et ne traîne pas au bord de l'eau.
+
 ## 5.161 — 24 novembre 2026
 - **Odyssée** — Entrer dans une faille se vit maintenant en grand (Odyssée 3.3) :
   - L'écran se brise, le monde est aspiré et tu traverses un tunnel propre à la faille : losanges qui s'échangent, quatre climats et leurs éclairs, ou brasier d'un Alpha.

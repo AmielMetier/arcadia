@@ -20,13 +20,14 @@ import { decodeSave, saveSummary } from './core/savecode.js';
 import { Cloud } from './net/cloud.js';
 import { Game } from './game.js';
 import { warnDev, storeSet, sessSet, sessPop } from './core/safe.js';
-import { setMasques } from './render/tenue.js';
+import { setMasques, composer } from './render/tenue.js';
 import { VERSION_ODYSSEE } from './version.js';
 import { apparenceScreen } from './ui/apparence.js';
 import { createMon } from './core/mon.js';
 import { ASSETS, loadImg, loadAll } from './assets.js';
 import { DECOR_PLUS } from './data/decor-plus.js';
 import { SPRITES } from './data/sprites.js';
+import { BIOMES_SPRITES } from './data/biomes-sprites.js';
 import { SOL16_FICHIERS } from './data/sol16.js';
 import { R, ORIGINALES } from './data/remplacants.js';
 
@@ -75,6 +76,7 @@ async function loadArt(prechauffe = false) {
   for (const k of Object.keys(SPRITES.deco || {})) if (!sprites[k]) { sprites[k] = ASSETS.deco(k); dens[k] = 1; }
   // décor ajouté à la main (arbres d'automne, relief…) : data/decor-plus.js
   for (const [k, [dir, d]] of Object.entries(DECOR_PLUS)) { sprites[k] = ASSETS[dir](k); dens[k] = d; }
+  const planches = { biomes: ASSETS.biomes('planche') };   // arbres et décors des biomes (tools/odyssee-biomes.py), sur une seule planche
   const kits = {}; for (const k of SPRITES.facades || []) kits[k] = ASSETS.facade(k);
   const sols = {}; for (const k of SOLS) sols[k] = ASSETS.sol(k);
   // tileset global (tools/odyssee-tileset.py) : sols à 32 px et pièces des hautes herbes
@@ -88,7 +90,9 @@ async function loadArt(prechauffe = false) {
   // décor du pack (arbres, rochers…) : remplace celui du jeu, dessiné pixel pour pixel
   if (pack?.kits) for (const [k, f] of Object.entries(pack.kits)) kits[k] = ASSETS.gfx(pack.dossier, f);   // façades du pack
   const batsPack = {}; if (pack?.batiments) for (const L of Object.values(pack.batiments)) for (const [n] of L) batsPack[n] = ASSETS.gfx(pack.dossier, 'b_' + n);
-  if (pack?.decor) for (const k of pack.decor) { sprites[k] = ASSETS.gfx(pack.dossier, 'd_' + k); dens[k] = 2; }
+  // repli : le dessin de base de chaque décor que le pack remplace (si l'image du pack manque encore, on le garde)
+  const repliDecor = {};
+  if (pack?.decor) for (const k of pack.decor) { if (sprites[k]) repliDecor[k] = [sprites[k], dens[k]]; sprites[k] = ASSETS.gfx(pack.dossier, 'd_' + k); dens[k] = 2; }
   // devant un personnage dans l'herbe : le bas de la nappe du tileset (et l'image de l'herbe qui bouge)
   for (const [th, key] of [['prairie', 'grassfront'], ['bois', 'darkfront'], ['neige', 'snowfront']]) {
     if (!SPRITES.herbes?.[th]) continue;
@@ -105,11 +109,13 @@ async function loadArt(prechauffe = false) {
   const tenueSrc = pack?.tenue ? ASSETS.gfx(pack.dossier, pack.tenue) : null;
   if (prechauffe) {
     // même requête que loadImg (crossOrigin), pour que le cache des images du navigateur la resserve telle quelle
-    const L = [sprites, kits, sols, sol32, hg, tuilesPack, batsPack, donjons].flatMap(Object.values).concat([pack?.chars ? ASSETS.gfx(pack.dossier, pack.chars) : ASSETS.chars, ASSETS.title, SPRITES.suiveurs && ASSETS.suiveurs, ASSETS.relief, tenueSrc]);
+    const L = [sprites, planches, kits, sols, sol32, hg, tuilesPack, batsPack, donjons].flatMap(Object.values).concat([pack?.chars ? ASSETS.gfx(pack.dossier, pack.chars) : ASSETS.chars, ASSETS.title, SPRITES.suiveurs && ASSETS.suiveurs, ASSETS.relief, tenueSrc]);
     return L.filter(Boolean).map((src) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src; return im; });
   }
-  const [S, K, L, L32, HGI, chars, title, suiveurs, relief, PK, PB, SD, tenueImg] = await Promise.all([loadAll(sprites), loadAll(kits), loadAll(sols), loadAll(sol32), loadAll(hg), loadImg(pack?.chars ? ASSETS.gfx(pack.dossier, pack.chars) : ASSETS.chars), loadImg(ASSETS.title), SPRITES.suiveurs ? loadImg(ASSETS.suiveurs) : null, loadImg(ASSETS.relief).catch(() => null), loadAll(tuilesPack), loadAll(batsPack), loadAll(donjons), tenueSrc ? loadImg(tenueSrc).catch(() => null) : null]);
+  const [S, K, L, L32, HGI, chars, title, suiveurs, relief, PK, PB, SD, tenueImg, PL] = await Promise.all([loadAll(sprites), loadAll(kits), loadAll(sols), loadAll(sol32), loadAll(hg), loadImg(pack?.chars ? ASSETS.gfx(pack.dossier, pack.chars) : ASSETS.chars), loadImg(ASSETS.title), SPRITES.suiveurs ? loadImg(ASSETS.suiveurs) : null, loadImg(ASSETS.relief).catch(() => null), loadAll(tuilesPack), loadAll(batsPack), loadAll(donjons), tenueSrc ? loadImg(tenueSrc).catch(() => null) : null, loadAll(planches)]);
   Object.assign(S, SD);
+  for (const [k, [src, d]] of Object.entries(repliDecor)) if (!S[k]) { S[k] = await loadImg(src); dens[k] = d; }
+  if (PL.biomes) for (const [k, [x, y, w, h]] of Object.entries(BIOMES_SPRITES)) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(PL.biomes, x, y, w, h, 0, 0, w, h); S[k] = c; dens[k] = 2; }
   // pack sur une seule planche : chaque tuile de 16 px découpée dans son petit canevas
   if (pack?.planche && PK.__planche) {
     const im = PK.__planche; delete PK.__planche;
@@ -322,10 +328,12 @@ function titleSea(cv, whale) {
   const W = 256, Hh = 192, SEA = 118;
   const stars = Array.from({ length: 70 }, (_, i) => ({ x: (i * 97) % W, y: (i * 53) % (SEA - 20), p: i * 0.7 }));
   const sparks = [];
-  let alive = true; const t0 = performance.now();
+  let alive = true; const t0 = performance.now(); let avant = t0;
   const frame = () => {
     if (!alive) return;
-    const t = (performance.now() - t0) / 1000;
+    const now = performance.now(), t = (now - t0) / 1000;
+    // pas de temps en images de 60 Hz : les gouttes tombent à la même vitesse à 60, 144 ou 30 images par seconde
+    const k = Math.min(3, (now - avant) / (1000 / 60)); avant = now;
     // ciel
     const g = x.createLinearGradient(0, 0, 0, SEA); g.addColorStop(0, '#0b1030'); g.addColorStop(0.6, '#24306a'); g.addColorStop(1, '#5a4e8e');
     x.fillStyle = g; x.fillRect(0, 0, W, SEA);
@@ -347,9 +355,9 @@ function titleSea(cv, whale) {
       x.save(); x.beginPath(); x.rect(0, 0, W, SEA + 3); x.clip();
       x.drawImage(whale, Math.round(wx - 80), wy); x.restore();
       // gouttes qui tombent des ailes
-      if (Math.random() < 0.8) sparks.push({ x: wx - 62 + Math.random() * 124, y: wy + 30 + Math.random() * 40, v: 0.6 + Math.random() * 0.6, life: 1, drop: true });
+      if (Math.random() < 0.8 * Math.min(1, k)) sparks.push({ x: wx - 62 + Math.random() * 124, y: wy + 30 + Math.random() * 40, v: 0.6 + Math.random() * 0.6, life: 1, drop: true });
     }
-    for (const p of sparks) { p.y += p.v; p.v += 0.05; p.life -= 0.018; if (p.y > SEA + 2) p.life = 0; x.fillStyle = `rgba(210,235,255,${Math.max(0, p.life)})`; x.fillRect(Math.round(p.x), Math.round(p.y), 1, 2); }
+    for (const p of sparks) { p.y += p.v * k; p.v += 0.05 * k; p.life -= 0.018 * k; if (p.y > SEA + 2) p.life = 0; x.fillStyle = `rgba(210,235,255,${Math.max(0, p.life)})`; x.fillRect(Math.round(p.x), Math.round(p.y), 1, 2); }
     for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].life <= 0) sparks.splice(i, 1);
     // vagues (par-dessus le bas d'Odyssor)
     for (let row = 0; row < 7; row++) {
@@ -579,6 +587,16 @@ async function intro(game, ui, sound) {
   chap.textContent = `${name.toUpperCase()} & THÉO · DÉPART À BOURG-AUBE`;
   ped.style.opacity = '1';
   hero.src = gender === 'f' ? 'img/dresseurs/player_f.png' : 'img/dresseurs/player_m.png';
+  // la tenue qu'on vient de choisir : le Prof. Saule voit le dresseur à ses couleurs (son dessin de la carte, de face)
+  const base = tenue && game.view.baseDe?.(gender);
+  if (base) {
+    const sheet = composer(base.src, base.sx, base.sy, tenue);
+    if (sheet) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(sheet, 64, 0, 64, 64, 0, 0, 64, 64);
+      hero.src = c.toDataURL(); hero.style.imageRendering = 'pixelated';
+    }
+  }
   hero.classList.add('in');
   await ui.say([`${name} ! Voilà un prénom qui résonnera bientôt dans toutes les Arènes de la région !`], { speaker: 'Prof. Saule' });
 

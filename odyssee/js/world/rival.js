@@ -12,24 +12,26 @@ export function getPlayerMaxLevel(party) {
 }
 
 // Natures stratégiques compétitives :
-// 3: Adamant (Rigide: +Atk -SpA), 8: Modest (Modeste: +SpA -Atk), 10: Timid (Timide: +Vit -Atk),
-// 13: Jolly (Jovial: +Vit -SpA), 5: Bold (Assuré: +Def -Atk), 15: Impish (Malin: +Def -SpA), 23: Careful (Prudent: +SpDef -SpA)
+// 3: Adamant (Rigide: +Atk -SpA), 8: Impish (Malin: +Def -SpA), 10: Timid (Timide: +Vit -Atk),
+// 13: Jolly (Jovial: +Vit -SpA), 5: Bold (Assuré: +Def -Atk), 15: Modest (Modeste: +SpA -Atk), 23: Careful (Prudent: +SpDef -SpA)
 export const STRAT_NATURES = {
   1010: 13, 1011: 13, 1012: 13, // Ligne Plumorage : Jovial (+Vit)
   1013: 3,                     // Grignotin : Rigide
+  1015: 13, 1016: 13,          // Chouillon / Hulumière : Jovial (+Vit -SpA)
   1034: 10, 1035: 10,          // Ligne Gerboltz : Timide (+Vit)
-  1021: 15, 1022: 15,          // Ligne Champitron : Malin (+Def)
-  1039: 8,  1040: 8,           // Ligne Rêvelaine : Modeste (+SpA)
+  1021: 8, 1022: 8,            // Ligne Champitron : Malin (+Def -SpA)
+  1039: 15, 1040: 15,          // Ligne Rêvelaine : Modeste (+SpA -Atk)
+  1019: 15,                    // Vitrailune : Modeste (+SpA -Atk)
   1043: 13, 1044: 13,          // Ligne Nocturmine : Jovial (+Vit)
-  1046: 15,                    // Morsegivre : Malin (+Def)
+  1046: 8,                     // Morsegivre : Malin (+Def -SpA)
   1051: 3,                     // Cieldrake : Rigide (+Atk)
   148: 23,  149: 3,            // Draco: Prudent / Dracolosse: Rigide
 
   // Starters
-  1001: 8, 1002: 8, 1003: 8,   // Ligne Capysaule : Modeste (+SpA)
+  1001: 15, 1002: 15, 1003: 15,// Ligne Capysaule : Modeste (+SpA -Atk)
   1004: 10, 1005: 10, 1006: 10,// Ligne Lustrelle : Timide (+Vit)
   1007: 3, 1008: 3, 1009: 3,   // Ligne Narvaillant : Rigide (+Atk)
-  1: 8, 2: 8, 3: 5,            // Bulbizarre / Florizarre : Assuré
+  1: 15, 2: 15, 3: 5,          // Bulbizarre / Herbizarre : Modeste, Florizarre : Assuré
   4: 10, 5: 10, 6: 10,         // Salamèche / Dracaufeu : Timide
   7: 5, 8: 5, 9: 5,            // Carapuce / Tortank : Assuré
   152: 5, 153: 5, 154: 5,      // Germignon / Méganium : Assuré
@@ -56,6 +58,7 @@ export const STRAT_ITEMS = {
   1013: 'sitrus-berry',
   1034: 'magnet',
   1035: 'choice-specs',// Gerboltz : Atq Spé colossale
+  1019: 'twisted-spoon',
   1021: 'eviolite',
   1022: 'leftovers',   // Champitron : Restes + sangsue
   1040: 'leftovers',   // Rêvelaine : Restes + Plénitude
@@ -109,8 +112,8 @@ export const STRAT_MOVES_LATE = {
 
 // Sets stratégiques intermédiaires (badges >= 3 && badges < 6)
 export const STRAT_MOVES_MID = {
-  1011: [17, 98, 403, 14],    // Piouffon (Cru-Ailes, Vive-Attaque, Lame d'Air, Danse Lames)
-  1012: [17, 98, 403, 14],    // Plumorage
+  1011: [17, 98, 332, 14],    // Piouffon (Cru-Ailes, Vive-Attaque, Aéropique, Danse Lames)
+  1012: [17, 98, 332, 14],    // Plumorage
   1034: [85, 98, 86, 247],    // Gerbizz (Tonnerre, Vive-Attaque, Cage Éclair, Ball'Ombre)
   1035: [85, 98, 86, 247],    // Gerboltz
   1021: [202, 79, 73, 188],   // Champinou (Giga-Sangsue, Poudre Dodo, Vampigraine, Bombe Beurk)
@@ -155,32 +158,40 @@ export function buildRivalParty(game, rawTeamSpec) {
     // sauf son starter qui a 2 niveaux de plus !
     // Début du jeu (aucun badge) : Théo est à ta hauteur — même niveau pour son starter, un de moins pour les autres,
     // et des IV ordinaires. La règle « +2 niveaux, IV parfaits » ne s'applique qu'à partir du premier badge.
-    const early = badges <= 1; // 0 ou 1 badge (début et Route 2) : niveau équitable, pas de sur-niveau +2
+    const early = badges <= 1; // 0 ou 1 badge (début et Route 2) : niveau équitable, pas de sur-niveau
+    const starterBoost = early ? 0 : (badges <= 3 ? 1 : 2);
     const lvl = early
       ? (isStarter ? Math.max(baseLvl, maxPlayerLvl) : Math.max(baseLvl, maxPlayerLvl - 1))
-      : (isStarter ? Math.max(baseLvl, maxPlayerLvl + 2) : Math.max(baseLvl, maxPlayerLvl));
+      : (isStarter ? Math.max(baseLvl, maxPlayerLvl + starterBoost) : Math.max(baseLvl, maxPlayerLvl));
 
     // Règle 2 : IVs à fond (31 partout), sauf au tout début
     const iv = early ? undefined : [31, 31, 31, 31, 31, 31];
 
     // Nature stratégique compétitive
-    const nat = STRAT_NATURES[sp] ?? (SPECIES[sp]?.b[1] >= SPECIES[sp]?.b[3] ? 3 : 8);
+    const nat = STRAT_NATURES[sp] ?? (SPECIES[sp]?.b[1] >= SPECIES[sp]?.b[3] ? 3 : 15);
 
     // Règle 3 : Objets stratégiques UNIQUEMENT à partir de la 3e arène (badges >= 3)
+    // (les Lunettes Choix et la Ceinture Force n'arrivent qu'après le pic de mi-jeu)
     let item = null;
     if (badges >= 3) {
-      item = STRAT_ITEMS[sp] || (isStarter ? (badges >= 6 ? 'life-orb' : 'sitrus-berry') : null);
+      const rawItem = STRAT_ITEMS[sp];
+      const gatedItem = (badges < 6 && rawItem === 'choice-specs')
+        ? 'magnet'
+        : (badges === 3 && rawItem === 'focus-sash')
+          ? 'sitrus-berry'
+          : rawItem;
+      item = gatedItem || (isStarter ? (badges >= 6 ? 'life-orb' : 'sitrus-berry') : null);
     }
 
     // Règle 4 : Sets stratégiques adaptatifs
     // - Au début (< 3 badges) : capacités naturelles du niveau (defaultMoves)
-    // - Milieu (3 à 5 badges) : movesets intermédiaires
+    // - Milieu (3 à 5 badges) : movesets intermédiaires uniquement
     // - Fin de jeu (>= 6 badges) : movesets compétitifs complets
     let moves = null;
     if (badges >= 6 && STRAT_MOVES_LATE[sp]) {
       moves = STRAT_MOVES_LATE[sp];
-    } else if (badges >= 3 && (STRAT_MOVES_MID[sp] || STRAT_MOVES_LATE[sp])) {
-      moves = STRAT_MOVES_MID[sp] || STRAT_MOVES_LATE[sp];
+    } else if (badges >= 3 && STRAT_MOVES_MID[sp]) {
+      moves = STRAT_MOVES_MID[sp];
     }
 
     return createMon(sp, lvl, {

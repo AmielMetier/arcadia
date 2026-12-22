@@ -135,7 +135,7 @@ function floorCell(P, style) {
     lab: ['#e8e8ec', '#cfd0d8', '#fafafc', '#b0b2bc'],
     league: ['#c8b6e8', '#a894d0', '#e2d6f8', '#8a74b8'],
     gymBug: ['#b6d68a', '#98bc68', '#d2ecaa', '#78a050'], gymRock: ['#c8b49a', '#aa967a', '#e0d0b8', '#8a765e'],
-    gymWater: ['#a8d4f0', '#88b8e0', '#c8e8ff', '#6898c8'], gymElec: ['#f0e08a', '#d8c464', '#fff4b0', '#b8a040'],
+    gymWater: ['#a4cce8', '#94bcdc', '#b4d8f0', '#84acd0'], gymElec: ['#f0e08a', '#d8c464', '#fff4b0', '#b8a040'],
     gymGrass: ['#9ad48a', '#7cbc6c', '#bce8a8', '#5c9c4c'], gymPsy: ['#e0b0e0', '#c890c8', '#f4d0f4', '#a870a8'],
     gymFire: ['#e8a888', '#d08868', '#f8c8a8', '#b06848'], gymDragon: ['#a8a0d8', '#8880c0', '#c8c0f0', '#6860a0'],
   }[style] || ['#d8c8a8', '#c0b090', '#e8dcc0', '#a89878'];
@@ -159,6 +159,26 @@ function blit(ctx, img, cx, cy) {
   ctx.drawImage(img, 0, 0, C2, C2, cx + 1, cy + 1, C2, C2);
   ctx.drawImage(img, 0, 0, C2, 1, cx + 1, cy, C2, 1); ctx.drawImage(img, 0, C2 - 1, C2, 1, cx + 1, cy + C2 + 1, C2, 1);
   ctx.drawImage(img, 0, 0, 1, C2, cx, cy + 1, 1, C2); ctx.drawImage(img, C2 - 1, 0, 1, C2, cx + C2 + 1, cy + 1, 1, C2);
+}
+/**
+ * Lave qui coule, tirée d'une seule tuile (le sol à 16 px d'Odyssée n'a qu'un dessin de lave) : la tuile glisse en
+ * diagonale d'un huitième de case par image (elle se raccorde à elle-même : huit images font une boucle sans saut),
+ * des veines claires la remontent à contre-courant et l'incandescence respire.
+ */
+function laveFluide(tuile, f) {
+  const c = canvas(C2, C2), x = c.getContext('2d'), d = (f % 8) * C2 / 8;
+  x.imageSmoothingEnabled = false;
+  for (const ox of [d - C2, d]) for (const oy of [d - C2, d]) x.drawImage(tuile, ox, oy);
+  // veines de lave claire : trois bandes sinueuses qui dérivent dans l'autre sens
+  x.globalCompositeOperation = 'lighter';
+  for (let j = 0; j < C2; j += 2) for (let k = 0; k < 3; k++) {
+    const px = ((k * 11 + Math.round(Math.sin((j + f * 4 + k * 9) / C2 * Math.PI * 2) * 3) - (f % 8) * C2 / 8 + j) % C2 + C2) % C2;
+    x.fillStyle = k === 1 ? 'rgba(255, 220, 120, 0.22)' : 'rgba(255, 150, 50, 0.16)'; x.fillRect(px, j, 3, 2); if (px > C2 - 3) x.fillRect(px - C2, j, 3, 2);
+  }
+  // l'incandescence respire sur la boucle
+  x.fillStyle = `rgba(255, 120, 30, ${(0.05 + 0.05 * Math.sin(f / 8 * Math.PI * 2)).toFixed(3)})`; x.fillRect(0, 0, C2, C2);
+  x.globalCompositeOperation = 'source-over';
+  return c;
 }
 const up2 = (src) => { const c = canvas(C2, C2), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, src.width, src.height, 0, 0, C2, C2); return c; };
 /** bordure d'herbe dessinée (32 px) autour d'un chemin : dentelée, avec un liseré sombre, sur les côtés sans voisin */
@@ -228,7 +248,7 @@ export function buildAtlas() {
   putSol('stairs', 'stairs', (P) => { const c = PAL.rock; P.fill(c[0]); for (let y = 0; y < 16; y += 4) { P.rect(0, y, 16, 1, c[2]); P.rect(0, y + 3, 16, 1, c[3]); } });
   putSol('cavestairs', 'cavestairs', (P) => { const c = PAL.cave; P.fill(c[0]); for (let y = 0; y < 16; y += 4) { P.rect(0, y, 16, 1, c[2]); P.rect(0, y + 3, 16, 1, c[3]); } });
   // sols d'intérieur : la tuile du tileset qui correspond à chaque salle
-  const FLOOR32 = { base: 'floor_metal', temple: 'tatami', musee: 'floor_marble', wood: 'floor_wood', center: 'floor_pink', mart: 'floor_blue', lab: 'floor_white', league: 'carpet', cendre: 'floor_dark', gymBug: 'leaves0', gymRock: 'floor_stone', gymWater: 'floor_blue2', gymElec: 'floor_metal', gymGrass: 'tatami', gymPsy: 'floor_marble', gymFire: 'floor_dark2', gymDragon: 'floor_dark', cave: 'cave0' };
+  const FLOOR32 = { base: 'floor_metal', temple: 'tatami', musee: 'floor_marble', wood: 'floor_wood', center: 'floor_pink', mart: 'floor_blue', lab: 'floor_white', league: 'carpet', cendre: 'floor_dark', gymBug: 'leaves0', gymRock: 'floor_stone', gymElec: 'floor_metal', gymGrass: 'floor_stone', gymPsy: 'floor_marble', gymFire: 'floor_dark2', gymDragon: 'floor_dark', cave: 'cave0' };
   for (const st of ['wood', 'center', 'mart', 'lab', 'league', 'gymBug', 'gymRock', 'gymWater', 'gymElec', 'gymGrass', 'gymPsy', 'gymFire', 'gymDragon', 'base', 'temple', 'musee']) putSol('floor_' + st, FLOOR32[st], (P) => floorCell(P, st));
   put('mat', (P) => { P.fill('#c84848'); P.rect(1, 1, 14, 14, '#e06060'); P.rect(3, 3, 10, 10, '#c84848'); P.rect(0, 15, 16, 1, '#902a2a'); });
   put('matgreen', (P) => { P.fill('#3c8c54'); P.rect(1, 1, 14, 14, '#56a86c'); P.rect(3, 3, 10, 10, '#3c8c54'); });
@@ -275,7 +295,7 @@ export function buildAtlas() {
     put('barr_' + g, (P) => { P.fill(c1); for (let y = 2; y < 16; y += 5) P.rect(0, y, 16, 2, shade(c1, -0.3)); P.rect(0, 0, 16, 1, c2); P.rect(7, 0, 2, 16, shade(c1, 0.25)); });
     put('barr_' + g + '_top', (P) => { P.fill(c2); P.rect(1, 1, 14, 14, c1); });
   }
-  putImg('dec_tp', decal16((P) => { P.rect(2, 2, 12, 12, '#4a3a7a'); P.rect(3, 3, 10, 10, '#8a6ae0'); P.rect(5, 5, 6, 6, '#c8b8ff'); P.rect(7, 7, 2, 2, '#ffffff'); P.p(3, 3, '#4a3a7a'); P.p(12, 3, '#4a3a7a'); P.p(3, 12, '#4a3a7a'); P.p(12, 12, '#4a3a7a'); }));
+  putImg('dec_tp', decal16((P) => { P.rect(2, 2, 12, 12, '#4f5a70'); P.rect(3, 3, 10, 10, '#c8d6ea'); P.rect(5, 5, 6, 6, '#eef4ff'); P.rect(7, 7, 2, 2, '#ffffff'); P.p(3, 3, '#4f5a70'); P.p(12, 3, '#4f5a70'); P.p(3, 12, '#4f5a70'); P.p(12, 12, '#4f5a70'); }));
   const chevron = (P, col, dark) => { for (let k = 0; k < 2; k++) for (let i = 0; i < 5; i++) { P.p(3 + i, 9 - i + k * 4, col); P.p(12 - i, 9 - i + k * 4, col); P.p(3 + i, 10 - i + k * 4, dark); P.p(12 - i, 10 - i + k * 4, dark); } };
   // flèches des arènes à énigmes, dessinées à 32 px (la densité des sols) : deux chevrons épais, cernés d'un trait
   // sombre, avec un reflet clair, lisibles sur n'importe quel sol (damier de l'Arène de Port-Azur compris)
@@ -467,7 +487,7 @@ export function buildAnimAtlas() {
   // (32 px, qui se balancent) posées sur l'herbe du jeu ; à défaut, les petites fleurs à 16 px ou celles du tileset
   for (let k = 0; k < 4; k++) keys.push(['flower' + k, (P, f) => flowerCell(P, f >> 1, k % 3), SOL32[`q_flower${k}_f0`] ? ((f) => up2(SOL32[`q_flower${k}_f${(f >> 2) & 1}`])) : HG[HGF[k]] ? ((f) => hgFlower(HGF[k], f, SOL32.grass0)) : F16[k] ? ((f) => { const c = up2(F16[k]); if ((f >> 2) & 1) { const x = c.getContext('2d'), t = canvas(C2, C2); t.getContext('2d').drawImage(c, 0, 0); x.clearRect(0, 0, C2, C2); x.drawImage(t, 0, 0, C2, C2, 0, -1, C2, C2); x.drawImage(t, 0, C2 - 1, C2, 1, 0, C2 - 1, C2, 1); } return c; }) : FL[k] && (() => up2(FL[k]))]);
   for (const [k, hk] of [[4, 'fleur_o'], [5, 'fleur_w']]) if (SOL32[`q_flower${k}_f0`] || HG[hk]) keys.push(['flower' + k, (P, f) => flowerCell(P, f >> 1, k % 3), SOL32[`q_flower${k}_f0`] ? ((f) => up2(SOL32[`q_flower${k}_f${(f >> 2) & 1}`])) : ((f) => hgFlower(hk, f, SOL32.grass0))]);
-  keys.push(['lava', (P, f) => { P.fill('#e85a20'); for (let i = 0; i < 6; i++) { const x = (i * 5 + f * 3) % 16, y = (i * 7 + f) % 16; P.rect(x, y, 3, 1, '#ffb040'); P.p(x + 1, y + 1, '#ffe080'); } P.speck(5, '#b83a10'); }, SOL32.lava0 && ((f) => up2(SOL32['lava' + ((f >> 2) & 1)] || SOL32.lava0))]);
+  keys.push(['lava', (P, f) => { P.fill('#e85a20'); for (let i = 0; i < 6; i++) { const x = (i * 5 + f * 3) % 16, y = (i * 7 + f) % 16; P.rect(x, y, 3, 1, '#ffb040'); P.p(x + 1, y + 1, '#ffe080'); } P.speck(5, '#b83a10'); }, SOL32.lava0 && ((f) => (SOL32.lava1 ? up2(SOL32['lava' + ((f >> 2) & 1)]) : laveFluide(up2(SOL32.lava0), f)))]);
   keys.push(['deep', (P, f) => { const w = PAL.water; P.fill(w[4]); for (let k = 0; k < 3; k++) { const y = (k * 5 + 2) % 16, x0 = (k * 6 + f * 2) % 16; for (let i = 0; i < 3; i++) P.p((x0 + i) % 16, y, w[1]); } }, SOL32.deep0 && ((f) => up2(SOL32['deep' + ((f >> 2) & 1)] || SOL32.deep0))]);
   // tourbillons : grands (2 × 2 cases, deux sens de rotation), remous entre eux, carpes koï (render/relief-tex.js)
   const tbCache = new Map(), tb = (v, f) => { const k = v * 8 + f; if (!tbCache.has(k)) tbCache.set(k, tourbillon(f, v)); return tbCache.get(k); };
@@ -651,6 +671,8 @@ export function setArt({ kits = {}, sols = {}, sol32 = {}, hgss = {}, relief = n
       snow0: 'neige_0', snow1: 'herbes_neige_0', ash0: 'cendre_0', ash1: 'cendre_0', ledge: 'rebord', bridgeNS: 'pont_ns', bridgeEW: 'pont_eo', stairs: 'escalier',
       cliffR: 'falaise', cave0: 'grotte', cave1: 'grotte', lava0: 'lave', deep0: 'profond' };
     for (const [k, v] of Object.entries(alias)) if (s(v)) SOL32[k] = s(v);
+    // une seule tuile de lave à 16 px : pas de seconde image (celle du tileset à 32 px ne lui ressemble pas), la coulée est
+    // animée à partir d'elle (laveFluide)
     SOL32.lava1 = null; SOL32.deep1 = null; SOL16 = true;
   }
   // pack de tuiles Pokémon (Options → Graphismes → Sol du dehors, gfx.js) : ses tuiles de 16 px prennent la place de celles

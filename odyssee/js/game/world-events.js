@@ -12,11 +12,11 @@ import { purify } from '../story.js';
 
 export const GYM_HINTS = {
   bug: 'le Feu, le Vol et la Roche',
-  rock: 'l\'Eau, la Plante, le Combat et le Sol',
+  rock: 'l\'Eau, la Plante, le Combat, le Sol et l\'Acier',
   water: 'l\'Électrik et la Plante',
   electric: 'le Sol',
   grass: 'le Feu, la Glace, le Vol, le Poison et l\'Insecte',
-  psychic: 'l\'Insecte et les Ténèbres',
+  psychic: 'l\'Insecte, le Spectre et les Ténèbres',
   fire: 'l\'Eau, la Roche et le Sol',
   dragon: 'la Glace, le Dragon et la Fée',
   normal: 'le Combat',
@@ -97,17 +97,21 @@ export async function legendBattle(g, L) {
 /** Bateau de l'Embarcadère : chaque île s'ouvre avec un nombre de badges. */
 export async function ferry(g, n) {
   const st = g.state, ui = g.ui, docks = g.world.docks, here = n.def.dock, sp = 'Capitaine';
-  // sans permis bateau, on ne monte pas à bord : l'examen se passe à la Capitainerie de Port-Azur
-  if (!st.bag['permis-bateau']) {
+  // sans permis bateau, les quais du Nord/Est sont bloqués — sauf l'aller-retour Cap Mirage <-> Port-Granit
+  if (!st.bag['permis-bateau'] && here !== 'cap' && here !== 'granit') {
     await ui.say(['Ahoy, moussaillon ! Tu veux prendre la mer ?', 'Pas sans ton permis bateau ! La Capitainerie de Port-Azur fait passer l\'examen.', 'Reviens avec, et je te fais embarquer.'], { speaker: sp });
     if (!st.flags['Q:permis']) { st.flags['Q:permis'] = 1; g.refreshNpcs(); }
     return;
   }
-  if (!st.flags.passe) {
+  if (!st.flags.passe && st.bag['permis-bateau']) {
     st.flags.passe = true; g.give('ferry-ticket'); g.sound.sfx('item');
-    await ui.say(['Ahoy, moussaillon ! Mon bateau fait le tour des îles de l\'Est.', 'L\'Île Orageuse pour ceux qui ont 2 badges, l\'Île de la Grue avec 3, et l\'Île Givrée, tout au nord, avec 5.', 'Pour l\'archipel des trois frères, au-delà des tourbillons, il faut 5 badges : Drakos n\'aime pas les débutants.', 'Tiens, voici ton Passe Marin.'], { speaker: sp });
+    const archipelMsg = (st.badges[7] || st.flags.drakos)
+      ? 'L\'archipel des trois frères est désormais grand ouvert à tous les dresseurs confirmés.'
+      : 'Pour l\'archipel des trois frères, au-delà des tourbillons, il faut 5 badges : Drakos n\'aime pas les débutants.';
+    await ui.say(['Ahoy, moussaillon ! Mon bateau fait le tour des îles de l\'Est.', 'L\'Île Orageuse pour ceux qui ont 2 badges, l\'Île de la Grue avec 3, et l\'Île Givrée, tout au nord, avec 5.', archipelMsg, 'Tiens, voici ton Passe Marin.'], { speaker: sp });
   }
-  const opts = Object.entries(docks).filter(([k, d]) => k !== here && (!d.show || d.show(st.flags))), b = g.badgeCount();
+  const shuttle = new Set(['cap', 'granit']);
+  const opts = Object.entries(docks).filter(([k, d]) => k !== here && (!d.show || d.show(st.flags)) && (st.bag['permis-bateau'] || shuttle.has(k))), b = g.badgeCount();
   await ui.say('Où veux-tu aller ?', { keep: true, speaker: sp });
   const r = await ui.list({ title: 'Destination', items: opts.map(([, d]) => ({ label: d.name, right: b >= d.badges ? '' : `${d.badges} badges`, disabled: b < d.badges })).concat([{ label: 'Rester ici' }]), cls: 'shop', cancel: opts.length });
   if (r < 0 || r >= opts.length) { await ui.say('Bon vent, moussaillon !', { speaker: sp }); return; }
@@ -126,7 +130,7 @@ export async function odyssorEvent(g) {
   try {
     g.musicLock = true; g.sound.play('mystic');
     await ui.say(['La mer se met à scintiller...', 'Une immense silhouette bleue glisse entre les vagues.', 'C\'est Odyssor, le géant des océans !']);
-    if (st.flags.rivalB4) await ui.say(['... Il est magnifique.', 'Les anciens disent qu\'Odyssor a guidé les premiers marins jusqu\'aux îles, avant même la Ligue.', 'Vas-y. C\'est toi qu\'il est venu voir.'], { speaker: g.rivalB().name });
+    if (st.flags.rivalB4) await ui.say([`Tu repenses aux mots de ${g.rivalB().name} : « Les anciens disent qu'Odyssor a guidé les premiers marins jusqu'aux îles, avant même la Ligue. »`, 'Le géant des océans s\'approche doucement, porté par la lumière des étoiles...']);
     await ui.flash(4, '#cfe4ff', 90);
     await playBossCinematic(g, {
       sp: 1052,
@@ -138,7 +142,7 @@ export async function odyssorEvent(g) {
       duration: 8.0,
     });
     const res = await g.wildBattle([[1052, 50, 50, 1]], { fixed: true, music: battleMusicForLegend(1052) });
-    if (res === 'caught') { st.flags.odyssor = 'caught'; await ui.say(['Odyssor a rejoint ton équipe.', 'Les marins d\'Odyssée raconteront longtemps cette nuit-là.']); }
+    if (res === 'caught') { st.flags.odyssor = 'caught'; st.flags['L:odyssor'] = 'caught'; await ui.say(['Odyssor a rejoint ton équipe.', 'Les marins d\'Odyssée raconteront longtemps cette nuit-là.']); }
     else await ui.say(['Odyssor replonge et disparaît vers le large...', 'Peut-être reviendra-t-il un autre jour.']);
   } finally {
     g.musicLock = false; g.updateZone();
@@ -160,14 +164,8 @@ export async function runNpcScript(g, name, n) {
       await ui.say([
         `Oh, ${st.name} ! Quel magnifique ${sName} !`,
         'Le Professeur Saule a vu juste, vous formez déjà une superbe équipe.',
-        'Avant que tu ne partes explorer la région, tiens ! Ton père et moi t\'avions préparé ceci.'
-      ], { speaker: 'Maman' });
-      g.sound.sfx('item');
-      g.give('running-shoes');
-      await ui.say(`${st.name} reçoit les Chaussures de Course !`);
-      await ui.say([
-        'Enfile-les vite ! Tu peux courir en maintenant la touche Maj, ou appuyer sur R (ou sur le bouton du Pokématos) pour activer la course continue.',
-        'Prends aussi ces quelques baies pour requinquer ton équipe en cas de coup dur sur la route.'
+        'Avant que tu ne partes explorer la région, prends ces quelques baies pour requinquer ton équipe en cas de coup dur sur la route.',
+        'Et n\'oublie pas tes Chaussures de Course : maintiens la touche Maj pour courir, ou appuie sur R pour la course continue.'
       ], { speaker: 'Maman' });
       g.sound.sfx('item');
       st.bag['oran-berry'] = (st.bag['oran-berry'] || 0) + 3;
@@ -190,12 +188,12 @@ export async function runNpcScript(g, name, n) {
   if (name === 'prof') {
     if (!st.flags.metProf) {
       st.flags.metProf = true;
-      await ui.say([`Ah, ${st.name} ! Te voilà enfin.`, 'J\'étudie les Pokémon d\'Odyssée depuis trente ans. Et aujourd\'hui, j\'ai besoin de jeunes dresseurs pour m\'aider.', 'Sur la table, il y a trois Poké Balls : Plante, Feu et Eau.', 'Dans chacune, trois Pokémon attendent un partenaire : un d\'ici, d\'Odyssée, et deux venus de régions lointaines, Kanto et Johto.', 'Approche-toi de la table et choisis celui qui te plaît !'], { speaker: 'Prof. Saule' });
+      await ui.say([`Ah, ${st.name} ! Te voilà enfin.`, 'J\'étudie les Pokémon d\'Odyssée depuis trente ans. Et aujourd\'hui, j\'ai besoin de jeunes dresseurs pour m\'aider.', 'Sur la table, il y a trois coffrets : Plante, Feu et Eau.', 'Dans chacun, trois Poké Balls : trois Pokémon attendent un partenaire : un d\'ici, d\'Odyssée, et deux venus de régions lointaines, Kanto et Johto.', 'Approche-toi de la table et choisis celui qui te plaît !'], { speaker: 'Prof. Saule' });
       const rival = g.npcs.find((q) => q.id === 'rival-lab');
       if (rival) { rival.dir = 'up'; await ui.say('Hé ! T\'en as mis du temps ! Allez, choisis vite, je prendrai après toi.', { speaker: RIVAL_NAME }); rival.dir = 'left'; }
       return true;
     }
-    if (!st.flags.starter) { await ui.say('Les trois Poké Balls sont sur la table. Approche-toi et choisis !', { speaker: 'Prof. Saule' }); return true; }
+    if (!st.flags.starter) { await ui.say('Les trois coffrets sont sur la table. Approche-toi et choisis !', { speaker: 'Prof. Saule' }); return true; }
     if (await purify(g)) return true;
     if (g.eclipseOn()) { await ui.say(['Cette nuit violette... C\'est l\'œuvre de la Team Éclipse, n\'est-ce pas ?', 'Si Lugia se réveille avec un cœur fermé, la nuit ne finira jamais.', 'La voyante de Mirage connaît les vieilles légendes de la mer. Va la voir !'], { speaker: 'Prof. Saule' }); return true; }
     const LEG = (g.world.legends || []).map((L) => L.id), seen = LEG.filter((k) => st.flags['L:' + k]).length, caught = LEG.filter((k) => st.flags['L:' + k] === 'caught').length;
@@ -204,7 +202,7 @@ export async function runNpcScript(g, name, n) {
     else if (st.flags.rivalB1) lines.push(`Tu as croisé ${B.name} ? ${B.il === 'il' ? 'Il' : 'Elle'} a toujours eu la tête dure... comme sa grand-mère.`);
     if (seen) lines.push(`Tu as déjà rencontré ${seen} Pokémon légendaire${seen > 1 ? 's' : ''}${caught ? `, et tu en as capturé ${caught}` : ''} !`, caught >= 10 ? 'Presque toutes les légendes d\'Odyssée sont dans ton équipe ou ton PC. Odyssor lui-même doit t\'observer.' : 'Les anciens disent que les légendaires ne choisissent que les dresseurs au cœur sincère.');
     else lines.push('Chaque Pokémon que tu rencontreras remplira ton Pokédex.', 'On raconte que des Pokémon légendaires dorment sur les îles de l\'Est. Le capitaine de l\'Embarcadère pourra t\'y emmener.');
-    lines.push(g.badgeCount() >= 15 ? 'Il ne te reste que la Ligue Céleste. Je suis fier de toi.' : st.badges[7] ? 'Les trois frères sont tombés ! Au-delà du Pont de l\'Austral, au sud de Bourg-Aube, sept Champions t\'attendent dans les Terres du Sud.' : 'Les cinq Champions du continent t\'attendent, puis les trois frères de l\'archipel, et enfin les sept Champions des Terres du Sud. Et au bout du chemin : la Ligue Céleste !');
+    lines.push(st.flags.champion ? 'Maître de la Ligue Céleste… Quel chemin parcouru depuis notre labo ! Le Parc des Légendes, la Tour de Combat et les îles lointaines n\'attendent plus que toi.' : g.badgeCount() >= 15 ? 'Il ne te reste que la Ligue Céleste. Je suis fier de toi.' : st.badges[7] ? 'Les trois frères sont tombés ! Au-delà du Pont de l\'Austral, au sud de Bourg-Aube, sept Champions t\'attendent dans les Terres du Sud.' : 'Les cinq Champions du continent t\'attendent, puis les trois frères de l\'archipel, et enfin les sept Champions des Terres du Sud. Et au bout du chemin : la Ligue Céleste !');
     await ui.say(lines, { speaker: 'Prof. Saule' });
     return true;
   }
@@ -222,10 +220,10 @@ export async function runNpcScript(g, name, n) {
   if (name === 'ferry') { await g.ferry(n); return true; }
   if (name === 'gsBall') {
     const sp = 'Vieille dame';
-    if (st.flags.gsGiven) { await ui.say(st.flags['L:celebi'] === 'caught' ? ['Tu as vu Celebi ? Oh... Alors la légende était vraie.', 'Prends bien soin de lui, mon petit.'] : ['L\'autel est dans le Bois Murmure, un peu à l\'écart du sentier.', 'Pose la GS Ball dans le creux... et sois patient.'], { speaker: sp }); return true; }
-    if (g.badgeCount() < 1) { await ui.say(['Quand j\'étais jeune, j\'ai trouvé une étrange Poké Ball dorée dans le Bois Murmure.', 'Reviens me voir quand tu auras le badge d\'Hector. Je te raconterai.'], { speaker: sp }); return true; }
+    if (st.flags.gsGiven) { await ui.say(st.flags['L:celebi'] === 'caught' ? ['Tu as vu Celebi ? Oh... Alors la légende était vraie.', `Prends bien soin de lui, ${st.gender === 'f' ? 'ma petite' : 'mon petit'}.`] : ['L\'autel est dans le Bois Murmure, un peu à l\'écart du sentier.', 'Pose la GS Ball dans le creux... et sois patient.'], { speaker: sp }); return true; }
+    if (g.badgeCount() < 3) { await ui.say(['Quand j\'étais jeune, j\'ai trouvé une étrange Poké Ball dorée dans le Bois Murmure.', 'Reviens me voir quand tu auras trois badges. Le gardien de la forêt ne se montre qu\'aux dresseurs aguerris.'], { speaker: sp }); return true; }
     st.flags.gsGiven = true; g.give('gs-ball'); g.sound.sfx('item');
-    await ui.say(['Le badge d\'Hector ! Tu es un vrai dresseur, maintenant.', 'Tiens, prends cette Poké Ball dorée. Je l\'ai trouvée près d\'un vieil autel du Bois Murmure.'], { speaker: sp });
+    await ui.say([`Trois badges ! Tu es devenu${st.gender === 'f' ? 'e une vraie dresseuse' : ' un vrai dresseur'}, maintenant.`, 'Tiens, prends cette Poké Ball dorée. Je l\'ai trouvée près d\'un vieil autel du Bois Murmure.'], { speaker: sp });
     await ui.say(formatObtainItem(st.name, 'gs-ball', 1));
     await ui.say('On dit que le gardien de la forêt, un petit être qui voyage dans le temps, attend qu\'on la lui rapporte...', { speaker: sp });
     return true;
@@ -248,7 +246,7 @@ export async function runNpcScript(g, name, n) {
     if (f.plumeArgent) { await ui.say(f['L:lugia'] === 'caught' ? 'Lugia... Tu l\'as vu de tes propres yeux. Moi, j\'ai attendu toute ma vie.' : ['La Grotte des Tourbillons est à l\'est du village.', 'Avec la Plume Argentée, les courants te laisseront passer jusqu\'à Lugia.'], { speaker: sp }); return true; }
     if (f['L:articuno']) {
       f.plumeArgent = true; if (!st.bag['plume-argent']) g.give('plume-argent'); g.sound.sfx('item');
-      await ui.say(['Tu as affronté Artikodin sur la Cime Givrée ? Alors tu es prêt.', 'Prends cette plume. Je l\'ai trouvée sur la plage, il y a quarante ans. Elle vient de Lugia, le gardien des mers.'], { speaker: sp });
+      await ui.say([`Tu as affronté Artikodin sur la Cime Givrée ? Alors tu es prêt${st.gender === 'f' ? 'e' : ''}.`, 'Prends cette plume. Je l\'ai trouvée sur la plage, il y a quarante ans. Elle vient de Lugia, le gardien des mers.'], { speaker: sp });
       await ui.say(formatObtainItem(st.name, 'plume-argent', 1));
       await ui.say('Le pêcheur qui garde la Grotte des Tourbillons te laissera entrer.', { speaker: sp });
       g.refreshGates();

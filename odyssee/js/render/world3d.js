@@ -1,8 +1,10 @@
 // odyssee/js/render/world3d.js — rendu « fausse 3D » façon DS : sol en tuiles, bâtiments en volume,
 // arbres / herbes / personnages en sprites verticaux, caméra inclinée en perspective étroite, rendu basse résolution.
 import * as THREE from 'three';
+import { IleFaille } from './iles-faille.js';
+import { Portail } from './portails.js';
 import { T, walkable } from '../world/tiles.js';
-import { styleMur } from './murs-tex.js';
+import { styleMur, FENETRES_ARENE } from './murs-tex.js';
 import { pente, ravin, mont } from '../world/relief.js';
 import { sensPont } from '../world/ponts.js';
 import { buildAtlas, buildAnimAtlas, buildSprites, applySpriteImages, facade, sideWall, roofTex, roofColors, kitColor, PAL, SOL16 } from './textures.js';
@@ -18,12 +20,17 @@ import { styleInterieur } from './interieurs.js';
 import { teinteHeure, nuitHeure, VITRE_NUIT, Lumieres } from './lumieres.js';
 import { choisirModele, geometriesModele, couleurBase, EMPRISES, materiauTerrasse } from './bati-jeu.js';
 import { variantesArbres, variante, miroir, teinte } from './arbres.js';
+import { matBiome, carteBiomes } from './biomes-pack.js';
+import { BIOMES, biomeEn, matiere, essence, bruitBiome } from '../world/biomes.js';
 import { dessinHerbe, imageHerbe, NIMAGES, MARGE as HERBE_M, HAUTEUR as HERBE_H } from './herbes.js';
 import { Relief3D, relief3dActif, matParoi, matFacettes, facettesActives, matPente, matsPente, LV as R3LV } from './relief3d.js';
 import { setRelief3dSol, setReliefHGSSSol } from './solgen.js';
 import { ReliefHGSS, reliefHGSSActif } from './falaises.js';
+import { ReliefArene } from './arenes-relief.js';
 
 export const EL = 55 * Math.PI / 180, FOV = 13;
+/** hauteur du monde qui décale un point d'une case à l'écran (les hauteurs des arènes en relief sont dans cette unité) */
+const CASE_ECRAN = Math.tan(EL);
 
 // Une tuile fait 16 × 16 pixels à l'écran (la projection est resserrée en largeur pour que les tuiles soient carrées,
 // comme sur DS) ; un pixel de sprite vaut un pixel d'écran : WPX en largeur, HPX en hauteur (unités du monde).
@@ -120,11 +127,41 @@ function profondeurGrille(mat, b) {
   mat.customProgramCacheKey = () => 'profondeurGrille';
   return mat;
 }
-const DECALS = new Set(['fleche', 'vent', 'courant', 'dalle', 'tp', 'socle', 'pollen', 'alveole', 'interrupteur', 'estrade', 'tapis']);
+/** pack Noir & Blanc : une seule image d'arène ; celles de Voltacité, Floralia, Mirage, des trois frères de l'archipel
+ *  (Port-Granit, Cendrelune, Fort-Écaille) et des sept villes du Sud prennent la teinte de leur type : on garde la lumière de chaque pixel coloré,
+ *  seule sa teinte change (gris et blancs intacts). [teinte en degrés, saturation ×, lumière ×] : la roche est brunie
+ *  (moins saturée, plus sombre), le dragon assombri */
+const TEINTES_ARENE = {
+  electric: [48], grass: [115], psychic: [282], rock: [28, 0.5, 0.88], fire: [6, 1.1, 1], dragon: [246, 0.9, 0.82],
+  // les sept arènes des Terres du Sud : ivoire doré de la Salle des Marchés, bleu ciel des Hauteurs, violet sombre du Marais,
+  // sable vif des Dunes, gris bleuté de la Fonderie, rose du Jardin de Cristal, violet presque noir de l'Abîme
+  normal: [44, 0.38, 1.05], flying: [205, 0.85, 1.08], poison: [294, 0.7, 0.72], ground: [38, 0.92, 1], steel: [212, 0.22, 0.9], fairy: [328, 0.8, 1.1], dark: [262, 0.5, 0.55],
+};
+const _arenesTeintees = new Map();
+function areneTeintee(im, type) {
+  const k = type + ':' + im.width; if (_arenesTeintees.has(k)) return _arenesTeintees.get(k);
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const [deg, ks = 1, kl = 1] = TEINTES_ARENE[type];
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data, h = deg / 360;
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue;
+    const r = p[i] / 255, g = p[i + 1] / 255, bl = p[i + 2] / 255, mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), l0 = (mx + mn) / 2, ch = mx - mn;
+    if (ch < 0.12) continue;
+    const s = Math.min(1, ch / (1 - Math.abs(2 * l0 - 1)) * ks), l = l0 * kl;
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s, pp = 2 * l - q;
+    const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? pp + (q - pp) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? pp + (q - pp) * (2 / 3 - t) * 6 : pp; };
+    p[i] = f(h + 1 / 3) * 255; p[i + 1] = f(h) * 255; p[i + 2] = f(h - 1 / 3) * 255;
+  }
+  x.putImageData(d, 0, 0); _arenesTeintees.set(k, c); return c;
+}
+/** estrade du Champion propre à chaque arène (render/arenes-tex.js : dec_estrade_<nom>) */
+const ESTRADES = { electric: 'elec', psychic: 'psy' };
+const DECALS = new Set(['fleche', 'vent', 'courant', 'dalle', 'tp', 'socle', 'pollen', 'alveole', 'interrupteur', 'estrade', 'tapis', 'cable_sol', 'bande_danger', 'rune', 'rigole']);
 const AVANCE_PERSO = 0.38;
 const WIDE_DECO = new Set(['healer', 'sofa', 'bench', 'startertable', 'fireplace', 'rug']);
 /** décor du dehors posé avec une ombre au sol (leur ombre violette, dessinée dans le sprite, a été retirée) */
-const OMBRE_DECO = new Set(['banc', 'parasol', 'tonneau', 'caisse', 'caisses', 'panneau_bois', 'borne', 'lanterne', 'stele', 'palm', 'cactus', 'cactus2', 'cerisier', 'erable', 'arbre_automne', 'deadtree', 'gargouille', 'rocher_grand', 'statue_dragon', 'colonne']);
+const OMBRE_DECO = new Set(['banc', 'parasol', 'tonneau', 'caisse', 'caisses', 'panneau_bois', 'borne', 'lanterne', 'stele', 'palm', 'cactus', 'cactus2', 'cerisier', 'erable', 'arbre_automne', 'deadtree', 'gargouille', 'rocher_grand', 'statue_dragon', 'colonne', 'four_fonderie', 'creuset', 'enclume', 'etabli', 'lingots', 'bac_trempe', 'portant', 'mannequin_mode', 'cabine']);
 /** avance : le sprite est rangé comme s'il se tenait `avance` case plus au sud (personnages : leurs pieds passent devant
  *  le perron, les marches et le socle du bâtiment qui dépassent sur leur case, sans changer l'ordre entre personnages) */
 /** dessin d'un bâtiment du pack en trois bandes verticales (débord gauche, emprise, débord droit), une seule image :
@@ -443,7 +480,7 @@ function fenetresInterieur(m, decoAt) {
 /** teinte du ciel selon la météo (multiplie la teinte de l'heure, en lumière linéaire) */
 const METEO_TEINTE = { rain: [0.48, 0.53, 0.68], hail: [0.74, 0.78, 0.9], sun: [1.1, 1.03, 0.88], sandstorm: [0.95, 0.72, 0.46], ash: [0.72, 0.68, 0.64] };
 /** décor qui éclaire la nuit : [hauteur du halo (part de la hauteur du sprite), taille de la lumière, feu qui vacille] */
-const LUMIERES_DECO = { lamp: [0.82, 1, false], lampe_mine: [0.8, 0.9, false], lanterne: [0.55, 0.7, false], brasero: [0.45, 1.25, true] };
+const LUMIERES_DECO = { lamp: [0.82, 1, false], lampe_mine: [0.8, 0.9, false], lanterne: [0.55, 0.7, false], brasero: [0.45, 1.25, true], four_fonderie: [0.35, 1.5, true], creuset: [0.75, 0.9, true] };
 const VOISINS_AUTOMNE = [[-4, 0], [4, 0], [0, -4], [0, 4], [-2, -2], [2, -2], [-2, 2], [2, 2], [-2, 0], [2, 0], [0, -2], [0, 2]];
 /** accumulateur de géométrie (quads indexés) */
 class Geo {
@@ -509,7 +546,7 @@ function box(G, x0, z0, x1, z1, h, front, top, side = front, o = {}) {
   if (o.south !== false) G.quad([x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1], front[0], front[1], front[2], front[3], 1);
   if (o.east !== false) G.quad([x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1], side[0], side[1], side[2], side[3], 0.78);
   if (o.west !== false) G.quad([x0, 0, z0], [x0, 0, z1], [x0, h, z1], [x0, h, z0], side[0], side[1], side[2], side[3], 0.78);
-  if (top) G.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], top[0], top[1], top[2], top[3], 1);
+  if (top) G.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], top[0], top[1], top[2], top[3], o.dessus ?? 1);
 }
 
 /** pièce de hautes herbes d'une case selon ses voisins (bords, coins, coins rentrants, sinon une des trois pleines) */
@@ -597,6 +634,8 @@ export class WorldView {
       chars: screenSprite(new THREE.MeshBasicMaterial({ map: this.texC, alphaTest: 0.5, side: THREE.DoubleSide }), AVANCE_PERSO),
       // sprites isolés (objets, bulle « ! », herbes qui bougent) : pas de couleurs de sommets
       actorSprite: screenSprite(new THREE.MeshBasicMaterial({ map: this.texS, alphaTest: 0.5, side: THREE.DoubleSide })),
+      // herbe haute redessinée devant un personnage (avec un pack, aux couleurs du biome)
+      cover: screenSprite(new THREE.MeshBasicMaterial({ map: this.texS, alphaTest: 0.5, side: THREE.DoubleSide })),
       // sprite couché au sol (sillage du surf)
       flatSprite: new THREE.MeshBasicMaterial({ map: this.texS, alphaTest: 0.5, side: THREE.DoubleSide }),
       // ombres au sol : dessinées à la densité de l'écran, une seule couche là où elles se croisent (ombres.js)
@@ -604,9 +643,13 @@ export class WorldView {
       walls: mk(this.texA),
       // pièces de transition des sols (terrain du bas transparent)
       overlay: mk(this.texA, { alphaTest: 0.5 }),
+      // décalques translucides (ombre des murs intérieurs, cire ouverte de la Ruche) : l'alphaTest les jetterait
+      voile: mk(this.texA, { transparent: true, depthWrite: false }),
       // décor animé posé sur l'eau (tourbillons)
       animOver: mk(this.texN, { alphaTest: 0.5 }),
     };
+    if (art.packDecor) for (const k of ['ground', 'anim', 'overlay', 'animOver', 'cover']) matBiome(this.mat[k]);   // pack de graphismes : les biomes reteignent ses tuiles
+    this.biomesPack = !!art.packDecor;
     this.tinted = Object.values(this.mat);
     this.glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const g = x.createRadialGradient(16, 16, 1, 16, 16, 16); g.addColorStop(0, 'rgba(255,240,180,0.9)'); g.addColorStop(0.4, 'rgba(255,210,120,0.35)'); g.addColorStop(1, 'rgba(255,200,100,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return tex(c); })();
     this.matGlow = new THREE.MeshBasicMaterial({ map: this.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -655,13 +698,17 @@ export class WorldView {
     this.chunks = new Map(); this.glows = new THREE.Group(); this.root.add(this.glows);
     this.ambiance.vider(this.root); this.tournants = new Set();
     this.sol.setMap(map);
+    if (this.biomesPack) carteBiomes(map);
     this.r3d = this.r3dOn && (map.outdoor || (this.r3dHGSS && map.floor === 'cave')) && this.sol.couvre(map) ? (this.r3dHGSS ? new ReliefHGSS(map, { biome: caveBiome(map) }) : new Relief3D(map)) : null;
     if (this.r3d && !this.r3dHGSS && !this.tinted.includes(matParoi())) this.tinted.push(matParoi(), matFacettes());
     for (const e of this.herbes?.values() || []) e.tex?.dispose(); this.herbes = new Map();   // herbes de devant (herbes.js)
     this.decoAt = new Map(); for (const d of map.deco) this.decoAt.set(d.x + ',' + d.y, d);
     // arènes dessinées : tous les décors d'une case, dans l'ordre où ils ont été posés
     this.decosAt = new Map(); if (map.etat) for (const d of map.deco) (this.decosAt.get(d.x + ',' + d.y) || this.decosAt.set(d.x + ',' + d.y, []).get(d.x + ',' + d.y)).push(d);
-    this.tiers = map.outdoor ? null : caveTiers(map); this.biome = caveBiome(map);
+    // arène dessinée : son relief (estrade, lave en contrebas, fosses, gouffre), lu dans l'état des cases ; ?arenesplates
+    // remet le rendu à plat pour comparer
+    { const R = map.etat && !(typeof location !== 'undefined' && /[?&]arenesplates/.test(location.search)) ? new ReliefArene(map, this.decosAt) : null; this.relA = R && R.utile() ? R : null; }
+    this.tiers = map.outdoor || map.faille ? null : caveTiers(map); this.biome = caveBiome(map);
     this.int = styleInterieur(map);   // maison : murs et sol assortis à sa ville (interieurs.js)
     if (this.int && !this.A.cells[`int_${this.int}_haut`]) this.int = null;
     this.fenetresInt = this.int ? fenetresInterieur(map, this.decoAt) : null;
@@ -670,7 +717,20 @@ export class WorldView {
     const anciens = typeof location !== 'undefined' && /[?&]anciensmurs/.test(location.search);   // comparaison avant / après
     this.murStyle = sm && !anciens && this.A?.cells?.['murh_' + sm] ? sm : null;
     this.fenetres = new Set();
-    if (this.murStyle && map.w > 6 && !(this.murStyle === 'center' && this.A?.cells?.clounge)) {
+    // une carte peut imposer les colonnes de ses fenêtres (les deux fresques du Musée des Dragons, côte à côte)
+    if (this.murStyle && Array.isArray(map.fenetresMur)) for (const x of map.fenetresMur) this.fenetres.add(x);
+    else if (this.murStyle && map.planArene) {
+      // arène dessinée : son mur du fond n'a qu'une rangée. Les arènes du Sud y ont leurs fenêtres (écrans des cours, ciel,
+      // verrières…), posées par paires de part et d'autre de l'estrade, là où rien ne s'adosse au mur
+      if (FENETRES_ARENE.has(this.murStyle)) {
+        const libre = (x) => map.get(x, 0) === T.WALL && walkable(map.get(x, 1)) && !map.deco.some((d) => d.x === x && d.y === 1);
+        for (let x = 2; x < (map.w >> 1) - 1 && this.fenetres.size < 4; x++) {
+          const x2 = map.w - 1 - x;
+          if (libre(x) && libre(x2) && [...this.fenetres].every((f) => Math.abs(f - x) >= 4)) { this.fenetres.add(x); this.fenetres.add(x2); }
+        }
+      }
+    }
+    else if (this.murStyle && map.w > 6 && !(this.murStyle === 'center' && this.A?.cells?.clounge)) {
       // fenêtres sur le haut du mur du fond, là où rien ne s'adosse au mur
       const libres = []; for (let x = 2; x < map.w - 2; x++) if (map.get(x, 1) === T.WALL && map.get(x, 2) === T.FLOOR && !map.deco.some((d) => d.x === x && d.y === 2)) libres.push(x);
       const n = map.w >= 12 ? 3 : 2;
@@ -704,6 +764,7 @@ export class WorldView {
     this.buildSorties();
     this.buildWindowsGroup();
     this.lastChunk = null; this.aBatir = null;
+    this.ile = map.faille ? new IleFaille(this, map) : null;   // île d'une faille : sa roche, ses ponts, son vide
   }
 
   groundCell(x, y) {
@@ -718,7 +779,8 @@ export class WorldView {
     const hasNbr4 = (ax, ay, pred) => [groundAt(ax + 1, ay), groundAt(ax - 1, ay), groundAt(ax, ay + 1), groundAt(ax, ay - 1)].some(pred);
     const snowEdge = m.outdoor && !rawZone?.theme && [m.zoneAt(x + 5, y), m.zoneAt(x - 5, y), m.zoneAt(x, y + 5), m.zoneAt(x, y - 5)].some((z) => z?.theme === 'snow') && (t === T.PINE || hasNbr8(x, y, (q) => q === T.SNOW));
     const theme = rawZone?.theme || (snowEdge ? 'snow' : undefined);
-    const grassKey = theme === 'volcanic' ? 'ash' + (v < 0.5 ? 0 : 1) : theme === 'snow' ? 'snow' + (v < 0.5 ? 0 : 1) : g4();
+    const nbio = m.outdoor ? biomeEn(m, x, y) : 0, mat = nbio && !theme || theme === 'forest' || theme === 'montagne' ? matiere(nbio, x, y) : null;   // biome : neige, cendre ou sable mêlés à l'herbe
+    const grassKey = this.biomesPack && nbio && (mat === 'neige' || mat === 'cendre') && !theme ? g4() : mat === 'neige' ? 'snow' + (v < 0.5 ? 0 : 1) : mat === 'cendre' ? 'ash' + (v < 0.5 ? 0 : 1) : mat === 'sable' && A.q_sand_f ? g4() : theme === 'volcanic' ? 'ash' + (v < 0.5 ? 0 : 1) : theme === 'snow' ? 'snow' + (v < 0.5 ? 0 : 1) : g4();
     const sandFull = A.q_sand_f || A.sand15 || A.sand0;
     const desertCell = !!(sandFull && m.outdoor && desertAt(x, y) && !hasNbr4(x, y, (q) => q === T.GRASS || q === T.TALL));
     const sandFlower = (ax, ay) => {
@@ -729,6 +791,8 @@ export class WorldView {
     };
     // pack de graphismes : un terrain en cinq tuiles (q_<nom>_<état>) posé par quarts sur l'herbe, selon les huit voisins
     // (coin sortant, bord, coin rentrant, plein) ; eau = planche animée
+    // case de sable pour les raccords : sable, ou herbe (hautes herbes comprises) dont la matière est du sable
+    const sableEn = (q, ax, ay) => q === T.SAND || ((q === T.GRASS || q === T.TALL) && matiere(biomeEn(m, ax, ay), ax, ay) === 'sable');
     const quarts = (nom, same, eau) => {
       const C = eau ? this.N.cells : A, s = (dx, dy) => same(groundAt(x + dx, y + dy), x + dx, y + dy), q = [];
       let pleins = 0;
@@ -780,12 +844,18 @@ export class WorldView {
       if (tt === T.TALL && A.hautes_herbes0) return { c: A['hautes_herbes' + (v < 0.5 ? 0 : 1)] };
     }
     switch (tt) {
-      case T.GRASS: case T.FENCE: return { c: A[grassKey] };
+      case T.GRASS: case T.FENCE:
+        // une plaque de sable dans l'herbe (pack) : ses bords et ses coins, comme un chemin
+        if (mat === 'sable' && A.q_sand_f && tt === T.GRASS) return quarts('sand', sableEn);
+        return { c: A[grassKey] };
       case T.ROCK: case T.BUSH: case T.CUT: return { c: desertCell ? sandFull : A[grassKey] };
       case T.SMASH: case T.BOULDER: return { c: m.outdoor ? (desertCell ? sandFull : A[grassKey]) : A['cave' + (v < 0.5 ? 0 : 1)] };
       // hautes herbes : un tapis dessiné au sol, comme sur DS (les jambes de qui s'y tient sont cachées par view.cover)
       case T.TALL: case T.DARKTALL: {
-        if (A.q_tall0 && theme !== 'snow') return { c: A[grassKey], ov: A[(tt === T.DARKTALL ? 'q_darktall' : 'q_tall') + (v < 0.5 ? 0 : 1)] };
+        const touffe = A[(tt === T.DARKTALL ? 'q_darktall' : 'q_tall') + (v < 0.5 ? 0 : 1)];
+        // sur une plaque de sable (canyon, savane, désert) : la touffe pousse sur le sable, pas sur un carré d'herbe
+        if (A.q_tall0 && theme !== 'snow' && mat === 'sable' && A.q_sand_f) return { ...quarts('sand', sableEn), ov: touffe };
+        if (A.q_tall0 && theme !== 'snow') return { c: A[grassKey], ov: touffe };
         // tileset : nappe d'herbe avec ses bords et ses coins arrondis (pièce choisie selon les voisins)
         const hk = 'h_' + (tt === T.DARKTALL ? 'bois' : theme === 'snow' ? 'neige' : 'prairie') + '_' + herbePiece(m, x, y, tt, v);
         if (A[hk]) return { c: A[hk] };
@@ -794,7 +864,8 @@ export class WorldView {
       }
       case T.TREE: case T.PINE: return { c: theme === 'volcanic' ? A.ash1 : theme === 'snow' ? A.snow1 : desertCell ? sandFull : pg ? A[g4()] : A['forest' + (v < 0.5 ? 0 : 1)] };
       // (Noir & Blanc : contre la roche d'une montagne, le sentier va jusqu'au pied du rocher, sans bordure d'herbe)
-      case T.PATH: if (A.q_path_f) return quarts('path', A.nbr && m.outdoor ? (q) => isPathQ(q) || q === T.CAVEWALL || q === T.CLIFF : isPathQ);
+      case T.PATH: if (A.q_pave_f && BIOMES[nbio]?.voie === 'pave') return quarts('pave', isPathQ);
+        if (A.q_path_f) return quarts('path', A.nbr && m.outdoor ? (q) => isPathQ(q) || q === T.CAVEWALL || q === T.CLIFF : isPathQ);
         return { c: A['path' + edge(isPathish)] };
       case T.PAVE: if (A.q_pave_f) return quarts('pave', (q, ax, ay) => isPaveQ(q, ax, ay));
         return { c: A['pave' + edge((q) => isPathish(q))] };
@@ -834,7 +905,7 @@ export class WorldView {
       case T.LEDGE: return { c: A.ledge }; case T.LEDGE_E: return { c: A.ledgeE }; case T.LEDGE_W: return { c: A.ledgeW };
       case T.CAVEWALL: if (m.outdoor) {
         if (sandFull && (desertCell || (hasNbr4(x, y, (g) => g === T.SAND) && !hasNbr8(x, y, (g) => g === T.GRASS || g === T.TREE || g === T.PINE || (g === T.FLOWER && !sandFlower(x, y)))))) return { c: sandFull };
-        if (theme === 'volcanic' && this.N.cells.lava && hasNbr4(x, y, (g) => g === T.LAVA) && !hasNbr4(x, y, (g) => g === T.ASH || g === T.PATH || g === T.CAVE || T.STAIRS)) return { anim: this.N.cells.lava };
+        if (theme === 'volcanic' && this.N.cells.lava && hasNbr4(x, y, (g) => g === T.LAVA) && !hasNbr4(x, y, (g) => g === T.ASH || g === T.PATH || g === T.CAVE || g === T.STAIRS)) return { anim: this.N.cells.lava };
         // Noir & Blanc : sous la roche d'une montagne qui borde un sentier, le sentier (pas de liseré d'herbe autour du rocher)
         if (A.nbr && A.q_path_f && hasNbr8(x, y, (g) => g === T.PATH || g === T.STAIRS)) return { c: A.q_path_f };
         return { c: A[grassKey] };   // sous les montagnes du dehors
@@ -1117,7 +1188,13 @@ export class WorldView {
       pose((fin(-1) && !fin(1) ? 'nbf_mur_w' : fin(1) && !fin(-1) ? 'nbf_mur_e' : 'nbf_mur_c') + r);
       return true;
     }
-    if (t === T.STAIRS && (herbe(x, y) || !mont(m, x, y))) { if (A.stairs) pose('stairs', 0.0001); return true; }
+    if (t === T.STAIRS && (herbe(x, y) || !mont(m, x, y))) {
+      // des marches de flanc (on monte vers l'est ou l'ouest) : le dessin tourné d'un quart de tour
+      const autre = (dx, dy) => walkable(m.get(x + dx, y + dy)) && m.get(x + dx, y + dy) !== T.STAIRS && m.height(x + dx, y + dy) !== h;
+      if (A.stairs && (autre(1, 0) || autre(-1, 0)) && !autre(0, 1) && !autre(0, -1)) flatTourne(G, x, y, Y + 0.0001, A.stairs, 1, false);
+      else if (A.stairs) pose('stairs', 0.0001);
+      return true;
+    }
     if (h <= 0 || !plat(x, y)) {
       // à côté d'un plateau : la roche de son flanc descend sur cette case (côté du plateau) ; au pied, pas d'ombre
       if (mont(m, x, y)) return false;
@@ -1135,7 +1212,7 @@ export class WorldView {
     }
     // le bord du plateau : la lèvre d'herbe du kit sur l'herbe ; rien sur la roche (la paroi suffit)
     if (!herbe(x, y)) return true;
-    const bas = (dx, dy) => { const q = m.get(x + dx, y + dy); return q === T.CLIFF || q === T.STAIRS || (m.height(x + dx, y + dy) < h && q !== T.CAVEWALL); };
+    const bas = (dx, dy) => { const q = m.get(x + dx, y + dy); return q === T.CLIFF || (m.height(x + dx, y + dy) < h && q !== T.CAVEWALL && q !== T.STAIRS); };   // (pas de lèvre en travers des marches)
     const n = bas(0, -1), s = bas(0, 1), e = bas(1, 0), w = bas(-1, 0);
     if (n) pose(w ? 'nbf_nw' : e ? 'nbf_ne' : 'nbf_n', 0.0002);
     if (s) pose(w ? 'nbf_sw' : e ? 'nbf_se' : 'nbf_s', 0.0002);
@@ -1144,11 +1221,11 @@ export class WorldView {
     return true;
   }
   /** hauteur du sol à l'endroit (x, z) du monde : 0 sans le relief en 3D (?relief3d) */
-  hAt(x, z) { return this.r3d ? this.r3d.Hmarche(x, z) : 0; }
+  hAt(x, z) { return this.r3d ? this.r3d.Hmarche(x, z) : this.relA ? this.relA.marche(x, z) * CASE_ECRAN : 0; }
   r3dLV() { return this.r3d ? R3LV : 0; }
   r3dMats() {
     if (!this._r3dMats) {
-      const c = (m) => { const k = m.clone(); k.depthWrite = false; this.tinted.push(k); return k; };
+      const c = (m) => { const k = m.clone(); if (this.biomesPack) matBiome(k); k.depthWrite = false; this.tinted.push(k); return k; };
       this._r3dMats = { ground: c(this.mat.ground), anim: c(this.mat.anim), overlay: c(this.mat.overlay) };
     }
     return this._r3dMats;
@@ -1196,6 +1273,7 @@ export class WorldView {
   buildChunk(ci, cj) {
     const m = this.map, A = this.A.cells, S = this.S.rects;
     const G = new Geo(), N = new Geo(), P = new Geo(), Wl = new Geo(), Sh = new Geo(), O0 = new Geo(), NO = new Geo(), PB = new Geo();
+    const TR = this._TR = new Geo();   // décalques translucides (ombre des murs, cire ouverte) : mélangés, pas découpés
     const r3d = this.r3d;
     const base = m.base || m;
     const glows = [];
@@ -1204,11 +1282,13 @@ export class WorldView {
     const yEnd = m.ext ? y0 + CH : Math.min(m.h, y0 + CH), xEnd = m.ext ? x0 + CH : Math.min(m.w, x0 + CH);
     for (let y = y0; y < yEnd; y++) for (let x = x0; x < xEnd; x++) {
       const t = m.get(x, y), g = this.groundCell(x, y), v = hash(x + 7, y + 3);
-      if (g.c) flat(G, x, y, x + 1, y + 1, 0, g.c, g.shade);
-      if (g.anim) flat(N, x, y, x + 1, y + 1, 0, g.anim);
-      if (g.ovAnim) flat(NO, x, y, x + 1, y + 1, 0.002, g.ovAnim);
-      if (g.q) for (let i = 0; i < 4; i++) { const qx = i & 1, qy = i >> 1; flat(g.qEau ? NO : O0, x + qx / 2, y + qy / 2, x + (qx + 1) / 2, y + (qy + 1) / 2, 0.003, g.q[i]); }
-      if (g.ov) flat(O0, x, y, x + 1, y + 1, 0.003, g.ov);
+      // arène en relief : le dessus de la case à sa hauteur, ses parois vers les voisines plus basses
+      const yb = this.relA ? this.reliefCase(G, x, y) : 0;
+      if (g.c) flat(G, x, y, x + 1, y + 1, yb, g.c, g.shade);
+      if (g.anim) flat(N, x, y, x + 1, y + 1, yb, g.anim);
+      if (g.ovAnim) flat(NO, x, y, x + 1, y + 1, yb + 0.002, g.ovAnim);
+      if (g.q) for (let i = 0; i < 4; i++) { const qx = i & 1, qy = i >> 1; flat(g.qEau ? NO : O0, x + qx / 2, y + qy / 2, x + (qx + 1) / 2, y + (qy + 1) / 2, yb + 0.003, g.q[i]); }
+      if (g.ov) flat(O0, x, y, x + 1, y + 1, yb + 0.003, g.ov);
       if (g.bridge && !this.sol.couvre()) flat(G, x - 0.02, y, x + 1.02, y + 1, 0.012, g.bridge);   // le sol généré dessine ses pontons
       if (g.passerelle) flat(r3d ? PB : G, x, y, x + 1, y + 1, 0.012 + (r3d ? r3d.Hmarche(x + 0.5, y + 0.5) : 0), g.passerelle);
       // détails de l'herbe (touffes, trèfles, cailloux, fleurettes…) : une case d'herbe sur six environ, jamais deux
@@ -1247,10 +1327,17 @@ export class WorldView {
           // automne : érables et feuillus roux ; deux pins sur trois prennent aussi leurs couleurs (un tiers de résineux
           // reste vert sombre, comme dans une forêt japonaise en momiji)
           else if (S.automne0 && (theme === 'automne' || m.outdoor) && hash(x * 13 + 5, y * 11 + 7) < this.partAutomne(x, y, theme, t)) { const a = 'automne' + Math.floor(hash(x * 7 + 3, y * 3 + 9) * 6); if (S[a]) key = a; }
+          // biome de la route : ses essences, par bosquets ; au bord, celles des deux biomes se mêlent
+          const bio = m.outdoor ? BIOMES[biomeEn(m, Math.round(x + (hash(x * 17 + 2, y * 5 + 9) - 0.5) * 7), Math.round(y + (hash(x * 3 + 8, y * 19 + 1) - 0.5) * 7))] : null;
+          if (bio && theme !== 'volcanic' && theme !== 'automne') {
+            let e = essence(t === T.PINE && bio.pins || bio.arbres, Math.min(0.999, Math.max(0, (bruitBiome(x, y, 5, 77) - 0.15) / 0.7) * 0.6 + hash(x * 29 + 3, y * 31 + 7) * 0.4));
+            if (e === 'automne') e = 'automne' + Math.floor(hash(x * 7 + 3, y * 3 + 9) * 6);
+            if (S[e]) key = e;
+          }
           // un des dessins de l'essence (arbres.js), miroir et teinte tirés de la case
           if (!this.arbresUnis) key = variante(S, key, x, y);
           const r = S[key], cx = x + 0.5 + (v - 0.5) * 0.2, cz = y + 0.7;
-          billboard(P, cx, cz, SW(r), SH(r), r, 0, this.arbresUnis ? vb > 0.5 : miroir(x, y), this.arbresUnis ? 1 : teinte(x, y, key.startsWith('snowpine') || key.startsWith('deadtree')));
+          billboard(P, cx, cz, SW(r), SH(r), r, 0, this.arbresUnis ? vb > 0.5 : miroir(x, y), this.arbresUnis ? 1 : teinte(x, y, /^(snowpine|deadtree|b_)/.test(key)));
           this.ombreSol(Sh, cx - 0.75, cz - 0.3, cx + 0.75, cz + 0.3);
         }
       } else if (t === T.FENCE) {
@@ -1273,7 +1360,7 @@ export class WorldView {
           const r = vert ? (m.get(x, y - 1) === T.FENCE ? S.fence_v : S.fence_v0 || S.fence_v) : S.fence; billboard(P, x + 0.5, y + (vert ? 0.75 : 0.6), SW(r), SH(r), r);
         }
       }
-      else if (t === T.ROCK) { const r = S.rock; billboard(P, x + 0.5, y + 0.6, SW(r), SH(r), r); this.ombreSol(Sh, x + 0.05, y + 0.4, x + 0.95, y + 0.85); }
+      else if (t === T.ROCK) { const r = S.rock; billboard(P, x + 0.5, y + 0.6, SW(r), SH(r), r, 0, false, (m.outdoor && BIOMES[biomeEn(m, x, y)]?.pierre) || 1); this.ombreSol(Sh, x + 0.05, y + 0.4, x + 0.95, y + 0.85); }
       else if (t === T.BUSH) { const r = S[this.arbresUnis ? 'bush' : variante(S, 'bush', x, y)]; billboard(P, x + 0.5, y + 0.6, SW(r), SH(r), r, 0, !this.arbresUnis && miroir(x, y), this.arbresUnis ? 1 : teinte(x, y)); }
       else if (t === T.CUT) { const r = S.cuttree; billboard(P, x + 0.5, y + 0.62, SW(r), SH(r), r); this.ombreSol(Sh, x + 0.05, y + 0.4, x + 0.95, y + 0.85); }
       else if (t === T.BOULDER && m.bloc && S[m.bloc]) { const r = S[m.bloc]; billboard(P, x + 0.5, y + 0.66, SW(r) * 1.1, SH(r) * 1.1, r); this.ombreSol(Sh, x + 0.14, y + 0.5, x + 0.86, y + 0.86); }
@@ -1284,8 +1371,8 @@ export class WorldView {
         // mur du fond en volume ; murs latéraux et bas réduits à une bordure sombre, comme sur DS
         if (y <= 1 && this.int) this.murInterieur(Wl, x, y, wallH);
         else if (y <= 1) { const south = m.get(x, y + 1) !== T.WALL; box(Wl, x, y, x + 1, y + 1, wallH, A[m.wallStyle] || A.wall_in, A.walltop, A.walltop, { south, east: false, west: false }); }
-        // cloisons entre deux salles (m.cloisons : Arène de Sylvebourg) : face sud en volume, d'une case de haut
-        else if (m.cloisons && y < m.h - 1 && x > 0 && x < m.w - 1 && m.get(x, y + 1) !== T.WALL) box(Wl, x, y, x + 1, y + 1, Math.tan(EL), A[m.wallStyle] || A.wall_in, A.walltop, A.walltop, { south: true, east: m.get(x + 1, y) !== T.WALL, west: m.get(x - 1, y) !== T.WALL });
+        // cloisons entre deux salles (m.cloisons : Arènes) : volume complet (y compris pans verticaux)
+        else if (m.cloisons && y < m.h - 1 && x > 0 && x < m.w - 1) box(Wl, x, y, x + 1, y + 1, Math.tan(EL), A[m.wallStyle] || A.wall_in, A.walltop, A.walltop, { south: m.get(x, y + 1) !== T.WALL, east: m.get(x + 1, y) !== T.WALL, west: m.get(x - 1, y) !== T.WALL });
         else flat(Wl, x, y, x + 1, y + 1, 0.01, (this.int && A[`int_${this.int}_bord`]) || A.walltop);
       } else if (t === T.CAVEWALL) {
         // dehors (montagnes des entrées de grottes, bord du monde) : mêmes plateaux de roche que dans les grottes
@@ -1329,9 +1416,9 @@ export class WorldView {
       // décor posé (lampadaires, panneaux, meubles…)
       // ombre portée des murs sur le sol (intérieurs façon HGSS)
       if (this.murStyle && t !== T.WALL) {
-        if (m.get(x, y - 1) === T.WALL && y <= 2) flat(O0, x, y, x + 1, y + 1, 0.0042, A.ombre_n);
-        if (x === 1 && m.get(0, y) === T.WALL) flat(O0, x, y, x + 1, y + 1, 0.0041, A.ombre_o);
-        if (x === m.w - 2 && m.get(x + 1, y) === T.WALL) flat(O0, x, y, x + 1, y + 1, 0.0041, A.ombre_e);
+        if (m.get(x, y - 1) === T.WALL && y <= 2) flat(TR, x, y, x + 1, y + 1, yb + 0.0042, A.ombre_n);
+        if (x === 1 && m.get(0, y) === T.WALL) flat(TR, x, y, x + 1, y + 1, yb + 0.0041, A.ombre_o);
+        if (x === m.w - 2 && m.get(x + 1, y) === T.WALL) flat(TR, x, y, x + 1, y + 1, yb + 0.0041, A.ombre_e);
         // tapis des maisons, sous la table (3 × 2 cases au milieu de la pièce)
         if (this.murStyle.startsWith('in') && A['tapis_' + this.murStyle] && x === (m.w >> 1) - 1 && y === 4 && m.h >= 8) flat(O0, x, y, x + 3, y + 2, 0.0043, A['tapis_' + this.murStyle]);
       }
@@ -1360,10 +1447,12 @@ export class WorldView {
           const isCC = m.floor === 'center' && !d.top && (!d.front || d.front === 'counterfront') && A.ccounter && A.ccounterfront;
           // Boutique 5G (Noir & Blanc) : comptoir bleu-turquoise à façade argentée, caisse enregistreuse au bout du comptoir
           const isMC = m.floor === 'mart' && d.front === 'martfront' && A.mcounter && A.mcounterfront;
-          const cFront = isCC ? A.ccounterfront : isMC ? A.mcounterfront : (A[d.front] || A.counterfront), cTop = isCC ? A.ccounter : isMC ? A.mcounter : A.counter;
+          // d.top : un dessus propre (tapis de feutre des tables de jeu) ; d.pose : ce qui est posé dessus (roue, cartes, jetons)
+          const cFront = isCC ? A.ccounterfront : isMC ? A.mcounterfront : (A[d.front] || A.counterfront), cTop = isCC ? A.ccounter : isMC ? A.mcounter : (d.top && A['countertop_' + d.top]) || A.counter;
           box(Wl, x, y + 0.1, x + 1, y + 1, 0.75 * Math.tan(EL), cFront, cTop, cTop, { east: m.get(x + 1, y) !== T.BLOCK, west: m.get(x - 1, y) !== T.BLOCK });
           // capsule posée sur le comptoir (starters du labo)
           if (d.ball && S.itemball) { const r = S.itemball; billboard(P, x + 0.5, y + 0.55, SW(r), SH(r), r, 0.75 * Math.tan(EL) - 0.05); }
+          if (d.pose && S[d.pose]) { const r = S[d.pose]; billboard(P, x + 0.5, y + 0.72, SW(r), SH(r), r, 0.75 * Math.tan(EL) - 0.02); }
           if (isMC && S.mregister && m.get(x + 1, y) !== T.BLOCK) { const r = S.mregister; billboard(P, x + 0.5, y + 0.55, SW(r), SH(r), r, 0.75 * Math.tan(EL) - 0.05); }
         }
         // Boutique 5G : un présentoir blanc garni par rangée de rayons (dessiné une fois, centré sur la rangée)
@@ -1375,7 +1464,9 @@ export class WorldView {
           }
         }
         else if (d.k === 'shelf') box(Wl, x + 0.05, y + 0.2, x + 0.95, y + 0.95, 1.5 * Math.tan(EL), A.shelf, A.roof_flat, A.shelf);
-        else if (d.k === 'carpet' || d.k === 'exitlight') { /* sol */ }
+        // sortie d'une grotte : la lumière du jour qui entre, en flaque douce sur le sol devant l'ouverture
+        else if (d.k === 'exitlight') { if (A.dec_exitlight && !m.donjon) flat(TR, x - 0.75, y - 1.25, x + 1.75, y + 1, 0.0058, A.dec_exitlight); }
+        else if (d.k === 'carpet') { /* sol */ }
         else if (d.k === 'lianes' && m.get(x, y) !== T.BLOCK) { /* portail de lianes ouvert */ }
         else if (d.allume && S[d.k + '_on'] && m.get(d.allume[0], d.allume[1]) === T.BOULDER) { const r = S[d.k + '_on']; billboard(P, x + 0.5, y + 0.6, SW(r), SH(r), r); }
         else if (S[d.k]) {
@@ -1393,7 +1484,7 @@ export class WorldView {
     if (SOL16 && m.outdoor) this.wangChunk(O, x0, y0);
     // relief en 3D : tout ce qui est posé suit le sol (l'ancien sol passe juste dessous du sol généré)
     if (r3d) {
-      for (const q of [G, N, O]) this.r3dLift(q, -0.03); for (const q of [O0, NO, P, Wl]) this.r3dLift(q, 0);
+      for (const q of [G, N, O]) this.r3dLift(q, -0.03); for (const q of [O0, TR, NO, P, Wl]) this.r3dLift(q, 0);
       // ombres au sol : posées à plat sous l'arbre (au haut de sa case), et pas d'ombre sur une paroi
       for (let v = 0; v < Sh.n; v += 4) {
         const cx = (Sh.p[v * 3] + Sh.p[v * 3 + 6]) / 2, cz = (Sh.p[v * 3 + 2] + Sh.p[v * 3 + 8]) / 2;
@@ -1407,7 +1498,7 @@ export class WorldView {
     const sous = this.sol.couvre() ? -3 : 0;
     // relief en 3D : l'ancien sol (sous le sol généré) n'écrit pas la profondeur, le sol généré le recouvre toujours
     const M3 = r3d ? this.r3dMats() : this.mat;
-    add(G, M3.ground, sous); add(N, M3.anim, sous); add(O, M3.overlay, sous); add(O0, this.mat.overlay); add(Sh, this.mat.shadow, 1); add(P, this.mat.sprite); add(Wl, this.mat.walls); add(NO, this.mat.animOver); add(PB, this.mat.overlay, 1);
+    add(G, M3.ground, sous); add(N, M3.anim, sous); add(O, M3.overlay, sous); add(O0, this.mat.overlay); add(Sh, this.mat.shadow, 1); add(P, this.mat.sprite); add(Wl, this.mat.walls); add(NO, this.mat.animOver); add(PB, this.mat.overlay, 1); add(TR, this.mat.voile, 1);
     // Centre Pokémon 5G (Noir & Blanc) : grande allée centrale abricot + emblème Poké Ball au sol
     if (!m.outdoor && m.floor === 'center' && m.music === 'center' && S.center_runner && x0 === 0 && y0 === 0) {
       const Fl = new Geo(), r = S.center_runner, rx0 = (m.w - 3) / 2;
@@ -1447,7 +1538,7 @@ export class WorldView {
    *  latéraux en vrais volumes coiffés d'un chaperon, mur du bas en muret ; renvoie false pour les autres murs */
   murCell(Wl, x, y, wallH) {
     const m = this.map, A = this.A.cells, st = this.murStyle, W = (a, b) => m.get(a, b) === T.WALL;
-    const haut = A['murh_' + st], bas = A['murb_' + st], cap = A['cap_' + st], capv = A['capv_' + st] || cap, fen = A['fen_' + st];
+    const haut = A['murh_' + st], bas = A['murb_' + st], cap = A['cap_' + st], capv = A['capv_' + st] || cap, fen = A['fen_' + st], fenB = A['fen_' + st + '_b'];
     const face = (x0, x1, z, h) => {
       Wl.quad([x0, 0, z], [x1, 0, z], [x1, h / 2, z], [x0, h / 2, z], bas[0], bas[1], bas[2], bas[3], 1);
       Wl.quad([x0, h / 2, z], [x1, h / 2, z], [x1, h, z], [x0, h, z], haut[0], haut[1], haut[2], haut[3], 1);
@@ -1456,7 +1547,11 @@ export class WorldView {
     if (y <= 1) {
       if (!W(x, y + 1)) {
         face(x, x + 1, y + 1, wallH);
-        if (this.fenetres.has(x) && fen) Wl.quad([x, wallH * 0.5, y + 1.004], [x + 1, wallH * 0.5, y + 1.004], [x + 1, wallH, y + 1.004], [x, wallH, y + 1.004], fen[0], fen[1], fen[2], fen[3], 1);
+        if (this.fenetres.has(x) && fen) {
+          // style à deux dessins (fen_<style>_b) : ils alternent le long du mur, de gauche à droite
+          const f = fenB && [...this.fenetres].sort((a, b) => a - b).indexOf(x) % 2 ? fenB : fen;
+          Wl.quad([x, wallH * 0.5, y + 1.004], [x + 1, wallH * 0.5, y + 1.004], [x + 1, wallH, y + 1.004], [x, wallH, y + 1.004], f[0], f[1], f[2], f[3], 1);
+        }
       }
       dessus(wallH);
       return true;
@@ -1466,6 +1561,33 @@ export class WorldView {
       if (!W(x, y + 1) && y + 1 < m.h) face(x, x + 1, y + 1, wallH);
       else if (y === m.h - 1) face(x, x + 1, y + 1, wallH);
       dessus(wallH, capv);
+      return true;
+    }
+    const cote = (xp, z0, z1) => {
+      Wl.quad([xp, 0, z0], [xp, 0, z1], [xp, wallH / 2, z1], [xp, wallH / 2, z0], bas[0], bas[1], bas[2], bas[3], 0.8);
+      Wl.quad([xp, wallH / 2, z0], [xp, wallH / 2, z1], [xp, wallH, z1], [xp, wallH, z0], haut[0], haut[1], haut[2], haut[3], 0.8);
+    };
+    if (m.etat && (y === m.h - 10 || y === m.h - 9) && W(1, y) && W(m.w - 2, y)) {
+      // cloison d'une arène dessinée (entre l'accueil et l'arène) : un vrai mur HGSS de deux rangs, face sud et
+      // montants de la porte en volume, coiffé de son chaperon (au lieu d'une bordure à plat)
+      if (!W(x, y + 1)) face(x, x + 1, y + 1, wallH);
+      if (!W(x + 1, y)) cote(x + 1, y + 1, y);
+      if (!W(x - 1, y)) cote(x, y, y + 1);
+      // dessus : un mur qui court d'ouest en est a son arête claire côté pièce (au sud), l'intérieur d'un mur épais reste
+      // uni, un mur nord-sud garde ses deux arêtes (sans ça, chaque case d'un long mur avait ses deux barres claires)
+      const enLong = W(x - 1, y) || W(x + 1, y);
+      dessus(wallH, !enLong ? capv : W(x, y + 1) ? A['capp_' + st] || capv : cap);
+      return true;
+    }
+    if (m.cloisons && y > 1 && y < m.h - 1 && x > 0 && x < m.w - 1) {
+      // cloisons internes horizontales et verticales d'arène (Floralia, Mirage) en volume HGSS complet
+      if (!W(x, y + 1)) face(x, x + 1, y + 1, wallH);
+      if (!W(x + 1, y)) cote(x + 1, y + 1, y);
+      if (!W(x - 1, y)) cote(x, y, y + 1);
+      // dessus : un mur qui court d'ouest en est a son arête claire côté pièce (au sud), l'intérieur d'un mur épais reste
+      // uni, un mur nord-sud garde ses deux arêtes (sans ça, chaque case d'un long mur avait ses deux barres claires)
+      const enLong = W(x - 1, y) || W(x + 1, y);
+      dessus(wallH, !enLong ? capv : W(x, y + 1) ? A['capp_' + st] || capv : cap);
       return true;
     }
     if (y === m.h - 1) {
@@ -1478,31 +1600,81 @@ export class WorldView {
     return false;
   }
 
+  /**
+   * Arène en relief (render/arenes-relief.js), à la façon du moteur de terrain : la case (x, y) reçoit une paroi vers chaque
+   * voisine plus basse au sud, à l'est et à l'ouest (le nord ne se voit pas), dessinée par bandes d'une case d'écran au
+   * plus, la tuile calée en haut. Renvoie la hauteur du dessus de la case dans le monde.
+   */
+  reliefCase(G, x, y) {
+    const R = this.relA, A = this.A.cells, e = R.h(x, y), s = R.sorte(x, y);
+    for (const [dx, dy, ombre] of [[0, 1, 0.85], [1, 0, 0.7], [-1, 0, 0.7]]) {
+      const en = R.h(x + dx, y + dy); if (en >= e - 1e-6) continue;
+      const sn = R.sorte(x + dx, y + dy);
+      // matière de la paroi : le chant de l'estrade, la roche de la fosse, les bassins, le basalte au ras de la lave,
+      // les îles célestes, l'abîme ou le gouffre ; les ponts et passerelles ne sont que des dalles minces
+      const est = s === 'estrade' && en >= -1e-6 && (A['dec_estrade_' + (ESTRADES[this.map.arene] || this.map.arene)] || A.dec_estrade);
+      const tex = est || (
+        sn === 'lave' ? A.arf_lave :
+        sn === 'eau' ? A.arf_eau :
+        sn === 'fosse' ? A.arf_fosse :
+        s === 'pont' ? A.arf_pont :
+        s === 'pont_ciel' ? A.arf_pont_ciel :
+        s === 'pont_ombre' ? A.arf_pont_ombre :
+        sn === 'ciel' ? A.arf_ciel :
+        sn === 'abime' ? A.arf_abime :
+        A.arf_gouffre
+      );
+      if (!tex) continue;
+      const c = est ? ombre * 0.72 : ombre;
+      for (let hb = e; hb > en + 1e-6; hb -= 1) {
+        const bas = Math.max(en, hb - 1), t = hb * CASE_ECRAN, b = bas * CASE_ECRAN;
+        // au-delà de la première bande, le gouffre est noir (bas de la tuile)
+        const k0 = hb < e - 1e-6 ? 31 / 32 : 0, v1 = tex[3] - (tex[3] - tex[1]) * k0, v0 = tex[3] - (tex[3] - tex[1]) * Math.min(1, k0 + (hb - bas));
+        if (dy === 1) G.quad([x, b, y + 1], [x + 1, b, y + 1], [x + 1, t, y + 1], [x, t, y + 1], tex[0], v0, tex[2], v1, c);
+        else if (dx === 1) G.quad([x + 1, b, y + 1], [x + 1, b, y], [x + 1, t, y], [x + 1, t, y + 1], tex[0], v0, tex[2], v1, c);
+        else G.quad([x, b, y], [x, b, y + 1], [x, t, y + 1], [x, t, y], tex[0], v0, tex[2], v1, c);
+      }
+    }
+    return e * CASE_ECRAN;
+  }
+
   /** une case d'arène dessinée (world/arenes-plan.js) : décalques à plat puis objets debout, selon les registres */
   celluleArene(O0, P, Sh, x, y, Wl) {
     const m = this.map, A = this.A.cells, S = this.S.rects, R = m.regs || m.regs0 || [], t = m.get(x, y);
     const marche = walkable(t);
-    let h = 0.005;
-    const aPlat = (k) => { if (!A[k]) return false; flat(O0, x, y, x + 1, y + 1, h, A[k]); h += 0.0004; return true; };
+    // arène en relief : décalques et objets posés sur le dessus de la case (au fond du gouffre, sur l'estrade…)
+    const y0 = this.relA ? this.relA.h(x, y) * CASE_ECRAN : 0;
+    let h = y0 + 0.005;
+    const aPlat = (k) => { if (!A[k]) return false; flat(k.startsWith('dec_cire_ouverte') ? this._TR : O0, x, y, x + 1, y + 1, h, A[k]); h += 0.0012; return true; };
     const debout = (k, dz = 0.62, ombre = true) => {
       const r = S[k]; if (!r) return false;
-      billboard(P, x + 0.5, y + dz, SW(r), SH(r), r);
-      if (ombre && S.shadow) flat(Sh, x + 0.1, y + 0.4, x + 0.9, y + 0.85, 0.015, [S.shadow.u0, S.shadow.v0, S.shadow.u1, S.shadow.v1]);
+      billboard(P, x + 0.5, y + dz, SW(r), SH(r), r, y0);
+      if (ombre) this.ombreSol(Sh, x + 0.1, y + 0.4, x + 0.9, y + 0.85, y0 + 0.015);
       return true;
     };
     const ou = (k, dz) => aPlat('dec_' + k) || debout(k, dz);
     const roche = (a, b) => (this.decosAt.get(a + ',' + b) || []).some((q) => q.k === 'roche_gym');
     for (const d of this.decosAt.get(x + ',' + y) || []) {
       const k = d.k;
-      // roche de la carrière : un bloc de roche comme les parois des grottes
+      // roche de la carrière : un bloc de roche comme les parois des grottes. Arène en relief : la carrière monte en
+      // gradins, un bloc est d'autant plus haut qu'il est loin du sol où l'on marche (20, 28 puis 36 pixels) ; le plus haut
+      // ne dépasse jamais sur une case de sol (il est à trois cases au moins du bord)
       if (k === 'roche_gym' && A.cavewall) {
-        const s2 = !roche(x, y + 1), e = !roche(x + 1, y), w = !roche(x - 1, y);
-        box(Wl, x, y, x + 1, y + 1, 0.9 * Math.tan(EL), A.cavewall, A.cavetop, A.cavewall, { south: s2, east: e, west: w });
+        if (!this.relA) { box(Wl, x, y, x + 1, y + 1, 0.9 * CASE_ECRAN, A.cavewall, A.cavetop, A.cavewall, { south: !roche(x, y + 1), east: !roche(x + 1, y), west: !roche(x - 1, y) }); continue; }
+        const gradin = (a, b) => {
+          if (!roche(a, b)) return 0;
+          for (let r = 1; r <= 2; r++) for (let i = -r; i <= r; i++) { const j = r - Math.abs(i); if (!roche(a + i, b + j) || !roche(a + i, b - j)) return r === 1 ? 20 / 32 : 28 / 32; }
+          return 36 / 32;
+        };
+        const hr = gradin(x, y);
+        box(Wl, x, y, x + 1, y + 1, hr * CASE_ECRAN, A.cavewall, A.arf_carriere_haut || A.cavetop, A.cavewall, { south: gradin(x, y + 1) < hr, east: gradin(x + 1, y) < hr, west: gradin(x - 1, y) < hr, dessus: hr < 0.7 ? 0.68 : hr < 1 ? 0.84 : 1.0 });   // plateau lisible et paliers bien étagés
         continue;
       }
       if (k === 'etat') {
         if (d.bras && !marche) { debout(d.f, 0.62, false) || aPlat('dec_' + d.f); continue; }
-        const n = marche ? d.o : d.f; if (!n) continue;
+        let n = marche ? d.o : d.f; if (!n) continue;
+        // porte du générateur (Voltacité) : un voyant vert par fusible enclenché
+        if (n === 'porte_gen' && d.c?.tous) n += '_' + d.c.tous.filter((i) => R[i]).length;
         if (d.dir && (A[`dec_${n}_${d.dir}`] || S[`${n}_${d.dir}`])) ou(`${n}_${d.dir}`); else ou(n);
         continue;
       }
@@ -1515,7 +1687,25 @@ export class WorldView {
       if (k === 'ciel') { aPlat(hash(x * 3 + 1, y * 5 + 2) < 0.1 ? 'dec_nuage' : 'dec_ciel'); continue; }
       if (k === 'fleche' || k === 'vent' || k === 'courant' || k.startsWith('tapis_')) { aPlat(`dec_${k}_${d.dir || 'up'}`); continue; }
       if (k === 'lanterne_marais' || k === 'torche_ombre') { const o = m.objectAt(x, y), r = o?.a?.set?.[0]; debout(r != null && R[r] ? k + '_on' : k); continue; }
+      // Salle des Marchés : un titre consulté à son tour dans la suite passe au vert (coche), une erreur les éteint tous ;
+      // Forge-Acier : un levier abaissé (registre impair) ; Port-Lisière : la manivelle est liée à son canon, son repère
+      // montre où il pointe (haut, droite, bas, gauche)
+      if (k === 'vitrine' || k === 'tableau' || k === 'socle_musee') { const q = m.objectAt(x, y)?.a?.seq; debout(q && (R[q[0]] || 0) >= q[1] ? k + '_on' : k) || debout(k); continue; }
+      if (k === 'levier_rouge' || k === 'levier_bleu') { const r = m.objectAt(x, y)?.a?.inc?.[0]; debout(r != null && (R[r] || 0) % 2 ? k + '_on' : k) || debout(k); continue; }
+      if (k === 'manivelle') { const r = m.objectAt(x, y)?.a?.inc?.[0], n = r != null ? (R[r] || 0) % 4 : 0; debout(n ? 'manivelle_' + n : k) || debout(k); continue; }
+      // armoire à fusibles enclenchée : voyant vert ; orbe de Mirage à la couleur de la phase (lune, soleil, étoile)
+      if (k === 'armoire_elec') { const r = m.objectAt(x, y)?.a?.set?.[0]; debout(r != null && R[r] ? 'armoire_elec_on' : k); continue; }
+      if (k === 'orbe') { debout('orbe_' + ((R[0] || 0) % 3)) || debout(k); continue; }
+      // Cendrelune : une vanne tournée (registre impair) garde son volant incandescent ; Fort-Écaille : la statue qui a
+      // rugi montre l'orientation de son pont (yeux, gemme et runes d'une autre couleur à chaque quart de tour)
+      if (k === 'vanne_lave' || k === 'vanne_lave2') { const r = m.objectAt(x, y)?.a?.inc?.[0]; debout(r != null && (R[r] || 0) % 2 ? k + '_on' : k) || debout(k); continue; }
+      if (k === 'statue_pont') { const r = m.objectAt(x, y)?.a?.inc?.[0], n = r != null ? (R[r] || 0) % 4 : 0; debout(n ? 'statue_pont_' + n : k) || debout(k); continue; }
+      // dalle-pétale d'un parterre déjà validé : elle ne répond plus, elle se fige (pétales fanés, liseré vert)
+      if (k === 'dalle_petale') { const s2 = m.objectAt(x, y)?.a?.sauf; aPlat(s2 && R[s2.r] === s2.eq ? 'dec_dalle_petale_fige' : 'dec_dalle_petale'); continue; }
       if (k === 'sign' || k === 'gymstatue' || k === 'plant' || k === 'pupitre') { debout(k, k === 'gymstatue' ? 0.66 : 0.6); continue; }
+      if (k === 'estrade') { const e = 'dec_estrade_' + (ESTRADES[m.arene] || m.arene); if (A[e]) { aPlat(e); continue; } }   // estrade à la couleur de l'arène
+      // passerelle d'un passage nord–sud : planches tournées (pas d'eau qui la traverse)
+      if (k === 'passerelle_bois') { const ns = !walkable(m.get(x - 1, y)) && !walkable(m.get(x + 1, y)); aPlat(ns ? 'dec_passerelle_bois_v' : 'dec_passerelle_bois'); continue; }
       const cle = k + (d.g != null ? '_' + d.g : d.dir ? '_' + d.dir : '');
       if (!aPlat('dec_' + cle) && !aPlat('dec_' + k)) debout(cle) || debout(k);
     }
@@ -1546,6 +1736,7 @@ export class WorldView {
     return this.sol.pret(Math.floor(x0), Math.floor(y0), Math.ceil(x1), Math.ceil(y1) + 1, ms);
   }
   ensureChunks(px, py) {
+    if (this.ile) return;   // rien d'autre à bâtir
     const ci = Math.floor(px / CH), cj = Math.floor(py / CH), k = ci + ',' + cj;
     if (k !== this.lastChunk) {
       this.lastChunk = k;
@@ -1614,9 +1805,10 @@ export class WorldView {
   defaireCarte() {
     this.scene.remove(this.root);
     for (const g of this.sol.groups.values()) this.sol.liberer(g);
+    const partages = new Set([this.geoHalo, this.lum?.geoLampe, this.lum?.geoPorte, this.lum?.geoFaisceau, this.ambiance?.geo, this.ambiance?.g2].filter(Boolean));
     const mats = new Set();
     this.root.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
+      if (o.geometry && !o.userData?.partage && !partages.has(o.geometry)) o.geometry.dispose();
       const m = o.material; if (!m) return;
       if (m.userData.own || m.userData.ownTint) { if (m.userData.own) m.map?.dispose(); mats.add(m); }
     });
@@ -1781,7 +1973,9 @@ export class WorldView {
       const graine = (b.x * 13 + b.y * 29 + b.w * 7 + (b.roof ? b.roof.charCodeAt(0) * 5 : 0)) >>> 0;
       const pick = pris.length ? pris[graine % pris.length] : null;
       if (pick) {
-        const [n, , porte] = pick, im = BP.images[n];
+        const [n0, , porte] = pick, teinte = n0 === 'arene' && TEINTES_ARENE[b.typeArene] != null ? b.typeArene : null;
+        // arènes de Voltacité, Floralia, Mirage et de l'archipel : l'image du pack reteinte (toit et ornements à la couleur du type)
+        const n = teinte ? n0 + '_' + teinte : n0, im = teinte ? areneTeintee(BP.images[n0], teinte) : BP.images[n0];
         const t = T3('pack_' + n, () => im); t.flipY = true; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
         const W = im.width * WPX / 2, H = im.height * HPX / 2;
         const px = porte == null || doorRel == null ? null : porte / 32;
@@ -2086,7 +2280,7 @@ export class WorldView {
     const uv = a.mesh.geometry.attributes.uv; uv.setXY(0, u0, v0); uv.setXY(1, u1, v0); uv.setXY(2, u0, v1); uv.setXY(3, u1, v1); uv.needsUpdate = true;
   }
   place(a, x, y, hop = 0, inGrass = false) {
-    const h = this.r3d ? this.r3d.Hmarche(x + 0.5, y + 0.55) : 0;
+    const h = this.hAt(x + 0.5, y + 0.55);
     // retombée d'un saut (rebord) : un petit nuage de poussière aux pieds
     if ((a.hop ?? 0) > 0.08 && hop < 0.02 && !inGrass && a.kind === 'char') this.ambiance.poussiere(x + 0.5, h, y + 0.6);
     a.hop = hop;
@@ -2110,7 +2304,7 @@ export class WorldView {
     const r = this.S.rects[key]; if (!r) return;
     if (!a.cover) {
       const geo = new THREE.PlaneGeometry(1, 1); geo.setAttribute('anchor', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3));
-      a.cover = new THREE.Mesh(geo, this.mat.actorSprite); this.root.add(a.cover);
+      a.cover = new THREE.Mesh(geo, this.mat.cover); this.root.add(a.cover);
       const d = a.dispose; a.dispose = () => { d(); this.root?.remove(a.cover); geo.dispose(); };
     }
     if (a.coverKey !== key) { this.setSpriteRect({ mesh: a.cover }, r, r.w, r.h); a.coverKey = key; }
@@ -2123,7 +2317,7 @@ export class WorldView {
     let e = C.get(k);
     if (e && e.d !== c.d) { e.tex?.dispose(); C.delete(k); e = null; }
     if (!e) {
-      const r = dessinHerbe(this.sol.pixelsCase(gx, gy).px);
+      const pc = this.sol.pixelsCase(gx, gy), r = dessinHerbe(pc.px, pc.lut);
       let tex = null;
       if (r) {
         tex = new THREE.DataTexture(r.data, r.w, r.h, THREE.RGBAFormat);
@@ -2164,6 +2358,11 @@ export class WorldView {
     return true;
   }
   /** grande créature posée sur la carte (légendaire) : son image de face, debout sur la case */
+  /** portail d'une faille (render/portails.js) ; à faire vivre avec `maj(dt, x, y, ouverture)` */
+  portailActor(id, o) {
+    let a = this.actors.get(id); if (a?.kind === 'portail') return a;
+    a = new Portail(this, o); this.actors.set(id, a); return a;
+  }
   /** lumineux : l'image garde ses couleurs la nuit et sous la pluie (faille, météorite, émotion) */
   imageActor(id, img, scale = 1, { lumineux = false } = {}) {
     let a = this.actors.get(id); if (a) return a;
@@ -2237,6 +2436,7 @@ export class WorldView {
       const P = g.userData.portes.reduce((a, q) => (Math.abs(q[0] - cx) < Math.abs(a[0] - cx) ? q : a));
       const geo = new THREE.PlaneGeometry(P[3] * 0.94, P[4] * 0.97); geo.translate(0, P[4] * 0.485, 0);
       const mat = frontDepth(new THREE.MeshBasicMaterial({ color: 0x16121e }), b.y + b.d + 0.035);
+      mat.userData.own = true;
       t = g.userData.trou = new THREE.Mesh(geo, mat); t.position.set(P[0], P[1], P[2] + 0.05 / sz); t.userData.k = 0; t.visible = false; g.add(t);
     }
     t.userData.cible = ouvert ? 1 : 0;
@@ -2268,6 +2468,7 @@ export class WorldView {
     let k = indoorOrCave ? (this.map?.floor === 'cave' ? [0.82, 0.8, 0.86] : [1, 1, 1]) : this.eclipse ? [0.3, 0.17, 0.44] : c;
     // sous les frondaisons : plus sombre, un peu plus vert (la valeur de la zone est passée en lumière linéaire, un peu
     // moins que la teinte de l'heure : 0,5 donne un sous-bois à 60 % de la lumière du jour à l'écran)
+    if (!indoorOrCave && this.lumBio) k = k.map((v, i) => v * this.lumBio[i]);   // la lumière du biome
     if (!indoorOrCave && this.ombre < 0.999) { const o = Math.pow(this.ombre, 1.6); k = [k[0] * o * 0.94, k[1] * Math.min(1, o * 1.06), k[2] * o * 0.92]; }
     // ciel couvert : la pluie et la grêle assombrissent et bleuissent, le sable jaunit, la cendre grise (lumière linéaire)
     const ciel = indoorOrCave ? null : METEO_TEINTE[this.weather?.current];
@@ -2313,6 +2514,8 @@ export class WorldView {
   update(dt, fx, fy) {
     const px = fx, py = fy;   // position du joueur (fx, fy deviennent le point visé par la caméra)
     this.ensureChunks(fx, fy);
+    this.ile?.maj(dt);
+    if (this.lumCible) { const L = this.lumBio ||= [1, 1, 1], d = this.lumCible.map((v, i) => v - L[i]); if (d.some((v) => Math.abs(v) > 0.004)) { for (let i = 0; i < 3; i++) L[i] += d[i] * Math.min(1, dt * 2); this.applyTint(this.tintBase); } }
     if (Math.abs(this.ombre - this.ombreCible) > 0.002) { this.ombre += (this.ombreCible - this.ombre) * Math.min(1, dt * 2.5); this.applyTint(this.tintBase); }
     this.sol.update(dt, Math.floor(fx / CH), Math.floor(fy / CH), fx + 0.5, fy + 0.5);
     this.animT += dt;
@@ -2387,5 +2590,12 @@ export class WorldView {
       else this.setTimeOfDay(this._lastHour ?? 12);
     }
   }
-  render() { this.renderer.render(this.scene, this.camera); }
+  /** le vide des failles : le tunnel dessiné par ui/rift-entree.js, en image de fond */
+  majFond(force = false) {
+    const c = this.map?.faille?.fond?.dessine(performance.now(), force);
+    if (!c) return;
+    if (!this.fondTex || this.fondTex.image !== c) { this.fondTex?.dispose(); this.fondTex = new THREE.CanvasTexture(c); this.fondTex.colorSpace = THREE.SRGBColorSpace; this.fondTex.generateMipmaps = false; this.fondTex.minFilter = this.fondTex.magFilter = THREE.NearestFilter; }
+    this.fondTex.needsUpdate = true; this.scene.background = this.fondTex;
+  }
+  render() { if (this.map?.faille) this.majFond(); else if (this.fondTex) { this.fondTex.dispose(); this.fondTex = null; } this.renderer.render(this.scene, this.camera); }
 }

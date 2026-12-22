@@ -342,6 +342,46 @@ window.HUB_GAMES = [
     settings: [],
     // pas encore d'affiche (casino/img/affiche.jpg) : la carte montre le titre sur la couleur du jeu
   },
+  {
+    id: 'synapse',
+    title: 'Synapse',
+    tag: 'Réflexes & rythme',
+    desc: 'Quatre épreuves de réflexes et de rythme et une session de 5 minutes par jour : la difficulté suit ton niveau, et un tableau de bord garde tes progrès.',
+    url: 'synapse/',
+    minPlayers: 1, maxPlayers: 6, // chacun joue de son côté ; les résultats restent dans le navigateur (pas de classement)
+    accent: '#38bdf8',
+    cover: 'synapse/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+  },
+  {
+    id: 'cordon',
+    title: 'CRS vs Manifs',
+    tag: 'Tenez la ligne, à 4',
+    desc: 'Chacun commande sa section de CRS face à une manif qui grossit à chaque vague : repousse la foule au bouclier (elle vole très bien), embarque les casseurs au fourgon, arrose tout le monde au camion à eau, et tiens la ligne sans bavure.',
+    url: 'cordon/',
+    minPlayers: 1, maxPlayers: 4,
+    accent: '#f3c623',
+    icon: '🛡️', score: 'Vagues tenues',
+    settings: [
+      { key: 'bots', label: 'Chefs IA (Bots)', options: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']], def: 1 },
+      { key: 'level', label: 'Niveau des chefs IA', options: [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'Difficile']], def: 'normal' },
+    ],
+    cover: 'cordon/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+  },
+  {
+    id: 'crue',
+    title: 'Crue',
+    tag: 'Tower defense contre la crue',
+    desc: 'La crue lâche ses créatures vers le village : sept tours, dix niveaux à étoiles, en coop jusqu\'à quatre, ou en duel, un camp défend pendant que l\'autre attaque.',
+    url: 'crue/',
+    minPlayers: 1, maxPlayers: 4,
+    accent: '#2fd4c4',
+    icon: '🌊', score: 'Vagues tenues',
+    settings: [
+      { key: 'mode', label: 'Mode', options: [['campagne', 'Campagne (coop)'], ['infini', 'Sans fin (coop)'], ['duel', 'Duel : attaque contre défense']], def: 'campagne' },
+      { key: 'diff', label: 'Difficulté', options: [['facile', 'Facile'], ['normal', 'Normale'], ['difficile', 'Difficile']], def: 'normal' },
+    ],
+    cover: 'crue/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+  },
 ];
 
 /* Fiche de présentation de chaque jeu : catégorie, durée d'une partie, commandes et astuces.
@@ -408,5 +448,14 @@ window.HUB_GAME_INFO = {
   casino: { genre: 'party', time: '5–20 min',
     keys: [['ZQSD + souris', 'Marcher, regarder (clic dans la salle)'], ['E / clic', 'S\'asseoir à une machine, une table, la roulette ou les caisses'], ['Blackjack', 'Espace tirer · Entrée rester · D doubler · S séparer'], ['Hold\'em', 'Espace suivre · F se coucher'], ['Espace', 'Lancer les rouleaux'], ['← →', 'Changer la mise'], ['Tab', 'Aller directement à un jeu'], ['L · C', 'Classement · mes comptes'], ['Échap', 'Se lever']],
     tips: ["5 € fictifs tombent chaque jour à minuit, et la grande roue t'offre de 3 à 20 € toutes les 3 h.", "Le gain net compare ton solde à tout ce que tu as reçu : c'est lui qui classe les meilleurs.", 'Chaque machine affiche son taux de retour : sur la durée, la maison garde un peu de chaque mise.', "Le ⭐ remplace n'importe quel symbole."] },
+  cordon: { genre: 'strategie', time: '10–25 min',
+    keys: [['ZQSD + souris', 'Marcher, viser'], ['Clic · Espace', 'Pousser au bouclier · arroser (camion)'], ['Clic droit · F', 'Matraque'], ['E', 'Interpeller, déposer au fourgon, monter dans le camion'], ['1 à 4', 'Ligne, coin, cercle, colonne'], ['R · C · G', 'Tenir / suivre · charger · fumigène'], ['🎮 Manette', 'Stick gauche : bouger · stick droit : viser · RT : pousser · X : matraque · A : agir']],
+    tips: ['La matraque, c\'est pour les casseurs en noir : sur un pacifique, c\'est une bavure et la tension grimpe.', 'Un agent tourné vers la foule arrête les projectiles avec son bouclier : gare aux casseurs qui prennent de côté.', 'Trois coups mettent un casseur à terre : E pour l\'interpeller, puis E au fourgon pour 30 crédits.', 'R fige ta section là où elle est : pratique pour boucher un trou pendant que tu vas interpeller.', 'Le camion à eau repousse tout un pan de foule, mais sa citerne se vide vite.', 'Les pacifiques finissent par rentrer chez eux : pas besoin de tous les repousser.', 'Entre deux vagues, l\'armurerie partage les crédits de toute l\'équipe.'] },
+  synapse: { genre: 'reflexion', time: '5 min',
+    keys: [['Espace', 'Frapper sur le temps'], ['← →', 'Trier'], ['Souris ou doigt', 'Toucher les cibles, suivre les formes'], ['1 à 9', 'Choisir une pastille'], ['Micro', 'Épreuve Voix'], ['Échap', 'Pause']],
+    tips: ['La Session du jour enchaîne les six épreuves en 5 minutes.', 'Sur une tablette, tout se joue au doigt.', 'Besoin de plus de temps ? Active « Temps large » dans les réglages.', 'La difficulté monte quand tu réussis plus de 85 % des essais, et redescend sous 75 %.', 'Avec un casque sans fil, fais le « Calage du son » dans les réglages.'] },
+  crue: { genre: 'strategie', time: '10–25 min',
+    keys: [['1 à 7', 'Choisir une tour'], ['Clic', 'Poser (glisser : une rangée de barrages)'], ['Clic droit · Échap', 'Annuler'], ['U · V', 'Améliorer · vendre la tour choisie'], ['F · G · R', 'Boule de feu · Gel · Reflux'], ['Espace', 'Lancer la vague tout de suite'], ['Duel, en attaque', '1 à 6 : envoyer · Tab : chemin · E : revenus · D : Déluge']],
+    tips: ['Le barrage se pose sur le lit : les créatures au sol doivent le casser, pendant que tes tours tirent.', 'Les méduses volent : seuls la pompe, le givre, le harpon et l\'éclair les touchent.', 'Le harpon perce la carapace des crabes et du kraken.', 'Le givre ralentit tout un groupe : place-le juste avant tes brasiers.', 'Chaque niveau gagné ouvre le suivant ; 3 étoiles si le village ne perd presque aucune vie.', 'En duel, l\'attaquant gagne à investir tôt dans ses revenus, puis à tout envoyer d\'un coup sur le même chemin.'] },
 };
-window.HUB_GENRES = [['all', 'Tous'], ['course', 'Course'], ['action', 'Action'], ['strategie', 'Stratégie'], ['party', 'Party'], ['sport', 'Sport'], ['plateau', 'Plateau'], ['aventure', 'Aventure']];
+window.HUB_GENRES = [['all', 'Tous'], ['course', 'Course'], ['action', 'Action'], ['strategie', 'Stratégie'], ['party', 'Party'], ['sport', 'Sport'], ['plateau', 'Plateau'], ['aventure', 'Aventure'], ['reflexion', 'Réflexion']];

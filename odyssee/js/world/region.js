@@ -7,15 +7,18 @@
 // légendaires (renvoyées dans `legends`, les quais dans `docks`).
 // Noms de lieux et personnages originaux ; les créatures du jeu côtoient les Pokémon du prototype.
 import { memoCases } from './cache-monde.js';
+import { poserBiomes } from './biomes.js';
+import { decorerRoutes, reserver } from './decors-routes.js';
+import { tracerRoutes } from './traces.js';
 import { T, DIRS, walkable, isGrassEnc } from './tiles.js';
 import { GameMap, carveRoute, carveTown, ledges, along, nearestWalkable, caseLibre, rng, GRAND, sin, cos, hauteurVue } from './mapgen.js';
-import { centerInterior, martInterior, houseInterior, labInterior, gymInterior, leagueInterior, dojoInterior, caveMap } from './interiors.js';
+import { centerInterior, martInterior, houseInterior, labInterior, gymInterior, leagueInterior, dojoInterior, caveMap, centraleInterior, tourMirageInterior, museeInterior, caserneInterior } from './interiors.js';
 import { NEW_STARTERS } from '../data/creatures.js';
 import { R } from '../data/remplacants.js';
 import { buildQuests } from './quetes.js';
 import { addStory } from './story.js';
 import { enrichirTout, equipeDeType, poserTroncons, restaurerTables } from './rencontres.js';
-import { addHabitants } from './habitants.js';
+import { addHabitants, indexMissionTrainers } from './habitants.js';
 import { applyRetouches } from './retouches.js';
 import { poserDonjons } from '../donjons/index.js';
 import { redresserPonts } from './ponts.js';
@@ -113,14 +116,14 @@ export const STOCK = {
 /* ---------------- rencontres sauvages : [espèce, niveau min, niveau max, poids] ---------------- */
 export const ENC = {
   r1: [[1010, 2, 4, 25], [1013, 2, 4, 25], [16, 2, 4, 15], [19, 2, 4, 15], [1017, 2, 3, 12], [161, 2, 4, 8]],
-  r2: [[1010, 4, 7, 15], [1013, 4, 6, 15], [1017, 4, 6, 15], [1018, 6, 7, 5], [1034, 5, 7, 10], [1021, 5, 7, 10], [21, 5, 7, 10], [10, 4, 6, 10], [1039, 5, 6, 5], [29, 5, 6, 5]],
-  bois: [[1053, 7, 9, 5], [1017, 6, 8, 15], [1018, 7, 9, 8], [1015, 6, 9, 15], [1021, 6, 9, 15], [1020, 7, 9, 8], [1013, 7, 9, 10], [165, 6, 9, 8], [167, 6, 9, 8], [1043, 7, 9, 5], [1038, 8, 9, 3], [46, 7, 9, 5]],
-  r3: [[1055, 9, 11, 6], [1026, 8, 11, 15], [1034, 8, 11, 15], [1011, 9, 11, 10], [1014, 9, 11, 5], [21, 8, 11, 15], [27, 8, 11, 10], [56, 8, 11, 10], [66, 9, 11, 10], [1039, 9, 11, 10]],
-  grotte: [[1057, 10, 13, 6], [1024, 9, 13, 35], [1028, 10, 13, 15], [1026, 9, 12, 15], [74, 9, 13, 15], [41, 9, 13, 10], [1047, 10, 12, 7], [95, 12, 14, 3]],
-  r4: [[1059, 13, 16, 6], [1031, 13, 17, 15], [1029, 13, 16, 15], [1026, 13, 16, 10], [1033, 15, 17, 5], [54, 13, 17, 10], [72, 13, 16, 10], [98, 13, 17, 10], [1011, 14, 17, 10], [1037, 14, 16, 8], [179, 13, 16, 7]],
-  r5: [[1055, 17, 20, 5], [1034, 16, 20, 12], [1035, 19, 21, 3], [1036, 17, 20, 10], [1037, 16, 19, 10], [100, 16, 20, 10], [81, 16, 20, 10], [1014, 17, 20, 10], [1043, 17, 20, 10], [77, 17, 21, 10], [1015, 16, 19, 10], [58, 17, 20, 5]],
-  r6: [[1053, 21, 24, 6], [1021, 21, 23, 10], [1022, 24, 25, 3], [1038, 21, 24, 12], [1039, 21, 23, 10], [1040, 25, 26, 2], [1019, 22, 24, 8], [1020, 21, 24, 10], [43, 21, 23, 10], [69, 21, 23, 10], [114, 22, 25, 8], [123, 24, 26, 3], [127, 24, 26, 2], [1016, 24, 26, 7]],
-  r7: [[1011, 26, 29, 10], [1023, 26, 30, 10], [1039, 26, 29, 10], [1043, 27, 30, 10], [1031, 26, 29, 10], [96, 26, 30, 10], [177, 26, 29, 10], [203, 27, 30, 10], [1012, 30, 30, 3], [1029, 26, 29, 10], [216, 26, 29, 7]],
+  r2: [[1010, 8, 12, 15], [1013, 8, 11, 15], [1017, 8, 11, 15], [1018, 10, 12, 5], [1034, 9, 12, 10], [1021, 9, 12, 10], [21, 9, 12, 10], [10, 8, 11, 10], [1039, 9, 11, 5], [29, 9, 11, 5]],
+  bois: [[1053, 11, 14, 5], [1017, 11, 13, 15], [1018, 12, 14, 8], [1015, 11, 14, 15], [1021, 11, 14, 15], [1020, 12, 14, 8], [1013, 11, 14, 10], [165, 11, 14, 8], [167, 11, 14, 8], [1043, 12, 14, 5], [1038, 13, 14, 3], [46, 11, 14, 5]],
+  r3: [[1055, 13, 16, 6], [1026, 13, 16, 15], [1034, 13, 16, 15], [1011, 13, 16, 10], [1014, 14, 16, 5], [21, 13, 16, 15], [27, 13, 16, 10], [56, 13, 16, 10], [66, 13, 16, 10], [1039, 13, 16, 10]],
+  grotte: [[1057, 13, 17, 6], [1024, 13, 17, 35], [1028, 14, 17, 15], [1026, 13, 16, 15], [74, 13, 17, 15], [41, 13, 17, 10], [1047, 14, 16, 7], [95, 15, 17, 3]],
+  r4: [[1059, 18, 21, 6], [1031, 18, 21, 20], [1029, 18, 21, 15], [1026, 18, 21, 10], [54, 18, 21, 10], [72, 18, 21, 10], [98, 18, 21, 10], [1011, 18, 21, 10], [1037, 18, 21, 8], [179, 18, 21, 7]],
+  r5: [[1055, 25, 27, 5], [1034, 24, 27, 12], [1035, 26, 28, 3], [1036, 24, 27, 10], [1037, 24, 27, 10], [100, 24, 27, 10], [81, 24, 27, 10], [1014, 24, 27, 10], [1043, 25, 28, 10], [77, 25, 28, 10], [1015, 24, 27, 10], [58, 25, 28, 5]],
+  r6: [[1053, 29, 32, 6], [1021, 29, 31, 10], [1022, 31, 33, 3], [1038, 29, 32, 12], [1039, 29, 31, 10], [1040, 32, 33, 2], [1019, 30, 32, 8], [1020, 29, 32, 10], [43, 29, 31, 10], [69, 29, 31, 10], [114, 30, 33, 8], [123, 31, 33, 3], [127, 31, 33, 2], [1016, 31, 33, 7]],
+  r7: [[1011, 34, 37, 10], [1023, 34, 38, 10], [1039, 34, 37, 10], [1043, 35, 38, 10], [1031, 34, 37, 10], [96, 34, 38, 10], [177, 34, 37, 10], [203, 35, 38, 10], [1012, 37, 38, 3], [1029, 34, 37, 10], [216, 34, 37, 7]],
   mer: [[1029, 25, 32, 25], [1031, 25, 32, 20], [1007, 28, 30, 3], [1045, 28, 32, 10], [72, 25, 32, 20], [1033, 30, 33, 7], [120, 26, 32, 10], [1027, 32, 34, 5]],
   granit: [[1060, 36, 38, 3], [1026, 34, 37, 15], [1027, 36, 38, 5], [1028, 34, 38, 15], [1047, 34, 37, 10], [1048, 37, 39, 3], [74, 34, 37, 15], [111, 35, 38, 10], [1045, 34, 37, 10], [1046, 37, 39, 2], [95, 35, 38, 10], [1024, 34, 37, 5], [140, 34, 37, 4], [138, 34, 37, 4], [447, 34, 36, 3]],
   cendre: [[1041, 38, 42, 20], [1042, 41, 43, 5], [1005, 40, 42, 3], [77, 38, 42, 15], [126, 40, 43, 5], [1028, 38, 41, 10], [1043, 38, 42, 12], [1044, 41, 43, 3], [218, 38, 42, 12], [1036, 38, 41, 10]],
@@ -162,12 +165,12 @@ export const LEADERS = [
     [1020, 14, null, [42, 210, 98, 230], 'sacoches-pollen'],
   ], intro: ['Bienvenue dans ma Ruche. Ici, chaque insecte a sa place, et chaque alvéole cache un secret.', 'Tu as su percer les murs de cire... Voyons si tu sais guider tes Pokémon !'], lose: 'Tu as l\'œil vif et la main sûre ! Le Badge Élytre est à toi.' },
   { name: 'Marine', type: 'water', ow: 'marine', team: [[1031, 19], [1029, 19], [120, 20], [1033, 22]], intro: 'La marée monte ! Tu vas te faire emporter par mes Pokémon de l\'océan !', lose: 'Ouah, tu as tenu face à la vague. Voici le Badge Écume !' },
-  { name: 'Volta', type: 'electric', ow: 'volta', team: [[1034, 25], [1036, 26], [82, 26], [1035, 29]], intro: 'Ça grésille ! Prépare-toi à recevoir le choc de ta vie !', lose: 'Court-circuit total ! Tu remportes le Badge Volt.' },
-  { name: 'Flora', type: 'grass', ow: 'flora', team: [[1021, 30], [1038, 31], [114, 31], [1022, 34]], intro: 'Mes fleurs sont belles, mais elles savent piquer. Prêt ?', lose: 'Tu as fait éclore quelque chose de beau. Le Badge Pétale te revient.' },
-  { name: 'Sibylle', type: 'psychic', ow: 'sibylle', team: [[1039, 35], [1030, 36], [1019, 36], [65, 37], [1040, 39]], intro: 'J\'ai déjà vu l\'issue de ce combat... mais montre-moi quand même.', lose: 'L\'avenir m\'a trompée. Le Badge Mirage est à toi.' },
-  { name: 'Basalte', type: 'rock', ow: 'basalte', team: [[1026, 40], [111, 41], [1028, 42], [95, 42], [1027, 44]], intro: 'Mon frère aîné m\'a confié cette île. Pour aller plus loin, il faudra passer à travers la roche !', lose: 'Tu as fendu le roc... Le Badge Granit est à toi. Drakos ne va pas aimer ça.' },
-  { name: 'Pyros', type: 'fire', ow: 'pyros', team: [[1041, 45], [78, 46], [1005, 46], [126, 47], [1042, 49]], intro: 'Le volcan gronde et mon cœur aussi ! Personne ne passe sur la Grande Île sans brûler un peu !', lose: 'Quelle flamme... Le Badge Braise te va bien. Va. Drakos t\'attend.' },
-  { name: 'Drakos', type: 'dragon', ow: 'drakos', team: [[1049, 50], [1044, 52], [148, 52], [1050, 53], [149, 54], [1051, 56]], intro: 'Dix ans que personne n\'a franchi cette porte. Célestine t\'envoie ? Peu importe. Ici, c\'est moi qui règne !', lose: '... Les dragons te reconnaissent. Prends le Badge Écaille. Les huit badges du Nord sont à toi — les sept Champions des Terres du Sud t\'attendent au-delà du Pont de l\'Austral.' },
+  { name: 'Volta', type: 'electric', ow: 'volta', team: [[1034, 25], [1036, 26], [82, 26, null, [430, 351, 451, 86]], [1035, 29, null, [85, 247, 98, 86]]], intro: 'Ça grésille ! Prépare-toi à recevoir le choc de ta vie !', lose: 'Court-circuit total ! Tu remportes le Badge Volt.' },
+  { name: 'Flora', type: 'grass', ow: 'flora', team: [[1021, 30], [1038, 31], [114, 31, null, [202, 246, 79, 73]], [1022, 34, null, [202, 188, 147, 523]]], intro: 'Mes fleurs sont belles, mais elles savent piquer. À toi de jouer !', lose: 'Tu as fait éclore quelque chose de beau. Le Badge Pétale te revient.' },
+  { name: 'Sibylle', type: 'psychic', ow: 'sibylle', team: [[1039, 35], [1030, 36], [1019, 36], [65, 37, null, [94, 324, 347, 105]], [1040, 39, null, [94, 585, 347, 236]]], intro: 'J\'ai déjà vu l\'issue de ce combat... mais montre-moi quand même.', lose: 'L\'avenir m\'a trompée. Le Badge Mirage est à toi.' },
+  { name: 'Basalte', type: 'rock', ow: 'basalte', team: [[1026, 40], [111, 41], [1028, 42], [76, 43], [1027, 44]], intro: 'Mon frère aîné m\'a confié cette île. Pour aller plus loin, il faudra passer à travers la roche !', lose: 'Tu as fendu le roc... Le Badge Granit est à toi. Drakos ne va pas aimer ça.' },
+  { name: 'Pyros', type: 'fire', ow: 'pyros', team: [[1041, 45], [78, 46], [1005, 46], [467, 48], [1042, 49]], intro: 'Le volcan gronde et mon cœur aussi ! Personne ne passe sur la Grande Île sans brûler un peu !', lose: 'Quelle flamme... Le Badge Braise te va bien. Va. Drakos t\'attend.' },
+  { name: 'Drakos', type: 'dragon', ow: 'drakos', team: [[1049, 50], [148, 52], [1050, 53], [149, 54], [330, 55], [1051, 56]], intro: 'Dix ans que personne n\'a franchi cette porte. Célestine t\'envoie ? Peu importe. Ici, c\'est moi qui règne !', lose: '... Les dragons te reconnaissent. Prends le Badge Écaille. Les huit badges du Nord sont à toi — les sept Champions des Terres du Sud t\'attendent au-delà du Pont de l\'Austral.' },
   ...LEADERS_SUD,
 ];
 const CHAMPION = { name: 'Célestine', ow: 'celestine', team: [[1016, 77], [1046, 78], [1035, 78], [1040, 79], [248, 79], [149, 81]], intro: 'Quinze badges... Les huit du Nord et les sept des Terres du Sud. Tu as parcouru toute la région pour arriver jusqu\'ici. Alors montre-moi tout ce que tu as appris !', lose: 'Magnifique. Tu es le nouveau Maître de la Ligue Céleste !' };
@@ -177,7 +180,7 @@ export function trainerNpc(map, x, y, dir, cls, name, team, o = {}) {
   const [ow, prize, bs] = CLS[cls] || ['gamin', 20];
   return map.npc({
     id: o.id || `${map.id}:t${tCount++}`, x, y, dir, sprite: o.ow || ow, move: 'static', onWin: o.onWin,
-    trainer: { cls, name, team, prize: o.prize || prize, sight: o.sight ?? 4, bs: o.bs || bs || ow, ai: o.ai || 'normal', items: o.items, megaSp: o.megaSp, format: o.format, slots: o.slots, intro: o.intro || 'Nos regards se sont croisés : c\'est l\'heure du combat !', lose: o.lose || 'J\'ai perdu...', after: o.after || 'Tu es vraiment fort !' },
+    trainer: { cls, name, team, prize: o.prize || prize, sight: o.sight ?? 4, bs: o.bs || bs || ow, ai: o.ai || 'normal', items: o.items, megaSp: o.megaSp, format: o.format, slots: o.slots, intro: o.intro || 'Nos regards se sont croisés : c\'est l\'heure du combat !', lose: o.lose || 'J\'ai perdu...', after: o.after || 'Quel combat ! Tes Pokémon sont vraiment forts.' },
   });
 }
 /** dresseur posé le long d'une route : t sur la ligne, côté ±1, distance au sentier */
@@ -437,14 +440,72 @@ function lotir(W, def, poser) {
 /** garde posté devant la porte de l'arène d'une île (on peut y arriver par la mer de plusieurs côtés) */
 function gymGuard(W, def, badges, text) {
   const [dx, dy] = def.gymDoor;
-  const npc = W.npc({ id: `${def.id}:garde-arene`, x: dx + 1, y: dy + 1, dir: 'left', sprite: 'garde', gate: { badges, tiles: [[dx, dy + 1]] }, text });
-  W.gates.push({ npc: npc.id, badges, tiles: [[dx, dy + 1]] });
+  const tiles = def.doubleDoor ? [[dx, dy + 1], [dx + 1, dy + 1]] : [[dx, dy + 1], [dx + 1, dy + 1]];
+  const npc = W.npc({ id: `${def.id}:garde-arene`, x: dx + 1, y: dy + 1, dir: 'left', sprite: 'garde', gate: { badges, tiles }, text });
+  W.gates.push({ npc: npc.id, badges, tiles });
+}
+
+/** réoriente tout dresseur dont la ligne de vue est immédiatement bloquée par un mur, relief ou obstacle */
+function orienterDresseursAveugles(W) {
+  const npcSet = new Set(W.npcs.map((q) => q.x + ',' + q.y));
+  const blocked = (x, y) => W.signs?.has(x + ',' + y) || W.items?.some((it) => it.x === x && it.y === y) || W.warps?.has(x + ',' + y);
+  const vue = (n, dir) => {
+    const [dx, dy] = DIRS[dir]; let k = 0;
+    for (let s = 1; s <= n.trainer.sight; s++) {
+      const x = n.x + dx * s, y = n.y + dy * s;
+      if (!W.canStep(x - dx, y - dy, x, y) || !walkable(W.get(x, y)) || npcSet.has(x + ',' + y) || blocked(x, y)) break;
+      k = s;
+    }
+    return k;
+  };
+  for (const n of W.npcs) {
+    if (!n.trainer || !n.trainer.sight || n.trainer.sight <= 0 || n.gate) continue;
+    if (vue(n, n.dir) > 0) continue;
+    let bestDir = n.dir, bestVue = 0;
+    for (const d of ['down', 'up', 'left', 'right']) {
+      const v = vue(n, d);
+      if (v > bestVue) { bestVue = v; bestDir = d; }
+    }
+    n.dir = bestDir;
+  }
+}
+
+/**
+ * Parvis d'une arène : on efface les rues en double devant sa porte. Le chemin devient de l'herbe (les deux se
+ * marchent : aucun passage n'est ouvert ni fermé). « double » (Floralia) : une seconde rue de chemin juste sous la
+ * première, à une rangée d'herbe d'écart — on la retire, sauf dans les colonnes où un chemin descend vers le sud (on
+ * le relie alors à la première rue). « facade » (Mirage) : la rue qui longe la façade sur la rangée même de la porte.
+ */
+function parvisArene(W, t, mode) {
+  if (!t?.gymDoor) return;
+  const [dx, dy] = t.gymDoor, x0 = dx - 14, x1 = dx + 14;
+  const chemin = (x, y) => W.get(x, y) === T.PATH;
+  const bande = (y) => { let n = 0; for (let x = x0; x <= x1; x++) if (chemin(x, y)) n++; return n >= 18; };
+  if (mode === 'facade') {
+    for (let x = dx - 9; x <= dx + 10; x++) if (chemin(x, dy) && chemin(x, dy + 1)) W.set(x, dy, T.GRASS);
+    return;
+  }
+  for (let y = dy + 1; y <= dy + 8; y++) {
+    if (!bande(y)) continue;
+    let fin = y; while (bande(fin + 1)) fin++;          // la première rue : y … fin
+    const y2 = fin + 2; if (bande(fin + 1) || !bande(y2)) continue;
+    let f2 = y2; while (bande(f2 + 1)) f2++;            // la rue en double : y2 … f2
+    // de la porte vers l'ouest puis vers l'est, tant que les deux rues courent côte à côte
+    const colonne = (x) => {
+      if (chemin(x, f2 + 1)) { for (let yy = fin + 1; yy <= f2; yy++) W.set(x, yy, T.PATH); return; }
+      for (let yy = y2; yy <= f2; yy++) W.set(x, yy, T.GRASS);
+    };
+    const double = (x) => chemin(x, fin) && !chemin(x, fin + 1) && chemin(x, y2);
+    for (let x = dx; double(x); x--) colonne(x);
+    for (let x = dx + 1; double(x); x++) colonne(x);
+    return;
+  }
 }
 
 /* ======================================================================
    Construction de la région
    ====================================================================== */
-export function buildWorld() {
+export function buildWorld({ decors = true, traces = decors } = {}) {
   restaurerTables();   // les tables de rencontres d'avant les tronçons (une construction précédente les a réunies)
   tCount = 0;
   // la grande région : 1200 × 1392 cases (plan.js) ; le continent au nord, l'archipel au sud-est, les îles du bateau à l'est,
@@ -493,7 +554,7 @@ export function buildWorld() {
       { kind: 'house', x: 8, y: 24, roof: 'orange', npcs: [{ x: 3, y: 4, sprite: 'habitante', text: ['Le Professeur Saule travaille jour et nuit dans son laboratoire.', 'Il paraît qu\'il prépare des Pokémon pour les jeunes du bourg !'] }] },
       { kind: 'house', x: 15, y: 24, roof: 'red', npcs: [{ x: 3, y: 4, sprite: 'vieil_homme', text: ['De mon temps, on allait jusqu\'à Sylvebourg à pied, sans courir !', 'La Route 1 est courte, mais les hautes herbes y sont pleines de surprises.'] }] },
       { kind: 'house2', x: 34, y: 24, roof: 'orange', name: 'Boulangerie', npcs: [{ x: 3, y: 4, sprite: 'habitante', text: ['Bienvenue à la boulangerie de l\'Aube !', 'Le premier pain sort du four avant le lever du soleil.'] }] },
-      { kind: 'house', x: 42, y: 24, roof: 'red' },
+      { kind: 'house', x: 42, y: 24, roof: 'red', npcs: [{ x: 4, y: 4, sprite: 'vieil_homme', text: ['Dans ma jeunesse, j\'ai voulu défier un Champion avec un Pokémon bien trop fort pour moi.', 'Il ne m\'écoutait plus ! Un Pokémon ne suit qu\'un dresseur qui a fait ses preuves.', 'C\'est pour ça qu\'avant chaque Arène, il y a un niveau maximum : tes Pokémon ne grandissent pas au-delà tant que tu n\'as pas gagné le badge.', 'Ta Carte de Dresseur et ton Pokématos te disent où tu en es. Pas de raccourci : du travail d\'équipe !'] }] },
     ],
     npcs: [
       { id: 'fille', x: 22, y: 23, sprite: 'fillette', move: 'wander', text: ['Les Pokémon sauvages vivent dans les hautes herbes.', 'Sans Pokémon à toi, il ne faut surtout pas y aller !'] },
@@ -509,7 +570,7 @@ export function buildWorld() {
     // village de 56 × 52 cases, à l'échelle de Noir 2 & Blanc 2 (un peu plus grand) : la grand-rue nord-sud (x 27-28) relie
     // les deux portes ; au nord le Centre et la Boutique, au milieu les maisons, l'Arène et le parc à l'étang, au sud
     // l'auberge, la cabane du chasseur et le verger
-    id: 'sylve', name: 'Sylvebourg', x: 18, y: 138, w: 56, h: 52, exits: [['s', 27], ['n', 27]], gym: 0, stock: 1, fermer: true, lotir: false,
+    id: 'sylve', name: 'Sylvebourg', x: 18, y: 138, w: 56, h: 52, exits: [['s', 27], ['n', 27]], gym: 0, stock: 1, music: 'island', fermer: true, lotir: false,   // trois villes d'affilée : chacune son air
     roads: [[27, 0, 28, 51, T.PATH], [4, 13, 51, 14, T.PATH], [4, 36, 51, 37, T.PATH], [4, 15, 5, 35, T.PATH], [50, 15, 51, 35, T.PATH],
       [6, 22, 26, 22, T.PATH], [4, 45, 51, 45, T.PATH], [12, 12, 12, 12, T.PATH], [39, 12, 39, 12, T.PATH],
       [9, 20, 9, 21, T.PATH], [16, 20, 16, 21, T.PATH], [9, 29, 9, 35, T.PATH], [16, 29, 16, 35, T.PATH], [34, 30, 35, 35, T.PATH],
@@ -523,7 +584,7 @@ export function buildWorld() {
       ['fence', 7, 24, 13, 24], ['fence', 14, 24, 20, 24], ['flowers', 11, 25, 12, 27], ['flowers', 18, 25, 19, 27], ['flowers', 7, 16, 7, 18], ['flowers', 20, 16, 21, 18],
       ['banc', 22, 24], ['tonneau', 13, 21], ['pot', 20, 30], ['pot', 22, 30], ['flowers', 21, 27, 24, 29],
       // l'Arène
-      ['sign', 33, 32, 'ARÈNE DE SYLVEBOURG\nChampion : Hector\nL\'observateur des insectes.'], ['flowers', 30, 32, 31, 34], ['flowers', 38, 32, 39, 34],
+      ['sign', 33, 32, 'ARÈNE DE SYLVEBOURG\nChampion : Hector\nL\'apiculteur.'], ['flowers', 30, 32, 31, 34], ['flowers', 38, 32, 39, 34],
       // le parc à l'étang
       ['waterRect', 43, 20, 47, 23], ['flowers', 42, 18, 48, 18], ['flowers', 42, 25, 48, 25], ['banc', 43, 27], ['banc', 47, 27], ['statue', 45, 31],
       ['cerisier', 41, 30], ['cerisier', 49, 30], ['erable', 41, 17], ['erable', 49, 17], ['lanterne', 42, 21], ['lanterne', 48, 21],
@@ -539,9 +600,9 @@ export function buildWorld() {
       { kind: 'house', x: 8, y: 26, roof: 'teal', npcs: [{ x: 3, y: 4, sprite: 'habitante', text: ['Le Bois Murmure, au nord, est si touffu qu\'on y voit à peine le ciel.', 'Les Pokémon Insecte y pullulent !'] }] },
       { kind: 'house', x: 15, y: 26, roof: 'green', npcs: [{ x: 3, y: 4, sprite: 'gamin', text: ['Mon grand frère a battu Hector du premier coup.', 'Il dit qu\'un oiseau, ça règle tout !'] }] },
       { kind: 'bighouse', x: 7, y: 40, roof: 'brown', name: 'Auberge', npcs: [{ x: 3, y: 4, sprite: 'habitante', text: ['Bienvenue à l\'auberge du Chêne !', 'Les voyageurs s\'y reposent avant d\'affronter le Bois Murmure.'] }] },
-      { kind: 'house', x: 16, y: 40, roof: 'teal' },
-      { kind: 'house', x: 34, y: 40, roof: 'green' },
-      { kind: 'house', x: 41, y: 40, roof: 'brown' },
+      { kind: 'house', x: 16, y: 40, roof: 'teal', npcs: [{ x: 4, y: 4, sprite: 'habitante', text: ['Hector élève des abeilles derrière son Arène. Son miel est le meilleur de la région !', 'Mais ses Mimigal, eux, ont un dard venimeux. Garde un Antidote sur toi avant d\'aller le défier.'] }] },
+      { kind: 'house', x: 34, y: 40, roof: 'green', npcs: [{ x: 2, y: 4, sprite: 'gamin', text: ['Les types, c\'est comme pierre-feuille-ciseaux, mais en plus compliqué !', 'Le Feu brûle les Insectes, le Vol les attrape en plein ciel, et la Roche les écrase.', 'Pour l\'Arène d\'Hector, un Pokémon Feu ou Vol, c\'est le bon choix !'] }] },
+      { kind: 'house', x: 41, y: 40, roof: 'brown', npcs: [{ x: 4, y: 4, sprite: 'habitant', text: ['Méfie-toi de deux bandes qui rôdent dans la région, et ne les confonds pas.', 'La Brume, ce sont des trafiquants en gris : ils volent des Pokémon rares pour les revendre au marché noir.', 'La Team Éclipse, en noir et violet, c\'est autre chose : des illuminés qui parlent d\'un Prisme Noir et de Lugia, le gardien des marées.', 'Les uns veulent de l\'argent, les autres veulent éteindre le ciel. Je ne sais pas lesquels me font le plus peur.'] }] },
       { kind: 'house', x: 48, y: 40, roof: 'brown', name: 'Cabane du chasseur', npcs: [{ x: 3, y: 4, sprite: 'insectomane', text: ['Je piste les Pokémon des bois depuis quarante ans.', 'Les plus rares ne sortent qu\'à l\'aube.'] }] },
     ],
     npcs: [
@@ -554,7 +615,7 @@ export function buildWorld() {
 
   /* ---------- C · Pierrefort (ville minière, sans arène) ---------- */
   const C = towns.C = {
-    id: 'pierre', name: 'Pierrefort', x: 62, y: 30, w: 60, h: 34, decal: [28, 0], exits: [['s', 43], ['e', 10], ['n', 45]], stock: 2, fermer: true, lotir: { n: 6, seed: 83 },
+    id: 'pierre', name: 'Pierrefort', x: 62, y: 30, w: 60, h: 34, decal: [28, 0], exits: [['s', 43], ['e', 10], ['n', 45]], stock: 2, music: 'tower', fermer: true, lotir: { n: 6, seed: 83 },
     roads: [[43, 10, 44, 33, T.PATH], [36, 10, 59, 11, T.PATH], [43, 18, 59, 19, T.PATH], [0, 26, 59, 27, T.PATH], [19, 18, 20, 26, T.PATH], [36, 11, 37, 26, T.PATH]],
     deco: [['rock', 56, 20], ['rock', 38, 23], ['rock', 3, 23], ['lamp', 42, 12], ['lamp', 45, 12], ['trees', 54, 3, 57, 6, T.PINE],
       ['sign', 41, 12, 'PIERREFORT\nUne ville taillée dans la montagne.'], ['sign', 54, 8, 'MAISON DES MINEURS\nAncien atelier de Basalte.'], ['flowers', 46, 21, 46, 24],
@@ -574,7 +635,7 @@ export function buildWorld() {
           A.flag('giftUsine', true);
           await A.say([
             'Tiens, la direction a enfin autorisé la visite aux dresseurs à 5 badges !',
-            'On teste de nouveaux moules pour la Ligue. Prends cet équipement de laboratoire et un lot de Hyper Balls pour tes recherches !'
+            'On teste de nouveaux moules pour la Ligue. Prends cet équipement de laboratoire et un lot d\'Hyper Balls pour tes recherches !'
           ]);
           await A.give('expert-belt');
           await A.give('ultra-ball', 3);
@@ -599,14 +660,14 @@ export function buildWorld() {
     id: 'azur', name: 'Port-Azur', x: 185, y: 22, w: 37, h: 46, exits: [['w', 11], ['e', 19]], gym: 1, stock: 3, music: 'port', fermer: true, lotir: { n: 6, seed: 33 },
     roads: [[0, 11, 36, 12], [0, 19, 36, 20], [15, 7, 16, 45], [30, 11, 31, 45], [0, 42, 36, 43], [2, 19, 3, 45], [16, 30, 31, 31]],
     deco: [['waterRect', 2, 0, 31, 3], ['sand', 2, 4, 31, 6], ['bridge', 15, 0, 16, 6], ['lamp', 14, 13], ['lamp', 17, 13], ['lamp', 14, 21], ['lamp', 17, 21],
-      ['sign', 13, 8, 'PORT-AZUR\nLe parfum des embruns et des voyages.'], ['sign', 21, 41, 'ARÈNE DE PORT-AZUR\nChampionne : Marine\nLa vague déferlante.'], ['flowers', 19, 21, 28, 23], ['lamp', 14, 41], ['lamp', 17, 41], ['water', 30, 36, 2.6, 1.6]],
+      ['sign', 17, 10, 'PORT-AZUR\nLe parfum des embruns et des voyages.'], ['sign', 12, 39, 'ARÈNE DE PORT-AZUR\nChampionne : Marine\nLa vague déferlante.'], ['flowers', 19, 21, 28, 23], ['lamp', 14, 41], ['lamp', 17, 41], ['water', 30, 36, 2.6, 1.6]],
     buildings: [
       { kind: 'center', ...GRAND.center, x: 2, dx: -1, y: 6 }, { kind: 'mart', ...GRAND.mart, x: 10, y: 6 },
       { kind: 'house', x: 19, y: 8, roof: 'blue', npcs: [{ x: 4, y: 4, sprite: 'marin', text: ['Plus loin à l\'est, Voltacité ne dort jamais.', 'Ses néons éclairent la côte toute la nuit !'] }] },
       { kind: 'house', x: 24, dx: 1, y: 8, roof: 'teal', npcs: [{ x: 2, y: 4, sprite: 'habitante', text: ['Un Pokémon peut retenir quatre attaques au maximum.', 'Quand il en apprend une cinquième, il faut en oublier une.'] }] },
       { kind: 'gym', ...GRAND.gym, x: 6, y: 25, roof: 'blue' },
       { kind: 'house2', x: 5, y: 14, roof: 'teal', npcs: [{ x: 2, y: 4, sprite: 'marin', text: ['Le port s\'agrandit chaque année : les quais du sud sont tout neufs.'] }] },
-      { kind: 'house', x: 19, y: 16, roof: 'red', npcs: [{ x: 4, y: 4, sprite: 'pecheur', text: ['Avant, un ferry partait d\'ici pour l\'archipel du sud.', 'Depuis que Drakos tient les îles, plus un bateau ne part d\'ici.', 'Et ne compte pas y aller à la nage : des tourbillons entourent l\'archipel. Seul le vieux passeur du Cap Mirage connaît la passe.'] }] },
+      { kind: 'house', x: 19, y: 16, roof: 'red', npcs: [{ x: 4, y: 4, sprite: 'pecheur', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Les ferries se préparent de nouveau pour l\'archipel !', 'Mais même sans ferry, le passeur du Cap Mirage y emmène les dresseurs confirmés.'] : ['Avant, un ferry partait d\'ici pour l\'archipel du sud.', 'Depuis que Drakos tient les îles, plus un bateau ne part d\'ici.', 'Et ne compte pas y aller à la nage : des tourbillons entourent l\'archipel. Seul le vieux passeur du Cap Mirage connaît la passe.'] }] },
       { kind: 'house2', x: 24, dx: 1, y: 16, roof: 'orange', npcs: [{ x: 2, y: 4, sprite: 'habitante', text: ['Le jour, la nuit, le matin, le soir...', 'La couleur du ciel change au fil de la journée : certains Pokémon ne sortent que la nuit !'] }] },
     ],
     npcs: [
@@ -618,22 +679,23 @@ export function buildWorld() {
         sprite: 'pecheur',
         move: 'wander',
         name: 'Pêcheur Barnabé',
+        who: 'Pêcheur Barnabé',   // nom affiché au-dessus de ses répliques
         talk: async (A, n) => {
           if (!A.has('canne')) {
             await A.say([
-              'Ahoy jeune dresseur ! La brise marine est vivifiante aujourd\'hui.',
+              'Ahoy, moussaillon ! La brise marine est vivifiante aujourd\'hui.',
               'Une bonne canne, de la patience et un peu de chance... voilà tout le secret d\'un bon pêcheur !',
               'Tiens, prends ma Canne à Pêche ! Mets-toi face à l\'eau depuis le rivage et appuie pour lancer ta ligne.'
-            ]);
+            ], 'Pêcheur Barnabé');
             await A.give('canne');
-            await A.say('Tu pourras ferrer de superbes Pokémon aquatiques dans tous les étangs et en pleine mer !');
+            await A.say('Tu pourras ferrer de superbes Pokémon aquatiques dans tous les étangs et en pleine mer !', 'Pêcheur Barnabé');
             return;
           }
           if (n?.def?.show && A.game) return A.game.script('show', n);
           await A.say([
             'Les Racaillou se cachent parmi les galets, méfie-toi en marchant sur la plage.',
             'Quand la mer est calme, c\'est le moment rêvé pour sortir la Canne à Pêche !'
-          ]);
+          ], 'Pêcheur Barnabé');
         }
       },
       { id: 'garde', x: 34, y: 18, sprite: 'garde', dir: 'down', gate: { badges: 2, tiles: [[35, 19], [35, 20]] }, text: ['La route 4 longe une côte escarpée.', 'Il faut deux badges pour l\'emprunter.'] },
@@ -643,13 +705,13 @@ export function buildWorld() {
 
   /* ---------- E · Voltacité (Volta, Électrik) ---------- */
   const E = towns.E = {
-    id: 'volta', name: 'Voltacité', x: 275, y: 48, w: 47, h: 46, exits: [['w', 10], ['s', 8]], gym: 2, stock: 4, ground: T.PAVE, music: 'city', fermer: true,
+    id: 'volta', name: 'Voltacité', x: 275, y: 48, w: 47, h: 46, exits: [['w', 10], ['s', 8]], gym: 2, stock: 4, ground: T.PAVE, music: 'cityVolt', fermer: true,
     roads: [[0, 10, 44, 11], [2, 18, 44, 19], [8, 10, 9, 45], [2, 42, 44, 43], [40, 10, 41, 42]],
     deco: [['lamp', 7, 12], ['lamp', 10, 12], ['lamp', 16, 12], ['lamp', 22, 12], ['lamp', 16, 20], ['lamp', 27, 20], ['pot', 2, 12], ['pot', 28, 12],
       ['sign', 11, 12, 'VOLTACITÉ\nLa ville qui ne s\'éteint jamais.'], ['sign', 21, 41, 'ARÈNE DE VOLTACITÉ\nChampionne : Volta\nL\'étincelle foudroyante.'], ['flowers', 2, 21, 7, 22], ['flowers', 11, 21, 28, 22], ['lamp', 12, 41], ['lamp', 34, 41], ['lamp', 39, 20], ['pot', 42, 12]],
     buildings: [
       { kind: 'center', ...GRAND.center, x: 2, y: 5 }, { kind: 'mart', ...GRAND.mart, x: 11, y: 5 },
-      { kind: 'tower', x: 17, dx: 1, y: 6, roof: 'gold', name: 'Centrale de Voltacité', npcs: [{ x: 5, y: 4, sprite: 'scientifique', text: ['Cette centrale alimente toute la région.', 'Les Magnéti adorent se blottir contre les générateurs !'] }, { x: 8, y: 6, sprite: 'scientifique', text: ['Les Pokémon Sol ne craignent pas du tout l\'électricité.', 'Un bon atout contre l\'Arène !'] }] },
+      { kind: 'tower', x: 17, dx: 1, y: 6, roof: 'gold', name: 'Centrale de Voltacité', interior: (id) => centraleInterior(id), npcs: [{ x: 5, y: 4, sprite: 'scientifique', text: ['Cette centrale alimente toute la région.', 'Les Magnéti adorent se blottir contre les générateurs !'] }, { x: 8, y: 6, sprite: 'scientifique', text: ['Les Pokémon Sol ne craignent pas du tout l\'électricité.', 'Un bon atout contre l\'Arène !'] }] },
       { kind: 'house2', x: 23, dx: 1, y: 7, roof: 'gray', npcs: [{ x: 2, y: 4, sprite: 'gamin', text: ['La paralysie divise la vitesse par quatre.', 'Et parfois, le Pokémon ne peut même pas attaquer !'] }] },
       { kind: 'gym', ...GRAND.gym, x: 13, y: 24, roof: 'gold' },
       { kind: 'house2', x: 31, y: 7, roof: 'blue', npcs: [{ x: 2, y: 4, sprite: 'scientifique', text: ['La nuit, la ville brille tellement qu\'on voit à peine les étoiles.'] }] },
@@ -670,7 +732,7 @@ export function buildWorld() {
 
   /* ---------- F · Floralia (Flora, Plante) ---------- */
   const F = towns.F = {
-    id: 'flora', name: 'Floralia', x: 165, y: 112, w: 50, h: 40, exits: [['n', 17], ['e', 19]], gym: 3, stock: 5, music: 'city', fermer: true, lotir: { n: 6, seed: 45 },
+    id: 'flora', name: 'Floralia', x: 165, y: 112, w: 50, h: 40, exits: [['n', 17], ['e', 19]], gym: 3, stock: 5, music: 'cityFlora', fermer: true, lotir: { n: 6, seed: 45 },
     roads: [[17, 0, 18, 39, T.PATH], [0, 9, 33, 10, T.PATH], [0, 19, 49, 20, T.PATH], [2, 9, 3, 39, T.PATH], [32, 9, 33, 20, T.PATH], [0, 37, 49, 38, T.PATH], [46, 20, 47, 38, T.PATH]],
     deco: [['flowers', 5, 11, 15, 12], ['flowers', 20, 11, 30, 12], ['flowers', 5, 22, 14, 24], ['water', 9, 30, 3.4, 1.8], ['flowers', 19, 22, 23, 26], ['flowers', 36, 6, 44, 8],
       ['lamp', 16, 7], ['lamp', 19, 7], ['lamp', 16, 21], ['lamp', 19, 21], ['pot', 8, 13], ['pot', 28, 13],
@@ -679,7 +741,7 @@ export function buildWorld() {
       ['cut', 48, 19], ['cut', 48, 20]],
     buildings: [
       { kind: 'center', ...GRAND.center, x: 2, y: 3 }, { kind: 'mart', ...GRAND.mart, x: 10, dx: 1, y: 4 },
-      { kind: 'bighouse', x: 21, y: 5, roof: 'purple', name: 'Résidence Floralia', npcs: [{ x: 3, y: 4, sprite: 'habitante', text: ['Les attaques de statut ne font pas de dégâts, mais elles changent tout.', 'Un adversaire endormi, c\'est un adversaire inoffensif !'] }, { x: 7, y: 5, sprite: 'scientifique', text: ['J\'ai vu un dresseur aux cheveux bleus foncer vers l\'Arène.', 'Il avait l\'air pressé de te battre...'] }] },
+      { kind: 'bighouse', x: 21, y: 5, roof: 'purple', name: 'Résidence Floralia', npcs: [{ x: 3, y: 4, sprite: 'habitante', text: ['Les attaques de statut ne font pas de dégâts, mais elles changent tout.', 'Un adversaire endormi, c\'est un adversaire inoffensif !'] }, { x: 7, y: 5, sprite: 'scientifique', text: ['J\'étudie les fleurs de la serre de Flora. Dans le carré de la Reine, chaque fleur que tu touches fait aussi éclore ou refermer ses voisines !', 'Réfléchis avant de marcher sur une dalle : chaque pas compte.'] }] },
       { kind: 'house2', x: 27, dx: 2, y: 6, roof: 'green', npcs: [{ x: 2, y: 4, sprite: 'gamin', text: ['Les buissons épineux à l\'est bloquent la Route 6 vers Mirage.', 'Flora, notre Championne, conserve le précieux Sécateur Sylvestre.', 'Elle ne le confie qu\'aux dresseurs qui remportent le Badge Pétale !'] }] },
       { kind: 'gym', ...GRAND.gym, x: 26, y: 21, roof: 'green' },
       { kind: 'house', x: 4, y: 16, roof: 'red', npcs: [{ x: 4, y: 4, sprite: 'habitante', text: ['Ton Pokémon en tête d\'équipe combat en premier.', 'Change l\'ordre de ton équipe dans le menu Équipe !'] }] },
@@ -692,7 +754,7 @@ export function buildWorld() {
     ],
   };
   ville(F, 'F');
-  zoneSortie(F, 'r5', { name: 'Floralia', music: 'city', trigger: 'rival3' });
+  zoneSortie(F, 'r5', { name: 'Floralia', music: 'cityFlora', trigger: 'rival3' });
 
   /* ---------- G · Mirage (Sibylle, Psy) ---------- */
   const G = towns.G = {
@@ -702,7 +764,7 @@ export function buildWorld() {
       ['sign', 18, 12, 'MIRAGE\nLa ville où l\'esprit voit plus loin.'], ['sign', 25, 30, 'ARÈNE DE MIRAGE\nChampionne : Sibylle\nLe regard qui perce le voile.']],
     buildings: [
       { kind: 'center', ...GRAND.center, x: 2, y: 4 }, { kind: 'mart', ...GRAND.mart, x: 10, dx: 1, y: 5 },
-      { kind: 'tower', x: 20, y: 6, roof: 'purple', name: 'Tour Mirage', npcs: [{ x: 5, y: 4, sprite: 'medium', text: ['Les attaques Psy sont puissantes... mais le type Ténèbres ne les craint pas.', 'Et les Insectes ne sont pas si fragiles face à elles.'] }, { x: 8, y: 5, sprite: 'vieil_homme', text: ['Les murs de cette tour racontent les légendes d\'Odyssée.', 'Trois oiseaux gardent les îles de l\'Est : la foudre, le feu et la glace.', 'Deux gardiens règnent sur le ciel et la mer : Ho-Oh, l\'arc-en-ciel, et Lugia, l\'argent des profondeurs.', 'Et au-dessus d\'eux, Odyssor, le géant des océans, qui a guidé les premiers marins jusqu\'ici.'] }] },
+      { kind: 'tower', x: 20, y: 6, roof: 'purple', name: 'Tour Mirage', interior: (id) => tourMirageInterior(id), npcs: [{ x: 5, y: 4, sprite: 'medium', text: ['Les attaques Psy sont puissantes... mais le type Ténèbres ne les craint pas.', 'Et les Insectes ne sont pas si fragiles face à elles.'] }, { x: 8, y: 5, sprite: 'vieil_homme', text: ['Les murs de cette tour racontent les légendes d\'Odyssée.', 'Trois oiseaux gardent les îles de l\'Est : la foudre, le feu et la glace.', 'Deux gardiens règnent sur le ciel et la mer : Ho-Oh, l\'arc-en-ciel, et Lugia, l\'argent des profondeurs.', 'Et au-dessus d\'eux, Odyssor, le géant des océans, qui a guidé les premiers marins jusqu\'ici.'] }] },
       { kind: 'gym', ...GRAND.gym, x: 26, y: 14, roof: 'purple' },
       { kind: 'house', x: 3, y: 13, roof: 'purple', npcs: [{ x: 4, y: 4, sprite: 'medium', text: ['Je savais que tu viendrais. Ne me demande pas comment.'] }] },
       { kind: 'house', x: 8, dx: 1, y: 13, roof: 'teal', npcs: [{ x: 2, y: 4, sprite: 'pecheur', text: ['Au sud, la route 7 descend jusqu\'au Cap Mirage.', 'De là, on aperçoit les îles de l\'archipel.', 'Mais les tourbillons empêchent de traverser à la nage : seul le passeur du Cap y va.'] }] },
@@ -720,7 +782,7 @@ export function buildWorld() {
     roads: [[20, 0, 21, 26, T.PATH], [2, 18, 27, 18, T.PATH], [2, 26, 27, 26, T.PATH]],
     deco: [['rock', 26, 13], ['rock', 27, 17], ['rock', 2, 27], ['rock', 17, 21], ['lamp', 22, 12], ['lamp', 22, 17], ['lamp', 19, 19], ['lamp', 22, 25],
       ['flowers', 25, 15, 27, 16], ['flowers', 11, 19, 16, 20],
-      ['sign', 22, 5, 'PORT-GRANIT\nÎle de Granit — sous la protection de Drakos.'], ['sign', 12, 17, 'ARÈNE DE GRANIT\nChampion : Basalte\nLe frère cadet.'], ['sign', 24, 25, 'DOJO DE MAMADOU\nCombats Co-op Duo & Trio\nRéservé aux escouades de 2 ou 3 dresseurs !']],
+      ['sign', 22, 5, 'PORT-GRANIT\nÎle de Granit — Porte de l\'archipel.'], ['sign', 12, 17, 'ARÈNE DE GRANIT\nChampion : Basalte\nLe frère cadet.'], ['sign', 24, 25, 'DOJO DE MAMADOU\nCombats Co-op Duo & Trio\nRéservé aux escouades de 2 ou 3 dresseurs !']],
     buildings: [
       // mapId : les identifiants des intérieurs d'avant l'agrandissement (parties arrêtées dedans, dresseurs de l'arène)
       { kind: 'gym', ...GRAND.gym, x: 2, y: 2, roof: 'brown', mapId: 'granit:gym3' },
@@ -734,10 +796,11 @@ export function buildWorld() {
       { id: 'garde-quai', x: 22, y: 2, sprite: 'garde', dir: 'down', script: 'granitDock', text: ['Port-Granit. Ici, c\'est Drakos qui fait la loi, pas la Ligue.'] },
       // le Professeur Cèdre, chercheur des Méga-Évolutions : remet le Méga-Anneau aux dresseurs qui ont 5 badges, puis vend les Méga-Gemmes
       { id: 'mega-chercheuse', x: 17, y: 8, sprite: 'savant', dir: 'down', script: 'megaRing' },
-      { id: 'marin', x: 15, y: 22, sprite: 'marin', move: 'wander', text: ['Avec Surf, tu peux rejoindre Cendrelune, au sud-ouest.', 'Mais les gardes de Pyros ne laissent entrer que ceux qui ont battu Basalte.'] },
+      { id: 'marin', x: 15, y: 22, sprite: 'marin', move: 'wander', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Depuis que tu as battu Drakos, les ferries reprennent la mer vers le continent !', 'Les trois îles respirent enfin.'] : st.badges[5] ? ['Tu as battu Basalte ! Avec Surf, tu peux rejoindre Cendrelune au sud-ouest.', 'Les gardes de Pyros devraient te laisser passer maintenant.'] : ['Avec Surf, tu peux rejoindre Cendrelune, au sud-ouest.', 'Mais les gardes de Pyros ne laissent entrer que ceux qui ont battu Basalte.'] },
     ],
   };
   ville(K, 'K');
+  gymGuard(W, K, 5, ['Halte ! L\'arène de Basalte n\'accueille que les dresseurs confirmés.', 'Reviens avec cinq badges.']);
   zoneSortie(K, 'quai', { name: 'Port-Granit', music: 'port', town: 'granit', trigger: 'rivalB2' });
   // le chemin du ponton de Port-Granit, face au Cap Mirage
   const quaiGranit = (() => { const s = sortie(K, 'quai'), [x, y] = s.ext[0]; W.rect(x - 2, y - 14, x + 3, y, T.SAND, [T.TREE, T.GRASS, T.WATER]); W.rect(x, y - 14, x + 1, y, T.PATH); let qy = y - 14; while (W.get(x, qy - 1) !== T.WATER && qy > y - 40) { W.set(x, qy - 1, T.PATH); W.set(x + 1, qy - 1, T.PATH); qy--; } return [x, qy]; })();
@@ -757,7 +820,7 @@ export function buildWorld() {
       { kind: 'house', x: 2, y: 19, roof: 'orange', mapId: 'cendre:house23', npcs: [{ x: 4, y: 4, sprite: 'montagnard', text: ['L\'Eau, la Roche et le Sol éteignent le Feu.', 'Pyros a beau être ardent, il a ses faiblesses.'] }] },
       { kind: 'gym', ...GRAND.gym, x: 8, y: 11, roof: 'red', mapId: 'cendre:gym12' },
       { kind: 'house', x: 2, y: 12, roof: 'brown', mapId: 'cendre:house3', npcs: [{ x: 2, y: 4, sprite: 'habitante', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Les ferries du continent accostent de nouveau sur l\'archipel !', 'On dit que même Pyros et Drakos se reparlent comme avant.'] : ['Le pont qui nous reliait au continent a été coupé sur ordre de Drakos.', 'Il voulait que les îles se débrouillent sans la Ligue.'] }] },
-      { kind: 'house', x: 30, y: 12, roof: 'gray', mapId: 'cendre:house22', npcs: [{ x: 4, y: 4, sprite: 'vieil_homme', text: ['Pyros n\'est pas méchant. Il croit que son frère protège les îles.', 'Mais protéger, ce n\'est pas tout prendre...'] }] },
+      { kind: 'house', x: 30, y: 12, roof: 'gray', mapId: 'cendre:house22', npcs: [{ x: 4, y: 4, sprite: 'vieil_homme', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Pyros a compris que son frère n\'avait pas besoin qu\'on ferme les îles.', 'Les trois frères se parlent de nouveau. Ça fait chaud au cœur.'] : ['Pyros n\'est pas méchant. Il croit que son frère protège les îles.', 'Mais protéger, ce n\'est pas tout prendre...'] }] },
     ],
     npcs: [],
   };
@@ -772,18 +835,18 @@ export function buildWorld() {
     roads: [[20, 0, 21, 33], [22, 11, 37, 12], [2, 30, 35, 30]],
     deco: [['trees', 2, 2, 19, 9, T.PINE], ['flowers', 3, 10, 17, 12], ['statue', 18, 11], ['statue', 23, 13], ['statue', 18, 2], ['lamp', 22, 2], ['lamp', 19, 14], ['lamp', 22, 22], ['lamp', 19, 29], ['lamp', 22, 29],
       ['trees', 34, 2, 35, 3, T.PINE], ['trees', 34, 18, 35, 23, T.PINE], ['flowers', 29, 25, 35, 28], ['flowers', 29, 20, 31, 22], ['flowers', 23, 26, 27, 28],
-      ['sign', 22, 10, 'FORT-ÉCAILLE\nCapitale de l\'archipel. Par ordre de Drakos.'], ['sign', 12, 29, 'TOUR DE DRAKOS\nChampion : Drakos\nL\'aîné des trois frères.']],
+      ['sign', 22, 10, 'FORT-ÉCAILLE\nCapitale de l\'archipel des dragons.'], ['sign', 12, 29, 'TOUR DE DRAKOS\nChampion : Drakos\nL\'aîné des trois frères.']],
     buildings: [
       // mapId : les identifiants des intérieurs d'avant l'agrandissement (parties arrêtées dedans, dresseurs de l'arène)
       { kind: 'gym', ...GRAND.gym, x: 2, y: 14, roof: 'purple', mapId: 'ecaille:gym13' },
       { kind: 'center', ...GRAND.center, x: 23, y: 3, mapId: 'ecaille:center3' }, { kind: 'mart', ...GRAND.mart, x: 31, dx: 1, y: 4, mapId: 'ecaille:mart9' },
-      { kind: 'bighouse', x: 23, y: 14, roof: 'purple', mapId: 'ecaille:bighouse23', name: 'Caserne d\'Écaille', npcs: [{ x: 4, y: 4, sprite: 'garde', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Drakos a ouvert les ports et laissé le passé derrière lui.', 'Nous veillons désormais sur la paix de l\'archipel aux côtés de la Ligue.'] : ['Nous, les Gardes d\'Écaille, servons Drakos.', 'Il a juré qu\'aucun Maître de la Ligue ne dicterait jamais sa loi aux îles.'] }, { x: 7, y: 5, sprite: 'garde', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Depuis que tu as vaincu Drakos, tout le monde respire ici.'] : ['Entre nous... ça fait longtemps que je ne sais plus contre qui on se bat.'] }] },
+      { kind: 'bighouse', x: 23, y: 14, roof: 'purple', mapId: 'ecaille:bighouse23', name: 'Caserne d\'Écaille', interior: (id) => caserneInterior(id), npcs: [{ x: 4, y: 4, sprite: 'garde', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Drakos a ouvert les ports et laissé le passé derrière lui.', 'Nous veillons désormais sur la paix de l\'archipel aux côtés de la Ligue.'] : ['Nous, les Gardes d\'Écaille, servons Drakos.', 'Il a juré qu\'aucun Maître de la Ligue ne dicterait jamais sa loi aux îles.'] }, { x: 7, y: 5, sprite: 'garde', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Depuis que tu as vaincu Drakos, tout le monde respire ici.'] : ['Entre nous... ça fait longtemps que je ne sais plus contre qui on se bat.'] }] },
       { kind: 'house', x: 31, y: 14, roof: 'teal', mapId: 'ecaille:house4', npcs: [{ x: 4, y: 4, sprite: 'habitante', text: (st) => (st.badges[7] || st.flags.drakos) ? ['On raconte que Drakos prépare déjà sa revanche amicale contre Célestine… et contre toi !'] : ['Drakos a perdu contre Célestine, il y a dix ans, en finale de la Ligue.', 'Depuis, il refuse toute autorité. Même celle de la Ligue.'] }] },
       { kind: 'house', x: 24, y: 21, roof: 'red', mapId: 'ecaille:house25', npcs: [{ x: 2, y: 4, sprite: 'vieil_homme', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Le Cap des Étoiles est désormais ouvert au nord de la ville !', 'On raconte qu\'Odyssor, le géant des océans, y passe quand la mer est calme...'] : ['Au nord de la ville, il y a le Cap des Étoiles.', 'On raconte qu\'Odyssor, le géant des océans, y passe quand la mer est calme...', 'Mais Drakos en interdit l\'accès.'] }] },
     ],
     npcs: [
-      { id: 'garde-cap', x: 20, y: 2, sprite: 'garde', dir: 'down', gate: { badges: 8, tiles: [[20, 1], [21, 1]] }, text: ['Le Cap des Étoiles est interdit.', 'Seul Drakos, ou celui qui l\'aura vaincu, peut y passer.'] },
-      { id: 'enfant', x: 27, y: 26, sprite: 'enfant', move: 'wander', text: ['Mon papa dit que Drakos était un héros, avant.'] },
+      { id: 'garde-cap', x: 20, y: 2, sprite: 'garde', dir: 'down', gate: { badges: 8, open: (f, g) => (g?.state ? !!(f.drakos || g.state.badges?.[7]) : g.badgeCount() >= 8), tiles: [[20, 1], [21, 1]] }, text: (st) => (st.badges[7] || st.flags.drakos) ? [`La voie du Cap des Étoiles t'est ouverte, Champion${st.gender === 'f' ? 'ne' : ''}.`, 'Puisse le gardien des eaux t\'entendre.'] : ['Le Cap des Étoiles est interdit.', 'Seul Drakos, ou celui qui l\'aura vaincu, peut y passer.'] },
+      { id: 'enfant', x: 27, y: 26, sprite: 'enfant', move: 'wander', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Mon papa dit que Drakos sourit de nouveau, depuis son combat contre toi !'] : ['Mon papa dit que Drakos était un héros, avant.'] },
     ],
   };
   ville(L, 'L');
@@ -799,7 +862,7 @@ export function buildWorld() {
     buildings: [
       { kind: 'center', ...GRAND.center, x: 2, y: 3 }, { kind: 'mart', ...GRAND.mart, x: 13, y: 4 },
       { kind: 'house', x: 19, dx: 1, y: 6, roof: 'purple', npcs: [{ x: 4, y: 4, sprite: 'scientifique', text: ['Les dragons ne craignent presque rien...', 'sauf la Glace, la Fée et les autres dragons.'] }] },
-      { kind: 'bighouse', x: 13, y: 11, roof: 'purple', name: 'Musée des Dragons', npcs: [{ x: 5, y: 4, sprite: 'vieil_homme', text: ['Drakos a grandi en écoutant les histoires de ce musée.', 'Il rêvait de devenir Maître. Célestine l\'a battu en finale.', 'Depuis, il règne sur l\'archipel, loin de la Ligue.'] }, { x: 8, y: 5, sprite: 'scientifique', text: ['Regarde cette fresque : un Pokémon immense nageant sous la mer étoilée.', 'Odyssor. Les anciens disaient qu\'il apparaît au Cap des Étoiles quand les îles et le continent se réconcilient.', 'À côté, un oiseau d\'argent plonge dans la mer : Lugia. On dit qu\'Odyssor et Lugia sont les deux gardiens des eaux.'] }] },
+      { kind: 'bighouse', x: 13, y: 11, roof: 'purple', name: 'Musée des Dragons', interior: (id) => museeInterior(id), npcs: [{ x: 5, y: 4, sprite: 'vieil_homme', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Drakos est revenu s\'incliner devant les stèles du musée après votre duel.', 'Les trois frères ont enfin rouvert l\'archipel vers le continent.'] : ['Drakos a grandi en écoutant les histoires de ce musée.', 'Il rêvait de devenir Maître. Célestine l\'a battu en finale.', 'Depuis, il règne sur l\'archipel, loin de la Ligue.'] }, { x: 8, y: 5, sprite: 'scientifique', text: (st) => st.flags.odyssorMet ? ['La fresque d\'Odyssor semble briller davantage depuis ta rencontre au Cap des Étoiles !', 'Les anciens avaient raison : les deux gardiens des eaux veillent sur un archipel réconcilié.'] : (st.badges[7] || st.flags.drakos) ? ['Tu as vaincu Drakos : les îles et le continent se réconcilient enfin.', 'Va au nord de Fort-Écaille, au Cap des Étoiles... Odyssor doit déjà s\'y montrer !'] : ['Regarde cette fresque : un Pokémon immense nageant sous la mer étoilée.', 'Odyssor. Les anciens disaient qu\'il apparaît au Cap des Étoiles quand les îles et le continent se réconcilient.', 'À côté, un oiseau d\'argent plonge dans la mer : Lugia. On dit qu\'Odyssor et Lugia sont les deux gardiens des eaux.'] }] },
       { kind: 'house', x: 3, y: 13, roof: 'teal', npcs: [{ x: 2, y: 4, sprite: 'habitante', text: ['Au nord, la Route Victoire mène au Plateau Céleste.', 'Seuls les dresseurs aux quinze badges peuvent la franchir : les douze du continent et ceux des trois frères.'] }] },
       { kind: 'house', x: 22, y: 13, roof: 'red', npcs: [{ x: 4, y: 4, sprite: 'montagnard', text: ['La route 10 relie Cimelune à Bourg-Aube, par l\'ouest.', 'Ça rappelle des souvenirs, hein ?'] }] },
     ],
@@ -872,17 +935,17 @@ export function buildWorld() {
   routeItem(W, r1, 0.5, -1, 5, 'potion'); routeItem(W, r1, 0.9, 1, 5, 'poke-ball', 2);
 
   const H1 = relais(143, 196, 'e');
-  const r2 = G2({ id: 'r2', nom: 'Route 2', de: porte('B', 'r2'), vers: H1, effile: [true, false], long: 15, graine: 202, w: 11, grass: 0.7, trees: 0.05, flowers: 0.03, paysages: ['prairie', 'fleurs', 'bosquet', 'plateau', 'etang', 'riviere', 'rebords'], branches: 0.45, raccourci: 'coupe', anciens: 4, panneaux: ['ROUTE 2\n↑ Bois Murmure   ↓ Sylvebourg', null], voix: 'general' }, 'r2');
-  routeTrainer(W, r2, 0.2, -1, 3, 'Insectomane', 'Noé', [[1017, 6], [1018, 6, null, [33, 81, 106]], [10, 7]]);
-  routeTrainer(W, r2, 0.45, 1, 3, 'Fillette', 'Jade', [[1039, 7], [29, 7]]);
-  routeTrainer(W, r2, 0.7, -1, 4, 'Gamin', 'Sacha', [[21, 8], [1034, 7]]);
-  routeTrainer(W, r2, 0.9, 1, 3, 'Topdresseuse', 'Alba', [[1021, 8], [43, 9], [1011, 9]]);
+  const r2 = G2({ id: 'r2', nom: 'Route 2', de: porte('B', 'r2'), vers: H1, effile: [true, false], long: 15, graine: 202, w: 11, grass: 0.7, trees: 0.05, flowers: 0.03, paysages: ['prairie', 'fleurs', 'bosquet', 'plateau', 'etang', 'riviere', 'rebords'], branches: 0.45, raccourci: 'coupe', anciens: 4, panneaux: ['ROUTE 2\n↑ Bois Murmure   ↓ Sylvebourg', null], voix: 'general' }, 'r2', 'route2');
+  routeTrainer(W, r2, 0.2, -1, 3, 'Insectomane', 'Noé', [[1017, 10], [1018, 10, null, [33, 81, 106]], [10, 11]]);
+  routeTrainer(W, r2, 0.45, 1, 3, 'Fillette', 'Jade', [[1039, 11], [29, 11]]);
+  routeTrainer(W, r2, 0.7, -1, 4, 'Gamin', 'Sacha', [[21, 12], [1034, 11]]);
+  routeTrainer(W, r2, 0.9, 1, 3, 'Topdresseuse', 'Alba', [[1021, 12], [43, 12], [1011, 13]]);
   routeItem(W, r2, 0.33, 1, 4, 'antidote'); routeItem(W, r2, 0.6, -1, 4, 'potion', 2); routeItem(W, r2, 0.8, 1, 5, 'repel');
-  { const p = along(r2, 0.02), [x, y] = nearestWalkable(W, p.x, p.y); W.zone(x - 3, y - 3, x + 3, y + 3, { name: 'Route 2', music: 'route', trigger: 'rival2' }); }
+  { const p = along(r2, 0.02), [x, y] = nearestWalkable(W, p.x, p.y); W.zone(x - 8, y - 5, x + 8, y + 5, { name: 'Route 2', music: 'route2', trigger: 'rival2' }); }
 
   // le Bois Murmure : une forêt dense et sombre (on marche à l'ombre des frondaisons), un sentier qui serpente, deux
   // cabanes, une clairière cachée derrière un passage dans les arbres
-  const bois = G2({ id: 'bois', nom: 'Bois Murmure', de: relais(144, 196, 'e'), vers: arrivee('C', 'bois'), effile: [false, true], long: 7, graine: 303, w: 11, grass: 1.3, tall: T.DARKTALL, trees: 0.3, flowers: 0, theme: 'forest', ombre: 0.5, paysages: ['bosquet', 'prairie', 'bosquet', 'etang'], branches: 0, anciens: 4, voix: 'bois', bande: [4, 5], panneaux: [null, 'BOIS MURMURE\n↑ Pierrefort'] }, 'bois', 'forest');
+  const bois = G2({ id: 'bois', nom: 'Bois Murmure', de: relais(144, 196, 'e'), vers: arrivee('C', 'bois'), effile: [false, true], long: 7, graine: 303, w: 11, grass: 1.3, tall: T.DARKTALL, trees: 0.3, flowers: 0, theme: 'forest', ombre: 0.78, paysages: ['bosquet', 'prairie', 'bosquet', 'etang'], branches: 0, anciens: 4, voix: 'bois', bande: [4, 5], panneaux: [null, 'BOIS MURMURE\n↑ Pierrefort'] }, 'bois', 'forest');
   {
     /** cabane dans les bois : une petite clairière, une maison de bois et son intérieur, un sentier jusqu'à la route */
     const cabane = (id, name, x, y, vers, o = {}) => {
@@ -916,10 +979,10 @@ export function buildWorld() {
     W.npc({ id: 'bois:silhouette', x: cx3 - 1, y: cy3 + 1, sprite: 'medium', dir: 'left', text: ['Tu as trouvé le passage. Peu de gens le voient.', 'Ce bois murmure parce qu\'il se souvient. Hier, demain... pour lui, c\'est la même chose.', 'Ceux qui portent ce qu\'il attend trouvent toujours l\'autel.'] });
     W.item(cx3 + 1, cy3, 'rare-candy');
   }
-  routeTrainer(W, bois, 0.2, 1, 4, 'Insectomane', 'Adam', [[1017, 9], [1020, 9], [165, 9]]);
-  routeTrainer(W, bois, 0.42, -1, 4, 'Randonneuse', 'Clara', [[1015, 10], [69, 10]]);
-  routeTrainer(W, bois, 0.65, 1, 3, 'Insectomane', 'Timothée', [[167, 11], [1019, 11]]);
-  routeTrainer(W, bois, 0.85, -1, 4, 'Topdresseur', 'Yanis', [[1043, 12], [1011, 12], [1021, 11]]);
+  routeTrainer(W, bois, 0.2, 1, 4, 'Insectomane', 'Adam', [[1017, 12], [1020, 13], [165, 13]]);
+  routeTrainer(W, bois, 0.42, -1, 4, 'Randonneuse', 'Clara', [[1015, 13], [69, 13]]);
+  routeTrainer(W, bois, 0.65, 1, 3, 'Insectomane', 'Timothée', [[167, 14], [1019, 14]]);
+  routeTrainer(W, bois, 0.85, -1, 4, 'Topdresseur', 'Yanis', [[1043, 14], [1011, 14], [1021, 14]]);
   routeItem(W, bois, 0.3, -1, 6, 'super-potion'); routeItem(W, bois, 0.55, 1, 6, 'paralyze-heal'); routeItem(W, bois, 0.75, -1, 6, 'moon-stone');
 
   // route 3 : elle serpente vers le Mont Lunaire et grimpe sur ses contreforts jusqu'à la Grotte Lunaire, qui le traverse
@@ -929,65 +992,65 @@ export function buildWorld() {
   const g1in = W.building('cave', 146 + LX, 38 + LY), g1out = W.building('cave', 171 + LX, 38 + LY);
   const r3a = G2({ id: 'r3', nom: 'Route 3', de: porte('C', 'r3'), vers: { x: g1in.doorX, y: g1in.doorY + 1, dir: 'n' }, long: 6, graine: 404, w: 10, grass: 0.8, trees: 0.04, rocks: 0.02, paysages: ['rochers', 'prairie', 'bosquet', 'fleurs'], branches: 0.5, anciens: 4, panneaux: ['ROUTE 3\n→ Grotte Lunaire, Mont Lunaire', null], voix: 'montagne' }, 'r3');
   plateau(W, polygone([[137.5 + LX, 27 + LY], [153 + LX, 25 + LY], [154.5 + LX, 34 + LY], [153.5 + LX, 47.5 + LY], [146 + LX, 48.5 + LY], [137.5 + LX, 47.5 + LY]]), 1);
-  routeTrainer(W, r3a, 0.35, 1, 3, 'Montagnard', 'Béranger', [[1026, 11], [74, 12], [66, 12]]);
-  routeTrainer(W, r3a, 0.7, -1, 3, 'Fillette', 'Lise', [[1039, 12], [35, 11]]);
+  routeTrainer(W, r3a, 0.35, 1, 3, 'Montagnard', 'Béranger', [[1026, 14], [74, 15], [66, 15]]);
+  routeTrainer(W, r3a, 0.7, -1, 3, 'Fillette', 'Lise', [[1039, 15], [35, 14]]);
   routeItem(W, r3a, 0.55, 1, 4, 'burn-heal');
-  routeTrainer(W, r3a, 0.15, -1, 3, 'Gamin', 'Joris', [[1024, 11], [21, 11]]);
-  routeTrainer(W, r3a, 0.88, 1, 3, 'Randonneuse', 'Célia', [[1026, 12], [1039, 12]]);
+  routeTrainer(W, r3a, 0.15, -1, 3, 'Gamin', 'Joris', [[1024, 14], [21, 14]]);
+  routeTrainer(W, r3a, 0.88, 1, 3, 'Randonneuse', 'Célia', [[1026, 15], [1039, 15]]);
   const r3b = G2({ id: 'r3e', nom: 'Route 3', de: { x: g1out.doorX, y: g1out.doorY + 1, dir: 's' }, vers: arrivee('D', 'r3e'), long: 7, graine: 505, w: 9, grass: 0.6, trees: 0.03, paysages: ['prairie', 'rochers', 'fleurs', 'etang'], branches: 0.5, anciens: 1, panneaux: [null, 'ROUTE 3\n→ Port-Azur'], voix: 'montagne' }, 'r3');
   plateau(W, polygone([[167.5 + LX, 26 + LY], [181.5 + LX, 26 + LY], [181.5 + LX, 47.5 + LY], [167.5 + LX, 47.5 + LY]]), 1);
-  routeTrainer(W, r3b, 0.6, -1, 3, 'Randonneuse', 'Maëlle', [[1034, 13], [27, 13]]);
+  routeTrainer(W, r3b, 0.6, -1, 3, 'Randonneuse', 'Maëlle', [[1034, 16], [27, 16]]);
 
   // route 4 : elle monte sur les falaises qui dominent la mer, longe le bord, puis redescend vers Voltacité
   const r4 = G2({ id: 'r4', nom: 'Route 4', de: porte('D', 'r4'), vers: arrivee('E', 'r4'), long: 11, graine: 606, w: 12, grass: 0.6, trees: 0.03, flowers: 0.03, paysages: ['plateau', 'prairie', 'fleurs', 'etang', 'rochers', 'riviere'], branches: 0.4, raccourci: 'coupe', anciens: 4, panneaux: ['ROUTE 4\n→ Voltacité', 'ROUTE 4\n← Port-Azur'], voix: 'mer' }, 'r4', 'route2');
-  routeTrainer(W, r4, 0.18, -1, 4, 'Pêcheur', 'Yves', [[1031, 15], [1029, 15], [60, 15]]);
-  routeTrainer(W, r4, 0.4, 1, 4, 'Marin', 'Loïc', [[66, 16], [1033, 16]]);
-  routeTrainer(W, r4, 0.62, -1, 4, 'Fillette', 'Romane', [[1037, 16], [179, 17]]);
-  routeTrainer(W, r4, 0.85, 1, 3, 'Topdresseur', 'Kylian', [[1011, 18], [84, 17], [1026, 18]]);
+  routeTrainer(W, r4, 0.18, -1, 4, 'Pêcheur', 'Yves', [[1031, 19], [1029, 19], [60, 19]]);
+  routeTrainer(W, r4, 0.4, 1, 4, 'Marin', 'Loïc', [[66, 20], [1033, 20]]);
+  routeTrainer(W, r4, 0.62, -1, 4, 'Fillette', 'Romane', [[1037, 20], [179, 21]]);
+  routeTrainer(W, r4, 0.85, 1, 3, 'Topdresseur', 'Kylian', [[1011, 21], [84, 21], [1026, 22]]);
   routeItem(W, r4, 0.3, 1, 5, 'great-ball', 2); routeItem(W, r4, 0.72, -1, 5, 'water-stone', 1, 'monde:265,47');   // identifiant d'avant les talus (anciennes sauvegardes)
 
   const r5 = G2({ id: 'r5', nom: 'Route 5', de: porte('E', 'r5'), vers: arrivee('F', 'r5'), long: 17, graine: 707, w: 12, grass: 0.75, trees: 0.05, rocks: 0.01, paysages: ['prairie', 'rebords', 'rochers', 'etang', 'fleurs', 'riviere', 'bosquet'], branches: 0.4, raccourci: 'eclate', anciens: 5, panneaux: ['ROUTE 5\n↓ Floralia', 'ROUTE 5\n↑ Voltacité'], voix: 'general' }, 'r5');
   // au milieu de la route, un tertre : un escalier taillé y grimpe, sa falaise domine le sentier
   tertre(W, r5, 0.5, 'ether', 2);
-  routeTrainer(W, r5, 0.12, 1, 4, 'Scientifique', 'Aurélien', [[1036, 19], [100, 19], [81, 20]]);
-  routeTrainer(W, r5, 0.3, -1, 4, 'Randonneuse', 'Élise', [[77, 20], [1014, 20]]);
-  routeTrainer(W, r5, 0.46, 1, 4, 'Karatéka', 'Kenji', [[66, 21], [1033, 22]]);
-  routeTrainer(W, r5, 0.6, -1, 4, 'Gamin', 'Nathan', [[1034, 20], [22, 20], [209, 21]]);
-  routeTrainer(W, r5, 0.78, 1, 4, 'Topdresseuse', 'Zoé', [[1037, 22], [1043, 21], [179, 21]]);
+  routeTrainer(W, r5, 0.12, 1, 4, 'Scientifique', 'Aurélien', [[1036, 26], [100, 26], [81, 27]]);
+  routeTrainer(W, r5, 0.3, -1, 4, 'Randonneuse', 'Élise', [[77, 27], [1014, 27]]);
+  routeTrainer(W, r5, 0.46, 1, 4, 'Karatéka', 'Kenji', [[66, 28], [1033, 29]]);
+  routeTrainer(W, r5, 0.6, -1, 4, 'Gamin', 'Nathan', [[1034, 27], [22, 27], [209, 28]]);
+  routeTrainer(W, r5, 0.78, 1, 4, 'Topdresseuse', 'Zoé', [[1037, 29], [1043, 28], [179, 28]]);
   routeItem(W, r5, 0.22, -1, 5, 'super-potion', 2); routeItem(W, r5, 0.5, 1, 5, 'thunder-stone'); routeItem(W, r5, 0.7, -1, 5, 'full-heal'); routeItem(W, r5, 0.9, 1, 5, 'rare-candy');
 
   const r6 = G2({ id: 'r6', nom: 'Route 6', de: porte('F', 'r6'), vers: arrivee('G', 'r6'), long: 10, graine: 808, w: 12, grass: 0.8, trees: 0.06, flowers: 0.04, paysages: ['fleurs', 'prairie', 'plateau', 'etang', 'bosquet'], branches: 0.4, anciens: 4, panneaux: ['ROUTE 6\n→ Mirage', 'ROUTE 6\n← Floralia'], voix: 'general' }, 'r6', 'route2');
   // une falaise boisée et un petit belvédère où l'on monte par un escalier taillé
   tertre(W, r6, 0.8, 'elixir', 1);
-  routeTrainer(W, r6, 0.15, 1, 4, 'Randonneuse', 'Nina', [[1038, 24], [70, 24]]);
-  routeTrainer(W, r6, 0.35, -1, 4, 'Insectomane', 'Thibault', [[1019, 25], [127, 25]]);
-  routeTrainer(W, r6, 0.55, 1, 3, 'Médium', 'Gwenaëlle', [[1023, 25], [92, 24], [1039, 26]]);
-  routeTrainer(W, r6, 0.75, -1, 4, 'Topdresseur', 'Axel', [[47, 26], [1020, 26], [1016, 26]]);
+  routeTrainer(W, r6, 0.15, 1, 4, 'Randonneuse', 'Nina', [[1038, 31], [70, 31]]);
+  routeTrainer(W, r6, 0.35, -1, 4, 'Insectomane', 'Thibault', [[1019, 32], [127, 32]]);
+  routeTrainer(W, r6, 0.55, 1, 3, 'Médium', 'Gwenaëlle', [[1023, 32], [92, 32], [1039, 33]]);
+  routeTrainer(W, r6, 0.75, -1, 4, 'Topdresseur', 'Axel', [[47, 33], [1020, 33], [1016, 34]]);
   routeItem(W, r6, 0.25, -1, 5, 'leaf-stone'); routeItem(W, r6, 0.65, 1, 5, 'hyper-potion'); routeItem(W, r6, 0.9, -1, 5, 'revive');
 
   // route 7 : de Mirage au Cap Mirage, face à l'archipel
   const CAP = { x: 830, y: 548 };
   const r7 = G2({ id: 'r7', nom: 'Route 7', de: porte('G', 'r7'), vers: { x: CAP.x, y: CAP.y, dir: 's' }, effile: [true, false], long: 6, graine: 909, w: 12, grass: 0.7, trees: 0.04, rocks: 0.03, paysages: ['rebords', 'rochers', 'prairie', 'fleurs'], branches: 0.4, anciens: 4, panneaux: ['ROUTE 7\n↓ Cap Mirage', null], voix: 'mer' }, 'r7');
-  routeTrainer(W, r7, 0.25, 1, 4, 'Médium', 'Ophélie', [[1023, 28], [97, 29]]);
-  routeTrainer(W, r7, 0.55, -1, 4, 'Karatéka', 'Bruno', [[1033, 29], [107, 29], [106, 30]]);
-  routeTrainer(W, r7, 0.8, 1, 4, 'Topdresseuse', 'Lou', [[78, 31], [1012, 31], [1040, 30]]);
-  routeTrainer(W, r7, 0.4, 1, 3, 'Pêcheur', 'Yohan', [[1029, 28], [118, 29]]);
+  routeTrainer(W, r7, 0.25, 1, 4, 'Médium', 'Ophélie', [[1023, 36], [97, 37]]);
+  routeTrainer(W, r7, 0.55, -1, 4, 'Karatéka', 'Bruno', [[1033, 37], [107, 37], [106, 38]]);
+  routeTrainer(W, r7, 0.8, 1, 4, 'Topdresseuse', 'Lou', [[78, 38], [1012, 39], [1040, 38]]);
+  routeTrainer(W, r7, 0.4, 1, 3, 'Pêcheur', 'Yohan', [[1029, 36], [118, 37]]);
   routeItem(W, r7, 0.4, -1, 5, 'fire-stone'); routeItem(W, r7, 0.25, 1, 5, 'eviolite', 1, 'item:r7:eviolite');
   // Cap Mirage : plage, ponton et le rival qui attend
   { const { x, y } = CAP; W.rect(x - 22, y, x + 22, y + 6, T.SAND, [T.TREE, T.GRASS, T.TALL, T.WATER, T.FLOWER]); W.rect(x - 22, y + 7, x + 22, y + 9, T.WATER, [T.TREE, T.GRASS, T.SAND, T.TALL]);
     W.rect(x - 18, y + 4, x + 18, y + 6, T.SAND, [T.WATER]);
     W.zone(x - 22, y - 2, x + 22, y + 6, { name: 'Cap Mirage', music: 'route', trigger: 'rival4' });
     W.sign(x + 9, y + 1, 'CAP MIRAGE\nAu sud-est : Île de Granit. Au sud : Cendrelune.\nTourbillons au large : baignade interdite. Passeur pour l\'archipel.');
-    W.npc({ id: 'cap:pecheur', x: x - 6, y: y + 2, sprite: 'pecheur', dir: 'down', text: ['Les trois îles que tu vois là-bas, ce sont les îles des trois frères.', 'Granit, la plus proche. Puis Cendrelune, le volcan. Et la Grande Île, tout au fond.', 'Drakos, l\'aîné, règne sur les trois depuis Fort-Écaille.', 'Même avec le Harnais Flottant, n\'essaie pas d\'y aller à la nage : les tourbillons t\'avaleraient. Le passeur du Cap t\'y emmènera.', 'Là-bas, ton Harnais te servira pour passer d\'une île à l\'autre.'] }); }
+    W.npc({ id: 'cap:pecheur', x: x - 6, y: y + 2, sprite: 'pecheur', dir: 'down', text: (st) => (st.badges[7] || st.flags.drakos) ? ['Les ferries traversent de nouveau le détroit jusqu\'à Port-Granit !', 'Tu as réussi là où la Ligue hésitait depuis des années : les trois frères sont réconciliés.'] : ['Les trois îles que tu vois là-bas, ce sont les îles des trois frères.', 'Granit, la plus proche. Puis Cendrelune, le volcan. Et la Grande Île, tout au fond.', 'Drakos, l\'aîné, règne sur les trois depuis Fort-Écaille.', 'Même avec le Harnais Flottant, n\'essaie pas d\'y aller à la nage : les tourbillons t\'avaleraient. Le passeur du Cap t\'y emmènera.', 'Là-bas, ton Harnais te servira pour passer d\'une île à l\'autre.'] }); }
 
   // Grande Île : route 11 (de la plage est à Fort-Écaille, par une passe rocheuse) et forêt d'Écaille au sud
   const PLAGE11 = { x: 668, y: 744 };
   const r11 = G2({ id: 'r11', nom: 'Route 11', de: { x: PLAGE11.x, y: PLAGE11.y, dir: 'w' }, vers: arrivee('L', 'r11'), effile: [false, true], long: 6, graine: 1111, w: 10, grass: 0.8, trees: 0.06, rocks: 0.05, paysages: ['rochers', 'prairie', 'bosquet'], branches: 0.4, anciens: 2, voix: 'mer' }, 'ecaille');
   W.rect(PLAGE11.x - 2, PLAGE11.y - 4, PLAGE11.x + 6, PLAGE11.y + 5, T.SAND, [T.TREE, T.GRASS, T.TALL]);
   // la passe : des rochers fissurés barrent la route sur toute sa largeur (Éclate-Roc)
-  { const p = along(r11, 0.55); for (let k = -6; k <= 6; k++) { const x = Math.round(p.x + p.nx * k), y = Math.round(p.y + p.ny * k); for (const [xx, yy] of [[x, y], [x + 1, y]]) { const t = W.get(xx, yy); if (t !== T.TREE && t !== T.WATER) W.set(xx, yy, T.SMASH); } } }
-  // la passe est une gorge : deux murailles de roche l'enserrent, de part et d'autre du sentier (on y passe à trois de front)
-  { const g = [...bande(r11, 2.6, 10, 1, 0.3, 0.72), ...bande(r11, 2.6, 10, -1, 0.3, 0.72)];
+  { const p = along(r11, 0.55); for (let k = -12; k <= 12; k++) { const x = Math.round(p.x + p.nx * k), y = Math.round(p.y + p.ny * k); for (const [xx, yy] of [[x, y], [x + 1, y], [x, y + 1]]) { const t = W.get(xx, yy); if (t !== T.TREE && t !== T.PINE && t !== T.CLIFF && t !== T.WATER) W.set(xx, yy, T.SMASH); } } }
+  // la passe est une gorge : deux murailles de roche l'enserrent, de part et d'autre du sentier
+  { const g = [...bande(r11, 2.6, 12, 1, 0.3, 0.72), ...bande(r11, 2.6, 12, -1, 0.3, 0.72)];
     const pris = new Set([...W.npcs.map((n) => n.x + ',' + n.y), ...W.items.map((i) => i.x + ',' + i.y)]);
     for (const [x, y] of g) if ([T.GRASS, T.TALL, T.FLOWER, T.ROCK].includes(W.get(x, y)) && !pris.has(x + ',' + y)) W.set(x, y, T.TREE);
     massif(W, g, { pas: 2, max: 2 }); boucherLocal(W, r11.res.cells, nearestWalkable(W, ...r11[1]), r11.res.rect, T.TREE, 'r11:'); }
@@ -1075,12 +1138,10 @@ export function buildWorld() {
     return { R, pier, pierV, flagGate, thing, offRoute };
   };
   const { pierV, thing, offRoute, pier } = outils(W);
-  // Méga-Gemmes et légendaires à Méga (Arcadia), une fois le Méga-Anneau reçu à Port-Granit
+  // Méga-Gemmes à Méga (Arcadia), une fois le Méga-Anneau reçu à Port-Granit
   gemmes(W, r7, 0, [[0.5, 1, 'tyranitarite']]); gemmes(W, r9, 1, [[0.6, 1, 'lucarionite']]);
   gemmes(W, r10, 2, [[0.3, -1, 'gyaradosite'], [0.8, 1, 'aerodactylite']]); gemmes(W, r11, 3, [[0.5, 1, 'absolite']]);
   gemmes(W, r12, 4, [[0.4, -1, 'scizorite'], [0.85, 1, 'heracronite']]);
-  legend({ id: 'latias', sp: 380, lvl: 50, ...xy(offRoute(r10, 0.55, -1, 3)), cond: (f, g) => g.badgeCount() >= 8, intro: ['Un souffle chaud frôle la route...', 'Un Pokémon rouge et blanc plane en silence : Latias !'] });
-  legend({ id: 'diancie', sp: 719, lvl: 55, ...xy(offRoute(r12, 0.6, -1, 3)), cond: (f, g) => g.badgeCount() >= 8, intro: ['Des cristaux roses scintillent entre les arbres...', 'Une petite princesse de diamant apparaît : Diancie !'] });
   // le passeur du Cap Mirage et le ponton de Port-Granit : le seul bateau qui franchit les tourbillons de l'archipel
   // (5 badges : on y vient d'abord à pied, par Mirage ; le bateau de l'Embarcadère n'y mène pas plus tôt)
   pierV('cap', 'Cap Mirage', CAP.x + 12, CAP.y + 7, 1, 2, 5, { town: 'Cap Mirage' });
@@ -1092,7 +1153,7 @@ export function buildWorld() {
     for (let d = 1; d <= 5; d++) { const x = Math.floor(p.x + 0.5 + p.nx * d), y = Math.floor(p.y + 0.5 + p.ny * d); if (!pas.some(([a, b]) => a === x && b === y)) pas.push([x, y]); }
     pas.forEach(([x, y], i) => { const q = pas[i - 1]; if (q && q[0] !== x && q[1] !== y && !walkable(W.get(x, q[1]))) W.set(x, q[1], T.GRASS); if (!walkable(W.get(x, y))) W.set(x, y, T.GRASS); });
     const [sx, sy] = pas[pas.length - 1], [cx, cy] = pas[pas.length - 2]; thing('statue', sx, sy, { type: 'shrine' });
-    legend({ id: 'celebi', sp: 251, lvl: 20, x: cx, y: cy, cond: 'celebi', intro: ['La GS Ball se met à trembler...', 'Un petit Pokémon vert surgit d\'entre les feuilles : Celebi !'] }); }
+    legend({ id: 'celebi', sp: 251, lvl: 30, x: cx, y: cy, cond: 'celebi', intro: ['La GS Ball se met à trembler...', 'Un petit Pokémon vert surgit d\'entre les feuilles : Celebi !'] }); }
 
   // Embarcadère de l'Aube : un sentier part de la route 1 vers la baie
   { const p = along(r1, 0.55), y = Math.round(p.y); let x = Math.round(p.x) + 3;
@@ -1308,7 +1369,7 @@ export function buildWorld() {
     W.warp(out.doorX, out.doorY, { map: 'grotte', x: cx, y: cy, dir: 'up' });
     grotte.deco.push({ k: 'exitlight', x: cx, y: cy + 1 });
   }
-  caveTrainers(grotte, [['Montagnard', 'Roger', [[1026, 12], [1028, 13]]], ['Gamin', 'Enzo', [[1024, 11], [41, 12], [1047, 12]]], ['Montagnard', 'Bernard', [[50, 13], [74, 13], [1026, 14]]]], 11);
+  caveTrainers(grotte, [['Montagnard', 'Roger', [[1026, 15], [1028, 16]]], ['Gamin', 'Enzo', [[1024, 14], [41, 15], [1047, 15]]], ['Montagnard', 'Bernard', [[50, 16], [74, 16], [1026, 16]]]], 11);
   caveItems(grotte, ['escape-rope', 'moon-stone', 'super-potion', 'great-ball'], 12);
 
   // Grotte Victoire : des rochers fissurés en barrent les galeries (Éclate-Roc)
@@ -1326,11 +1387,13 @@ export function buildWorld() {
   smashOnPath(victoire, { x: 50, y: 34 }, 3, 991);
 
   /* ======================== TERRES DU SUD ======================== */
-  buildSud({ W, maps, towns, routes, G2, routeTrainer, routeItem, buildTown, poserBatiment, ENC, ledges, PONT });
+  buildSud({ W, maps, towns, routes, G2, routeTrainer, routeItem, buildTown, poserBatiment, ENC, ledges, PONT, gymGuard });
+  legend({ id: 'latias', sp: 380, lvl: 60, ...xy(offRoute(routes.find((q) => q.id === 'r14').pts, 0.45, -1, 5)), cond: (f, g) => g.badgeCount() >= 9, intro: ['Un souffle écarlate fend le vent des falaises…', 'Latias plane au-dessus des embruns de Port-Lisière !'] });
+  legend({ id: 'diancie', sp: 719, lvl: 68, ...xy(offRoute(routes.find((q) => q.id === 'r18').pts, 0.45, 1, 5)), cond: (f, g) => g.badgeCount() >= 13, intro: ['Des cristaux roses scintillent parmi les fleurs…', 'Une princesse de diamant veille sur la route de Rosebrume : Diancie !'] });
   // ceintures de tourbillons : l'archipel des trois frères et les îles de l'Est ne s'atteignent qu'en bateau
   tourbillons(W, [
     [[938, 0], [938, 812]], [[938, 812], [1199, 812]],                                  // îles de l'Est
-    [[476, 562], [735, 562]], [[476, 562], [476, 805]], [[476, 805], [938, 805]],         // archipel : nord, ouest, sud
+    [[476, 562], [735, 562]], [[476, 562], [476, 805]], [[0, 805], [476, 805]], [[476, 805], [938, 805]],         // archipel : nord, ouest, sud + barrage détroit sud
     [[735, 552], [735, 640]], [[735, 640], [815, 640]], [[815, 566], [815, 640]], [[815, 566], [938, 566]],   // autour de l'Îlot des Marées
   ], 1.0, 2026);
 
@@ -1342,18 +1405,21 @@ export function buildWorld() {
   const gymTrainers = [
     [['Insectomane', 'Lucas', [[13, 9], [1017, 10]]], ['Jardinière', 'Anémone', [[540, 10], [401, 10]]]],   // la Ruche de Sylvebourg (niveaux 9 à 11)
     [['Marin', 'Yann', [[1029, 17], [116, 17]]], ['Fillette', 'Océane', [[118, 18], [1031, 18]]], ['Pêcheur', 'Paul', [[60, 19], [1033, 19]]]],
-    [['Scientifique', 'Alan', [[100, 23], [1034, 23]]], ['Topdresseuse', 'Électra', [[1036, 24], [25, 24]]], ['Scientifique', 'Ohm', [[82, 25]]]],
+    [['Scientifique', 'Alan', [[100, 23], [1034, 23]]], ['Topdresseuse', 'Électra', [[1036, 24], [25, 24, null, [351, 98, 86, 451]]]], ['Scientifique', 'Ohm', [[82, 25]]]],
     [['Randonneuse', 'Rose', [[69, 28], [1021, 28]]], ['Topdresseuse', 'Lila', [[44, 29], [1038, 29]]], ['Randonneuse', 'Iris', [[189, 30]]]],
     [['Médium', 'Esther', [[1039, 33], [178, 33]]], ['Médium', 'Félix', [[97, 34], [1030, 34]]], ['Topdresseuse', 'Luna', [[196, 35]]]],
     [['Montagnard', 'Marcel', [[1026, 38], [74, 38]]], ['Montagnard', 'Henri', [[95, 39], [1028, 39]]], ['Garde d\'Écaille', 'Gwen', [[1027, 40]]]],
     [['Karatéka', 'Akira', [[1041, 43], [58, 43]]], ['Topdresseur', 'Blaise', [[78, 44], [1005, 44]]], ['Garde d\'Écaille', 'Ignace', [[1042, 45], [218, 44]]]],
-    [['Garde d\'Écaille', 'Kael', [[1049, 47], [1050, 48]]], ['Topdresseuse', 'Wyrna', [[148, 49], [1044, 49]]], ['Garde d\'Écaille', 'Ivar', [[147, 48], [1050, 49], [1025, 49]]]],
+    [['Garde d\'Écaille', 'Kael', [[1049, 47], [1050, 48]]], ['Topdresseuse', 'Wyrna', [[148, 49], [329, 49]]], ['Garde d\'Écaille', 'Ivar', [[147, 48], [1050, 49], [334, 49]]]],
     ...GYM_TRAINERS_SUD,
   ];
   // quatrième dresseur des arènes qui n'en avaient que deux ou trois
   const GYM_EXTRA = [
     ['Insectomane', 'Basile', [[1018, 10, null, [33, 81, 106]], [1020, 11]]], ['Pêcheur', 'Gilles', [[1029, 18]]], ['Scientifique', 'Volt', [[1034, 24]]], ['Fillette', 'Pivoine', [[1021, 29]]],
     ['Médium', 'Isaure', [[1039, 34]]], ['Montagnard', 'Roch', [[1026, 39]]], ['Karatéka', 'Kazuo', [[1041, 44]]], ['Topdresseur', 'Siegfried', [[1049, 48]]],
+    ['Homme d\'affaires', 'Valéry', [[217, 55], [474, 55]]], ['Topdresseuse', 'Gwendoline', [[227, 58], [398, 58]]], ['Scientifique', 'Édouard', [[110, 61], [452, 61]]],
+    ['Ouvrier', 'Sébastien', [[530, 64], [464, 64]]], ['Ouvrier', 'Castor', [[208, 67], [598, 67]]], ['Dame Kimono', 'Olympe', [[468, 70], [700, 70]]],
+    ['Topdresseuse', 'Valériane', [[430, 73], [461, 73]]],
   ];
   // cinquième dresseur des arènes dessinées qui ont cinq places
   const GYM_CINQUIEME = {
@@ -1365,7 +1431,107 @@ export function buildWorld() {
     bug: [['Gamin', 'Théodore'], ['Insectomane', 'Mathis']],
   };
   // objets des recoins (case « o » des plans)
-  const OBJETS_ARENE = { 0: ['potion', 'paralyze-heal'], 1: ['mystic-water'], 11: ['soft-sand'] };
+  // la Ruche : un Antidote (les Mimigal d'Hector empoisonnent), pas un Anti-Para
+  const OBJETS_ARENE = { 0: ['potion', 'antidote'], 1: ['mystic-water'], 11: ['soft-sand'] };
+  // répliques [avant, après le combat] des dresseurs des arènes de Voltacité (2), Floralia (3), Mirage (4), des trois
+  // frères de l'archipel (Port-Granit 5, Cendrelune 6, Fort-Écaille 7) et des sept arènes des Terres du Sud (Métropole 8
+  // à Ombreval 14), dans l'ordre de leurs places sur le plan ; aucune ne dit si le joueur est un garçon ou une fille, et
+  // dans les arènes de Margot, Morgane et Lilas chacune parle de « notre Championne »
+  const REPLIQUES_ARENE = {
+    2: [
+      ['Bzzt ! Tu sens ce picotement ? C\'est la dynamo qui te souhaite la bienvenue !', 'Mes circuits ont grillé... Notre Championne va te recharger, elle.'],
+      ['Barrières rouges, barrières bleues... Moi, je ne me trompe jamais de courant !', 'Tu as inversé la tendance. Joli court-circuit ! Notre Championne t\'attend.'],
+      ['Volta me l\'a appris : la vitesse avant tout !', 'Trop rapide pour moi... Et notre Championne l\'est encore plus.'],
+      ['Le dernier fusible, c\'est moi ! Montre-moi ta tension !', 'La porte du générateur est à toi. Notre Championne t\'attend derrière.'],
+    ],
+    3: [
+      ['Chut... Les fleurs poussent mieux dans le calme. Mais un petit combat, ça les arrose !', 'Mes fleurs se referment... Notre Championne saura les faire éclore.'],
+      ['Une dalle de travers, et tout le parterre se referme. Je te montre comment on fait ?', 'Tu as la main verte, on dirait. Notre Championne va être ravie.'],
+      ['Mes Pokémon Plante adorent le soleil de la serre. Ils sont en pleine forme !', 'Il va falloir que je rempote mon équipe. Notre Championne, elle, ne flétrit jamais.'],
+      ['Le carré de la Reine ne s\'ouvre qu\'avec de la patience. Tu en as ?', 'De la patience et de la force : notre Championne va adorer.'],
+      ['Les épines, ça pique ! Flora me l\'a assez répété.', 'Aïe. Tes Pokémon ont des épines, eux aussi. Gare à notre Championne !'],
+    ],
+    4: [
+      ['Je t\'ai vu arriver... dans un rêve, cette nuit.', 'Mon rêve ne finissait pas comme ça. Notre Championne, elle, l\'avait vu venir.'],
+      ['Lune, soleil, étoile... Tu sais déjà quel orbe toucher ?', 'Tu lis le palais mieux que moi. Notre Championne t\'attend au fond.'],
+      ['Les téléporteurs t\'ont donné le tournis ? Mes Pokémon Psy vont finir le travail !', 'C\'est moi qui ai la tête qui tourne... Notre Championne ne te fera pas de cadeau.'],
+      ['Sibylle voit l\'avenir. Et moi, je vois ta défaite !', 'Ma boule de cristal était embuée... Notre Championne, elle, ne se trompe jamais.'],
+      ['Le Palais des Songes garde ses secrets. Ta victoire n\'en fera pas partie !', 'Mes songes s\'envolent... Notre Championne t\'attend.'],
+    ],
+    // la Carrière de Basalte : rochers à pousser dans les fosses
+    5: [
+      ['Ici, on ne contourne pas la roche : on la pousse. Mes Pokémon aussi sont durs à déplacer !', 'Tu m\'as roulé comme un galet... Basalte, lui, ne bouge pas d\'un pouce.'],
+      ['Un rocher dans chaque fosse, et la voie s\'ouvre. Deux Pokémon de front, et elle se referme !', 'Tu as comblé toutes mes failles. Notre Champion t\'attend au bout de la carrière.'],
+      ['Les Gardes d\'Écaille surveillent cette carrière pour Drakos. Trois contre trois, sans discuter !', 'Tch... La roche se fissure. Ne crois pas que Basalte cédera aussi vite.'],
+      ['Trente ans que je taille le granit de l\'île. Toi, je vais te tailler en pièces !', 'Bien taillé... Tu as le coup de pioche. Notre Champion va apprécier.'],
+      ['Un rocher mal poussé, et il faut tout reprendre au pupitre. Un combat mal engagé, c\'est pareil !', 'Éboulement général dans mon équipe... Monte voir notre Champion, la voie est dégagée.'],
+    ],
+    // la Forge de Pyros : vannes rouge et noire, coulées de lave, gardiens du savoir
+    6: [
+      ['Kiai ! La chaleur de la forge endurcit le corps. Viens tâter de mes flammes !', 'Refroidi d\'un seul coup... Pyros, lui, ne s\'éteint jamais.'],
+      ['Vanne rouge, vanne noire : une coulée se fige, l\'autre repart. Mes deux Pokémon se relaient pareil !', 'Tu as fermé le robinet... Notre Champion bout d\'impatience, là-haut.'],
+      ['Ordre de Drakos : personne n\'atteint la Grande Île sans passer par le feu. À trois, on t\'encercle !', 'Mon uniforme sent le roussi... Passe. Mais Pyros te fera regretter le voyage.'],
+      ['Je médite au bord de la lave depuis l\'aube. Mon esprit est un brasier !', 'Il ne reste que des braises... Va, notre Champion t\'attend au cœur du volcan.'],
+      ['Les gardiens du savoir posent des questions. Moi, je ne pose que mes poings !', 'Belle riposte. Garde ce feu-là pour notre Champion !'],
+    ],
+    // la Tour de Drakos : statues qui rugissent, ponts-dragons au-dessus du gouffre
+    7: [
+      ['Halte ! Les statues ne rugissent que pour ceux qui le méritent. Prouve-le !', 'Les ponts pivotent pour toi... Drakos t\'observe déjà, là-haut.'],
+      ['Deux dragons valent mieux qu\'un. Sauras-tu regarder des deux côtés du gouffre ?', 'Mes dragons baissent la tête. Notre Champion, lui, ne la baisse devant personne.'],
+      ['Dix ans que je garde cette tour. Dix ans que personne ne passe. Trois dragons te barrent la route !', 'Dix ans... et c\'est toi. Avance. Notre Champion attendait peut-être ce jour.'],
+      ['On dit que j\'ai tenu trois tours face à Drakos. Et toi, combien en tiendras-tu face à moi ?', 'Trois tours... C\'est ce que j\'ai tenu face à toi. Notre Champion va enfin avoir un vrai combat.'],
+      ['Un faux pas, et c\'est le gouffre. Une attaque mal choisie, et c\'est pareil !', 'Tu marches droit, même au-dessus du vide. Monte : notre Champion t\'attend au sommet.'],
+    ],
+    // la Salle des Marchés de Margot : trois parquets, des bornes de cote à consulter dans le bon ordre
+    8: [
+      ['Parquet 1, les valeurs sûres ! Ici, on pèse chaque titre avant d\'acheter. Voyons ce que pèse ton équipe.', 'Mon portefeuille s\'effondre... Notre Championne, elle, ne vend jamais à perte.'],
+      ['De l\'aube à la clôture, une séance se joue en cinq temps. Notre duo, lui, la boucle en deux !', 'Clôture en forte baisse pour nous deux. Notre Championne t\'attend à la corbeille, tout en haut.'],
+      ['Dernier parquet avant la corbeille : les indices de Margot. Trois titres contre trois, la cote monte !', 'Krach sur toute la ligne... Notre Championne adore les valeurs qui grimpent aussi vite.'],
+    ],
+    // les Hauteurs d'Aurèle : des îles dans le ciel, des canons à vent qui pivotent, deux manivelles
+    9: [
+      ['Bienvenue dans les Hauteurs ! Ici, un canon mal réglé ne tire pas. Mes oiseaux, eux, partent toujours !', 'Abattu en plein vol... Aurèle, lui, ne perd jamais d\'altitude.'],
+      ['Après chaque tir, le canon pivote d\'un quart de tour. Nous, on pivote à deux !', 'Atterrissage forcé pour toute l\'escadrille. Notre Champion t\'attend sur l\'île du nord.'],
+      ['Trois ailes dans le même courant, ça fait une tempête. Tu sens le vent tourner ?', 'Le vent est tombé... Garde ton souffle pour notre Champion.'],
+      ['L\'île du milieu mène partout... ou nulle part, selon son canon. Voyons où mène ce combat !', 'Tu lis le vent mieux que moi. Notre Champion va avoir de la concurrence, là-haut.'],
+      ['Cette manivelle règle un canon tout au sud-ouest. Mais d\'abord, c\'est moi qui te règle ton compte !', 'Rafale contraire... File : notre Champion n\'est plus qu\'à un coup de vent d\'ici.'],
+    ],
+    // le Marais de Morgane : murs invisibles, roseaux, cinq lanternes, vase toxique
+    10: [
+      ['Dans le marais, on ne voit pas les murs. Moi non plus, tu ne m\'avais pas vu !', 'Démasqué... Notre Championne se cache bien mieux que moi dans la brume.'],
+      ['Les roseaux montrent où un mur pourrait se dresser. Nos deux Pokémon, eux, frappent sans prévenir !', 'Le venin n\'a pas pris... Allume les lanternes : notre Championne attend derrière la grille.'],
+      ['J\'étudie la vase toxique : un faux pas, et retour à l\'entrée. Trois échantillons t\'attendent !', 'Expérience ratée. Notre Championne a des poisons bien plus raffinés que les miens.'],
+    ],
+    // les Dunes de Gaspard : sable qui glisse jusqu'aux rochers, salle d'argile aux dalles fragiles
+    11: [
+      ['Tu as traversé la dune sans finir contre un rocher ? Alors viens te frotter aux miens !', 'Enseveli... Gaspard, lui, ne s\'enlise jamais.'],
+      ['Dans la salle d\'argile, chaque dalle ne supporte qu\'un passage. Notre duo, lui, tient bon !', 'Fissurés tous les deux... Notre Champion t\'attend derrière la porte de sable.'],
+      ['Le sable ne pardonne pas l\'hésitation. À trois contre trois, plus personne n\'hésite !', 'La tempête est retombée. Fends toutes les dalles, et la porte de notre Champion s\'ouvrira.'],
+      ['C\'est moi qui recolle les dalles quand elles cèdent. Et je n\'aime pas qu\'on me donne du travail !', 'Bon... Je retourne à mon mortier. Ne repasse jamais deux fois sur la même dalle !'],
+    ],
+    // la Fonderie de Ferdinand : tapis roulants rouges et bleus, leviers qui inversent leur sens
+    12: [
+      ['Bienvenue à la fonderie ! Les tapis ne vont que dans un sens. Mes Pokémon aussi : droit devant !', 'Coulé dans le moule... Ferdinand, lui, ne plie pas.'],
+      ['Levier rouge, tapis rouges. Levier bleu, tapis bleus. Deux Pokémon, deux fois plus de dégâts !', 'Nos rivets ont sauté. Notre Champion t\'attend au bout de la chaîne.'],
+      ['J\'ai calculé l\'alliage parfait : trois métaux, zéro faille. Vérifions ça !', 'Erreur de dosage... Notre Champion voudra connaître ta formule.'],
+      ['Un tapis pris dans le mauvais sens, et te voilà reparti d\'où tu viens. Un combat contre moi, c\'est pareil !', 'Bien joué. Pense à l\'inverseur avant de monter sur le tapis suivant !'],
+    ],
+    // le Jardin de Cristal de Lilas : un rayon de lumière, des miroirs à tourner, des massifs de roses
+    13: [
+      ['Le rayon, il ne faut pas le toucher ! Mais mes Pokémon, tu peux toujours essayer.', 'Notre Championne dit qu\'on apprend en perdant. J\'apprends beaucoup, aujourd\'hui !'],
+      ['Un miroir tourné, et la lumière change de chemin. Nos deux Pokémon, eux, vont droit sur toi !', 'Quelle grâce dans ce combat. Notre Championne aimera danser avec ton équipe.'],
+      ['Trois fées valent bien un rayon : personne ne les traverse. Tu veux vérifier ?', 'Le charme est rompu... Guide la lumière jusqu\'au cristal : notre Championne t\'attend derrière.'],
+      ['La grille ne s\'ouvre qu\'à la lumière. Et moi, je ne m\'écarte que devant le talent.', 'Tu en as. Va : le cristal n\'est plus loin, et notre Championne non plus.'],
+    ],
+    // l'Abîme de Corbin : passerelles invisibles, cinq torches sur leurs îlots, le noir complet
+    14: [
+      ['Je vois des passerelles là où tu ne vois que du vide. Et je vois aussi ta défaite !', 'Mes visions se troublent... Corbin, lui, voit clair dans le noir.'],
+      ['Certaines passerelles ne mènent nulle part. Nos deux Pokémon, eux, savent où ils vont !', 'Plumés tous les deux... Allume la torche de l\'îlot : notre Champion n\'aime pas attendre.'],
+      ['Un îlot, une torche, trois ombres. Tu ne passeras pas !', 'Tu as percé mes ténèbres. Garde un peu de lumière pour notre Champion.'],
+      ['Au cœur de l\'abîme, on n\'entend que ses propres pas. Écoute bien : ce sont les derniers !', 'Je me trompais... Continue. Cinq torches, et la grille de notre Champion s\'ouvrira.'],
+      ['Dernière ombre avant la grille. Personne ne me voit jamais venir.', 'Sauf toi... Passe. Notre Champion t\'attend dans le noir complet.'],
+    ],
+  };
   for (const t of Object.values(towns)) {
     if (t.gym == null) continue;
     const g = t.gymMap, L2 = LEADERS[t.gym], ar = t.gymArena;
@@ -1385,25 +1551,31 @@ export function buildWorld() {
     const plus = GYM_CINQUIEME[L2.type] || [];
     for (let k = 0; !ar.dresseurs && ar.map.planArene && spots.length > list.length && list.length && k < plus.length; k++) {
       if (t.gym === 0 && k === 0) { list.push([plus[k][0], plus[k][1], [[10, 10], [165, 11]]]); continue; }
-      const t4 = list[list.length - 1][2]; list.push([plus[k][0], plus[k][1], t4.map(([sp, lv]) => [sp, lv + 1]).slice(0, 1)]);
+      const maxCap = Math.max(2, (L2.team[L2.team.length - 1]?.[1] || 50) - 1);
+      const t4 = list[list.length - 1][2]; list.push([plus[k][0], plus[k][1], t4.map(([sp, lv]) => [sp, Math.min(maxCap, lv + 1)]).slice(0, 1)]);
     }
     const fem = L2.fem || ['Marine', 'Volta', 'Flora', 'Sibylle'].includes(L2.name);
     const titre = fem ? 'notre Championne' : 'notre Champion';
     list.slice(0, spots.length).forEach(([cls, name, team], i) => {
       const lvl = Math.max(...team.map((m) => m[1]));
       const format = t.gym >= 4 && i === 2 ? 'triple' : t.gym >= 1 && i === 1 ? 'double' : undefined;
-      const needMore = format === 'triple' ? Math.max(2, 3 - team.length) : (team.length >= 3 ? 1 : 2);
+      const needMore = format === 'triple' ? Math.max(2, 3 - team.length) : t.gym === 1 ? 1 : (team.length >= 3 ? 1 : 2);
       const more = t.gym === 0 ? [] : equipeDeType(L2.type, lvl, needMore, t.gym * 31 + i * 7 + 3).filter(([sp]) => !team.some((m) => m[0] === sp));
-      const fullTeam = t.gym === 0 ? team.slice(0, 2) : team.concat(more).slice(0, 4);
+      const fullTeam = t.gym === 0 ? team.slice(0, 2) : team.concat(more).slice(0, t.gym === 1 ? 3 : 4);
       const [x, y, dir, vue] = spots[i];
-      const intro = format === 'triple' ? 'Place au combat Trio ! Montre-moi comment ton équipe se coordonne !'
-        : format === 'double' ? `Place au combat Duo ! Tu veux défier ${titre} ? Passe d'abord par moi !`
-          : `Tu veux défier ${titre} ? Passe d'abord par moi !`;
-      trainerNpc(g, x, y, dir, cls, name, fullTeam, { sight: vue ?? 3, format: fullTeam.length >= (format === 'triple' ? 3 : 2) ? format : undefined, intro, after: `${fem ? 'Notre Championne est bien plus forte' : 'Notre Champion est bien plus fort'} que moi.` });
+      // arènes de Voltacité, Floralia, Mirage, de l'archipel et du Sud : chaque dresseur a ses propres répliques (REPLIQUES_ARENE)
+      const rep = REPLIQUES_ARENE[t.gym]?.[i];
+      const annonce = format === 'triple' ? 'Place au combat Trio ! ' : format === 'double' ? 'Place au combat Duo ! ' : '';
+      const intro = rep ? annonce + rep[0]
+        : format === 'triple' ? 'Place au combat Trio ! Montre-moi comment ton équipe se coordonne !'
+          : format === 'double' ? `Place au combat Duo ! Tu veux défier ${titre} ? Passe d'abord par moi !`
+            : `Tu veux défier ${titre} ? Passe d'abord par moi !`;
+      const after = rep ? rep[1] : `${fem ? 'Notre Championne est bien plus forte' : 'Notre Champion est bien plus fort'} que moi.`;
+      trainerNpc(g, x, y, dir, cls, name, fullTeam, { sight: vue ?? 3, format: fullTeam.length >= (format === 'triple' ? 3 : 2) ? format : undefined, intro, after });
     });
     // objets posés dans les recoins des arènes dessinées
     (ar.objets || []).forEach(([x, y], i) => g.item(x, y, OBJETS_ARENE[t.gym]?.[i] || 'super-potion', 1, `${g.id}:objet${i}`));
-    g.npc({ id: g.id + ':leader', x: ar.leader[0], y: ar.leader[1], dir: 'down', sprite: L2.ow, leader: t.gym, trainer: { cls: fem ? 'Championne' : 'Champion', name: L2.name, team: L2.team, prize: 100, bs: L2.ow, ai: t.gym === 0 ? 'normal' : 'smart', items: { 'potion': t.gym === 0 ? 2 : 0, 'super-potion': (t.gym >= 1 && t.gym < 3 ? 2 : 0), 'hyper-potion': (t.gym >= 3 ? 2 : 0), 'full-restore': (t.gym >= 6 ? 2 : (t.gym >= 4 ? 1 : 0)) }, intro: L2.intro, lose: L2.lose, sight: 0 } });
+    g.npc({ id: g.id + ':leader', x: ar.leader[0], y: ar.leader[1], dir: 'down', sprite: L2.ow, leader: t.gym, trainer: { cls: fem ? 'Championne' : 'Champion', name: L2.name, team: L2.team, prize: 100, bs: L2.ow, ai: t.gym === 0 ? 'normal' : 'smart', megaForm: L2.megaForm, items: { 'potion': t.gym === 0 ? 2 : 0, 'super-potion': t.gym === 1 ? 1 : (t.gym === 2 ? 2 : 0), 'hyper-potion': (t.gym >= 3 ? 2 : 0), 'full-restore': (t.gym >= 6 ? 2 : (t.gym >= 4 ? 1 : 0)) }, intro: L2.intro, lose: L2.lose, sight: 0 } });
   }
   // Ligue : la Maître
   const league = maps['plateau:ligue'];
@@ -1439,11 +1611,11 @@ export function buildWorld() {
   W.impasses = faconnerImpasses(W, routes);
   // le volcan de Cendrelune, au sud de la ville (volcan.js ; après les lieux, qui gardent leur tirage)
   { const v = towns.H.ville; if (v) W.volcan = volcan(W, { cx: v.x + v.w / 2, cy: v.y + v.h + 22, rx: 40, ry: 24, haut: 11, ville: v }); }
-  // la Grotte du Col : sous le coin sud-ouest de la Chaîne, du Bois Murmure à la route 10 (un lac souterrain : Surf ;
-  // posée après les lieux, qui gardent ainsi leur tirage et leurs identifiants)
-  W.col = grotteDuCol({ W, maps, routes, ENC, trainerNpc });
   // la Chaîne Céleste déborde de son plan : des avancées de roche dans la forêt de fond (contreforts.js)
   { const t0 = performance.now(); W.contreforts = memoCases('contreforts', W, () => contreforts(W)) || {}; W.contreforts.ms = Math.round(performance.now() - t0); }
+  // la Grotte du Col : sous le coin sud-ouest de la Chaîne, du Bois Murmure à la route 10 (un lac souterrain : Surf ;
+  // posée après les lieux et les contreforts, qui avancent la roche de la Chaîne)
+  W.col = grotteDuCol({ W, maps, routes, ENC, trainerNpc });
   // les canyons des Hauts d'Ocre : une gorge depuis la route 14 ouvre les vallées de sable entre les mesas (ocre.js)
   W.ocre = canyonsDOcre({ W, maps, ENC, trainerNpc });
   // la Grotte des Sables : dans la falaise d'une mesa de la route 16 (grottes.js)
@@ -1452,7 +1624,7 @@ export function buildWorld() {
     objets: ['max-potion', 'max-repel', 'fire-stone', 'max-elixir'], cache: 'ultra-ball' });
   // la Grotte des Crêtes : une percée depuis la route 3 dans la roche de la Chaîne Céleste, au nord (grottes.js)
   W.cretes = grotteDansFalaise({ W, maps, ENC, trainerNpc }, { routes, route: 'r3', id: 'cretes', nom: 'Grotte des Crêtes', graine: 9191, percee: [0, -1], enc: ENC.grotte,
-    panneau: 'Sous les crêtes de la Chaîne Céleste.', dresseurs: [['Montagnard', 'Léon', [[74, 10], [41, 11]]], ['Gamin', 'Matéo', [[1024, 10], [1026, 11]]]],
+    panneau: 'Sous les crêtes de la Chaîne Céleste.', dresseurs: [['Montagnard', 'Léon', [[74, 14], [41, 15]]], ['Gamin', 'Matéo', [[1024, 14], [1026, 15]]]],
     objets: ['great-ball', 'escape-rope', 'moon-stone', 'super-potion'], cache: 'repel' });
   { const tz = W.zones.filter((z) => z.town || z.trigger), sz = W.zones.filter((z) => z.sea), rz = W.zones.filter((z) => !z.town && !z.trigger && !z.sea); W.zones = [...sz, ...rz, ...tz]; }
   // les grandes villes perchées : on y monte par des escaliers à chaque porte
@@ -1489,11 +1661,19 @@ export function buildWorld() {
   W.donjons = poserDonjons(W, maps, routes); W.crypte = W.donjons.crypte;
   // cartes disparues (lieux désormais posés sur la carte du monde) : une ancienne partie qui y était reprend ici
   const moved = { torii: { map: 'monde', x: 222 + TORII.dx, y: 193 + TORII.dy, dir: 'up' } };
+  // les biomes des routes (world/biomes.js) et leur level design (world/decors-routes.js)
+  poserBiomes(W, mers(W));
+  // la trame des routes : terrasses, obstacles, boucles, sentiers redessinés (world/traces.js ; ne change que des cases)
+  if (traces) W.traces = memoCases('traces', W, () => tracerRoutes(W, routes, reserver(W, routes, legends)), legends.filter((l) => l.map === 'monde').map((l) => [l.x, l.y]));
+  if (decors) W.decorsRoutes = decorerRoutes(W, routes, { legends, trainerNpc, maps });   // (decors : false dans les tests, pour comparer)
+  indexMissionTrainers(W, routes);
+  orienterDresseursAveugles(W);
   // rencontres par tronçons (world/rencontres.js)
   poserTroncons({ maps, routes });
   if (W.anciensObjets.length) throw new Error('anciens objets jamais posés : ' + W.anciensObjets.map((q) => q.join(' ')).join(', '));
   // dernier filet : dans une maison, personne ne reste planté dans un meuble posé après lui (table, fossile, canapé)
   for (const m of Object.values(maps)) if (!m.outdoor && m.floor === 'wood') for (const n of m.npcs) if (!walkable(m.get(n.x, n.y))) { const [x, y] = caseLibreDedans(m, n.x, n.y); n.x = x; n.y = y; }
+  parvisArene(W, towns.F, 'double'); parvisArene(W, towns.G, 'facade');
   return { maps, towns, routes, legends, docks, quests, moved, cts: W.finitions?.cts || [], start: { map: 'aube:maison', x: 4, y: 6, dir: 'up' }, carte: CARTE_VERSION };
 }
 

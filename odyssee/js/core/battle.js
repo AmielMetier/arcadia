@@ -4,10 +4,10 @@ import { SPECIES } from '../data/species.js';
 import { MOVES } from '../data/moves.js';
 import { monName, gainExp, gainEffort, isFainted, expProgress } from './mon.js';
 import { RESIST, SOIN, STAT_BAIE } from '../data/baies-objets.js';
-import { ITEMS, itemName, applyItem } from './items.js';
+import { ITEMS, itemName, applyItem, estSoin } from './items.js';
 import { ABILITIES, getAbility } from '../data/abilities.js';
 import { megaFormOf, megaEvolve, revertMegas } from './mega.js';
-import { STAGE_NAMES, SOUND_MOVES, POWDER_MOVES, VANISH_MOVES, BULLET_MOVES, typeEff, hiddenPower, freshVol } from './battle-helpers.js';
+import { STAGE_NAMES, SOUND_MOVES, POWDER_MOVES, VANISH_MOVES, BULLET_MOVES, typeEff, hiddenPower, freshVol, nomDresseur } from './battle-helpers.js';
 import { foeThreatInfo, foePickBestReplacement, foeConsiderSwitch, foeChooseAll, foeChooseSlot, damagePreview, estimate } from './battle-ai.js';
 
 export { STAGE_NAMES, typeEff, hiddenPower } from './battle-helpers.js';
@@ -96,6 +96,8 @@ export class Battle {
     this.inverse = !!o.inverse;
     this.chaosWeather = !!o.chaosWeather;
     this.alpha = !!o.alpha;
+    this.sansSoins = !!o.sansSoins;   // ni objets de soin
+    this.sansFuite = !!o.sansFuite;   // dans une faille, on ne fuit pas (ni Fuite, ni Téléport, ni Hurlement)
     this.aura = o.aura || (this.alpha ? 'rouge' : null);
     this.clutchUids = new Set();
     this.needPlayerSlots = [];
@@ -240,12 +242,13 @@ export class Battle {
         for (const f of foes) this.boost(f, 2, -1, true, r);
       }
     } else if (abId === 'halo-sylvestre') {
+      if (this.sides[1].trainer?.friendly) return;
       if (foes.length) {
         this.say(`Le Halo Sylvestre de ${this.nm(r)} rayonne doucement !`);
         for (const f of foes) this.boost(f, 4, -1, true, r);
       }
     } else if (abId === 'coeur-vaillant') {
-      if (r.side === 1 && this.sides[1].trainer?.friendly) return;
+      if (this.sides[1].trainer?.friendly) return;
       if ((this.coeurUsed ||= new Set()).has(m.uid)) return;
       this.coeurUsed.add(m.uid);
       this.say(`Le Cœur Vaillant de ${this.nm(r)} s'enflamme de bravoure !`);
@@ -312,7 +315,7 @@ export class Battle {
     if (this.slots === 1) {
       const f = this.foe;
       if (this.wild) this.say(`Un ${monName(f)} sauvage apparaît !`);
-      else { this.say(`${t.cls} ${t.name} veut se battre !`); this.ev.push({ t: 'send', side: 1, slot: 0, idx: this.sides[1].activeSlots[0] }); this.say(`${t.cls} ${t.name} envoie ${monName(f)} !`); }
+      else { this.say(`${nomDresseur(t)} veut se battre !`); this.ev.push({ t: 'send', side: 1, slot: 0, idx: this.sides[1].activeSlots[0] }); this.say(`${nomDresseur(t)} envoie ${monName(f)} !`); }
       this.ev.push({ t: 'send', side: 0, slot: 0, idx: this.sides[0].activeSlots[0] });
       this.say(`En avant ! ${monName(this.me)} !`);
       this.participants.add(this.me.uid);
@@ -321,9 +324,9 @@ export class Battle {
       if (this.wild) {
         this.say(`${joinNames(foeNames)} sauvages apparaissent !`);
       } else {
-        this.say(`${t.cls} ${t.name} lance un combat ${this.slots === 4 ? 'Quatuor' : this.slots === 3 ? 'Trio' : 'Duo'} !`);
+        this.say(`${nomDresseur(t)} lance un combat ${this.slots === 4 ? 'Quatuor' : this.slots === 3 ? 'Trio' : 'Duo'} !`);
         for (const sl of foeSlots) this.ev.push({ t: 'send', side: 1, slot: sl, idx: this.sides[1].activeSlots[sl] });
-        this.say(`${t.cls} ${t.name} envoie ${joinNames(foeNames)} !`);
+        this.say(`${nomDresseur(t)} envoie ${joinNames(foeNames)} !`);
       }
       const myNames = mySlots.map((sl) => monName(this.monAt(0, sl)));
       for (const sl of mySlots) {
@@ -348,7 +351,8 @@ export class Battle {
     if (!m) return 1;
     let s = ignore ? 0 : v.st[k];
     if (crit) s = atkSide ? Math.max(0, s) : Math.min(0, s);
-    let x = Math.floor(m.stats[k] * stageMul(s));
+    const bs = (v.blade && m.sp === 681) ? [m.stats[0], m.stats[2], m.stats[1], m.stats[4], m.stats[3], m.stats[5]] : m.stats;
+    let x = Math.floor(bs[k] * stageMul(s));
     const id = this.ab(r), w = this.weather;
     if (k === 1) {
       if (m.item === 'choice-band') x = Math.floor(x * 1.5);
@@ -424,8 +428,11 @@ export class Battle {
     this.ev = [];
     this.turn++;
     const alive0 = this.aliveSlots(0);
-    if (actions.some((a) => a?.type === 'run') && !this.wild) {
-      this.turn--; return [{ t: 'msg', text: 'Impossible de fuir un combat de Dresseur !' }];
+    if (actions.some((a) => a?.type === 'run') && (!this.wild || this.sansFuite)) {
+      this.turn--; return [{ t: 'msg', text: this.wild ? 'La faille s\'est refermée : impossible de fuir !' : 'Impossible de fuir un combat de Dresseur !' }];
+    }
+    if (this.sansSoins && actions.some((a) => a?.type === 'item' && estSoin(a.item))) {
+      this.turn--; return [{ t: 'msg', text: 'Les objets de soin n\'ont aucun effet dans une faille !' }];
     }
     if (this.slots > 1 && actions.some((a) => a?.type === 'item' && ITEMS[a.item]?.ball) && this.aliveSlots(1).length > 1) {
       this.turn--; return [{ t: 'msg', text: 'Il y a trop de cibles ! Mets-en d\'abord K.O. pour n\'en laisser qu\'une !' }];
@@ -471,14 +478,16 @@ export class Battle {
   }
   foeWantsMega(b, slot = 0) { return b?.type === 'move' && this.canMega({ side: 1, slot }); }
   doMega(ref) {
-    const r = this.norm(ref), m = this.act(r), before = this.Nm(r);
+    const r = this.norm(ref), m = this.act(r), v = this.vol(r), before = this.Nm(r);
+    const prevAb = this.ab(r);
     const trainer = r.side === 0 ? this.sides[0].name : (this.sides[1].trainer?.name || this.sides[1].name);
     const de = /^[AEIOUYÉÈÊÂÎÔH]/i.test(trainer) ? 'd\'' : 'de ';
     this.say(`${before} réagit au Méga-Anneau ${de}${trainer} !`);
     megaEvolve(m); this.sides[r.side].megaUsed = true;
+    if (v) { delete v.ability; delete v.types; }
     this.ev.push({ t: 'mega', side: r.side, slot: r.slot, sp: m.sp });
     this.say(`${before} méga-évolue en ${SPECIES[m.sp].n} !`);
-    this.triggerEntry(r);
+    if (this.ab(r) !== prevAb) this.triggerEntry(r);
   }
 
   /** après un K.O. : en 1v1 reçoit un indice ; en 2v2/3v3 reçoit un indice, un tableau d'indices ou [{ slot, idx }] */
@@ -517,7 +526,12 @@ export class Battle {
     return this.flush();
   }
 
-  trapped(ref) { const m = this.act(ref); return !!m && this.vol(ref).trap > 0 && !this.typesOf(ref).includes('ghost'); }
+  trapped(ref) {
+    const m = this.act(ref);
+    if (!m || this.typesOf(ref).includes('ghost')) return false;
+    const trp = this.vol(ref)?.trap;
+    return (typeof trp === 'object' ? trp?.t : trp) > 0;
+  }
   choiceLock(ref) {
     const m = this.act(ref), v = this.vol(ref);
     if (!m || !v) return null;
@@ -633,6 +647,7 @@ export class Battle {
 
   tryRun() {
     if (!this.wild) { this.say('Impossible de fuir un combat de Dresseur !'); return false; }
+    if (this.sansFuite) { this.say('La faille s\'est refermée : impossible de fuir !'); return false; }
     this.runTries++;
     const lead = { side: 0, slot: this.aliveSlots(0)[0] ?? 0 }, fLead = { side: 1, slot: this.aliveSlots(1)[0] ?? 0 };
     if (this.trapped(lead)) { this.say(`${monName(this.act(lead))} est pris au piège : impossible de fuir !`); return false; }
@@ -650,7 +665,7 @@ export class Battle {
   doSwitchSlot(i, slot, idx, afterFaint, trigger = true) {
     const side = this.sides[i], ref = { side: i, slot }, cur = this.act(ref);
     if (!afterFaint && cur) {
-      this.say(i === 0 ? `${monName(cur)}, reviens !` : `${side.trainer ? `${side.trainer.cls} ${side.trainer.name}` : side.name} rappelle ${monName(cur)} !`);
+      this.say(i === 0 ? `${monName(cur)}, reviens !` : `${side.trainer ? `${nomDresseur(side.trainer)}` : side.name} rappelle ${monName(cur)} !`);
       this.ev.push({ t: 'recall', side: i, slot });
     }
     if (cur && !isFainted(cur)) {
@@ -667,7 +682,7 @@ export class Battle {
       this.say(`En avant ! ${monName(sent)} !`);
       this.participants.add(sent.uid);
     } else if (sent) {
-      this.say(side.trainer ? `${side.trainer.cls} ${side.trainer.name} envoie ${monName(sent)} !` : `${monName(sent)} sauvage apparaît !`);
+      this.say(side.trainer ? `${nomDresseur(side.trainer)} envoie ${monName(sent)} !` : `${monName(sent)} sauvage apparaît !`);
       if (this.slots === 1) this.participants = new Set(this.aliveSlots(0).map((s0) => this.monAt(0, s0).uid));
     }
     for (const vOpp of this.sides[1 - i].vs) if (vOpp.trap && vOpp.trap.by === refKey(ref)) vOpp.trap = 0;
@@ -681,7 +696,7 @@ export class Battle {
       if (!m) return false;
       const before = m.hp, st0 = m.status;
       applyItem(a.item, m);
-      this.say(`${t.cls} ${t.name} utilise ${itemName(a.item)} !`);
+      this.say(`${nomDresseur(t)} utilise ${itemName(a.item)} !`);
       this.ev.push({ t: 'hp', side: 1, slot: ref.slot, hp: m.hp, from: before, max: m.stats[0] });
       if (st0 && !m.status) this.ev.push({ t: 'status', side: 1, slot: ref.slot, status: null });
       return false;
@@ -719,6 +734,7 @@ export class Battle {
       m.ball = item; m.status = m.status === 'frz' ? null : m.status;
       this.caughtMon = m;
       this.say(`Et hop ! ${monName(m)} est attrapé !`);
+      this.awardExp(m);
       this.end('caught');
       return true;
     }
@@ -863,7 +879,18 @@ export class Battle {
     if (!cands.length) return { targets: [], isSpread: false, selfTarget: false };
     if (mv.tg === 8) return { targets: [cands[this.r(cands.length)]], isSpread: false, selfTarget: false };
     const picked = a.targetSide === opp && cands.find((t) => t.slot === a.targetSlot);
-    return { targets: [picked || cands[0]], isSpread: false, selfTarget: false };
+    let tgt = picked || cands[0];
+    // en Duo/Trio, Paratonnerre et Lavabo attirent les attaques monocibles Électrik/Eau, sauf face à Nerfs d'Acier (stalwart)
+    const attAb = this.ab(attRef);
+    if (this.slots > 1 && mv.c !== 'status' && attAb !== 'stalwart' && attAb !== 'propeller-tail') {
+      const mType = this.moveType(attRef, mv);
+      const redirAb = mType === 'electric' ? 'lightning-rod' : mType === 'water' ? 'storm-drain' : null;
+      if (redirAb && this.defAb(attRef, tgt) !== redirAb) {
+        const magnet = this.allAliveRefs().find((t) => !(t.side === attRef.side && t.slot === attRef.slot) && this.defAb(attRef, t) === redirAb);
+        if (magnet) tgt = magnet;
+      }
+    }
+    return { targets: [tgt], isSpread: false, selfTarget: false };
   }
 
   useMove(i, a, first) { return this.useMoveRef({ side: i, slot: 0 }, a, first ? null : new Set(['acted'])); }
@@ -938,12 +965,20 @@ export class Battle {
     if (x.rampage && !v.rampage) v.rampage = { id: mv.id, turns: 2 + this.r(2) };
 
     if (x.u === 'protect' || x.u === 'detect') {
+      if (this.ab(attRef) === 'stance-change' && m.sp === 681 && v.blade) {
+        v.blade = false;
+        this.say(`${this.Nm(attRef)} passe en Forme Parade !`);
+      }
       const ok = this.r(Math.pow(2, Math.min(4, v.protChain))) === 0;
       if (ok) { v.protect = true; v.protChain++; this.ev.push({ t: 'anim', side: attRef.side, slot: attRef.slot, k: 'protect' }); this.say(`${this.Nm(attRef)} se protège !`); }
       else { v.protChain = 0; this.say('Mais cela échoue !'); }
       return;
     }
     v.protChain = 0;
+    if (this.ab(attRef) === 'stance-change' && m.sp === 681 && mv.c !== 'status' && !v.blade) {
+      v.blade = true;
+      this.say(`${this.Nm(attRef)} passe en Forme Assaut !`);
+    }
 
     const { targets, isSpread, selfTarget } = this.resolveTargets(attRef, a, mv);
     if (!selfTarget && !targets.length) { this.say('Mais il n\'y a pas de cible...'); return; }
@@ -1104,12 +1139,12 @@ export class Battle {
       if (m.item === 'kings-rock' && total > 0 && targetCanFlinch && !x.flinch && !isFainted(T) && this.r(10) === 0 && tAbId !== 'inner-focus') tv.flinch = true;
       if (x.drain > 0 && total > 0 && !isFainted(m)) { const h = Math.max(1, Math.floor(total * x.drain / 100 * (m.item === 'big-root' ? 1.3 : 1))); if (this.hp(attRef, h)) this.say(`${this.Nm(dRef)} a perdu de l'énergie !`); }
       if (x.drain < 0 && total > 0 && this.ab(attRef) !== 'rock-head' && this.ab(attRef) !== 'magic-guard') { this.hp(attRef, -Math.max(1, Math.floor(total * -x.drain / 100))); this.say(`${this.Nm(attRef)} est blessé par le contrecoup !`); }
-      if (mv.c === 'physical' && total > 0 && !isFainted(T)) {
+      if (isContact(mv) && total > 0 && !isFainted(T)) {
         if (T.item === 'rocky-helmet') { this.hp(attRef, -Math.max(1, Math.floor(m.stats[0] / 6))); this.say(`Le Casque Brut de ${this.nm(dRef)} blesse ${this.nm(attRef)} !`); }
         if (dRawAb === 'rough-skin') { this.hp(attRef, -Math.max(1, Math.floor(m.stats[0] / 8))); this.say(`La Peau Dure de ${this.nm(dRef)} blesse ${this.nm(attRef)} !`); }
         if (dRawAb === 'static' && this.r(100) < 30) this.inflict(attRef, 'par', mv, true, dRef);
         if (dRawAb === 'flame-body' && this.r(100) < 30) this.inflict(attRef, 'brn', mv, true, dRef);
-        if (dRawAb === 'cire-brulante') { this.say(`La Cire Brûlante de ${this.nm(dRef)} jaillit !`); if (this.r(100) < 30) this.inflict(attRef, 'brn', mv, true, dRef); this.boost(attRef, 6, -1, true, dRef); }
+        if (dRawAb === 'cire-brulante' && !this.sides[1].trainer?.friendly) { this.say(`La Cire Brûlante de ${this.nm(dRef)} jaillit !`); if (this.r(100) < 30) this.inflict(attRef, 'brn', mv, true, dRef); this.boost(attRef, 6, -1, true, dRef); }
         if (dRawAb === 'poison-point' && this.r(100) < 30) this.inflict(attRef, 'psn', mv, true, dRef);
         if (dRawAb === 'iron-barbs') { this.hp(attRef, -Math.max(1, Math.floor(m.stats[0] / 8))); this.say(`Épine de Fer de ${this.nm(dRef)} blesse ${this.nm(attRef)} !`); }
         if (dRawAb === 'effect-spore' && this.r(100) < 30 && !this.typesOf(attRef).includes('grass') && this.defAb(dRef, attRef) !== 'overcoat') this.inflict(attRef, ['psn', 'par', 'slp'][this.r(3)], mv, true, dRef);
@@ -1118,7 +1153,7 @@ export class Battle {
         if (this.ab(attRef) === 'poison-touch' && this.r(100) < 30) this.inflict(dRef, 'psn', mv, true, attRef);
       }
       if (total > 0 && isFainted(T) && !isFainted(m)) {
-        if (mv.c === 'physical' && dRawAb === 'aftermath') { this.hp(attRef, -Math.max(1, Math.floor(m.stats[0] / 4))); this.say(`Boom Final de ${this.nm(dRef)} blesse ${this.nm(attRef)} !`); }
+        if (isContact(mv) && dRawAb === 'aftermath') { this.hp(attRef, -Math.max(1, Math.floor(m.stats[0] / 4))); this.say(`Boom Final de ${this.nm(dRef)} blesse ${this.nm(attRef)} !`); }
         if (dRawAb === 'innards-out' && koRemainingHp > 0 && this.ab(attRef) !== 'magic-guard') { this.hp(attRef, -koRemainingHp); this.say(`Expuls'Organes de ${this.nm(dRef)} inflige ${koRemainingHp} PV à ${this.nm(attRef)} !`); }
       }
       if (total > 0 && isFainted(T) && this.ab(attRef) === 'moxie') this.boost(attRef, 2, 1, true, attRef);
@@ -1196,7 +1231,7 @@ export class Battle {
     if (!u) return false;
     switch (u) {
       case 'splash': this.say('Mais rien ne se passe !'); return true;
-      case 'teleport': if (this.wild && aR.side === 0) { this.say(`${this.Nm(aR)} se téléporte !`); this.end('run'); } else if (this.wild) { this.say(`${this.Nm(aR)} se téléporte !`); this.end('fled'); } else this.say('Mais cela échoue !'); return true;
+      case 'teleport': if (this.sansFuite) this.say('Mais cela échoue !'); else if (this.wild && aR.side === 0) { this.say(`${this.Nm(aR)} se téléporte !`); this.end('run'); } else if (this.wild) { this.say(`${this.Nm(aR)} se téléporte !`); this.end('fled'); } else this.say('Mais cela échoue !'); return true;
       case 'rest':
         if (m.hp >= m.stats[0] || this.ab(aR) === 'insomnia' || this.ab(aR) === 'vital-spirit' || (this.terrain === 'electric' && this.isGrounded(aR))) { this.say('Mais cela échoue !'); return true; }
         m.status = 'slp'; m.slp = 3; this.ev.push({ t: 'status', side: aR.side, slot: aR.slot, status: 'slp' });
@@ -1214,7 +1249,8 @@ export class Battle {
       }
       case 'mist': case 'safeguard': { const scr = this.sides[aR.side].screens; if (scr[u]) { this.say('Mais cela échoue !'); return true; } scr[u] = 5; this.say(u === 'mist' ? `${this.Nm(aR)} s'entoure de brume !` : `${this.Nm(aR)} est protégé par un voile mystique !`); return true; }
       case 'roar': case 'whirlwind': {
-        if (this.wild && this.slots === 1) {
+        if (this.sansFuite && dR.side === 1) { this.say('Mais cela échoue !'); return true; }
+        if (this.wild && this.slots === 1 && !this.sansFuite) {
           this.say(aR.side === 0 ? `${this.Nm(dR)} prend la fuite !` : 'Tu es renvoyé !');
           this.end(aR.side === 0 ? 'win-flee' : 'fled');
           return true;
@@ -1243,7 +1279,7 @@ export class Battle {
     const x = mv.m || {}, m = this.act(aR), T = this.act(dR);
     let did = false;
     if (x.cat === 3 || x.heal) {
-      const target = mv.tg === 3 ? dR : aR, tm = this.act(target);
+      const target = (mv.tg === 3 || mv.tg === 10) ? dR : aR, tm = this.act(target);
       if (tm.hp >= tm.stats[0]) { this.say('Mais ses PV sont déjà au maximum !'); return; }
       this.hp(target, Math.max(1, Math.floor(tm.stats[0] * (x.heal || 50) / 100))); this.say(`${this.Nm(target)} récupère des PV !`); return;
     }
@@ -1414,6 +1450,17 @@ export class Battle {
           if (abId === 'ice-body' && w === 'hail') heal(1 / 16, `Corps Gel soigne ${this.nm(ref)} !`);
           if (abId === 'dry-skin' && w === 'rain') heal(1 / 8, `Peau Sèche soigne ${this.nm(ref)} !`);
           if ((abId === 'dry-skin' || abId === 'solar-power') && w === 'sun') { this.hp(ref, -Math.max(1, Math.floor(m.stats[0] / 8))); this.say(`${this.Nm(ref)} souffre du soleil !`); }
+          if (abId === 'healer' && this.slots > 1) {
+            for (const sl of this.aliveSlots(i)) {
+              if (sl === slot) continue;
+              const allyRef = { side: i, slot: sl }, ally = this.act(allyRef);
+              if (ally?.status && this.rng() < 0.3) {
+                ally.status = null; ally.slp = 0; ally.tox = 0;
+                this.ev.push({ t: 'status', side: i, slot: sl, status: null });
+                this.say(`Cœur Soin de ${this.nm(ref)} soigne le statut de ${this.nm(allyRef)} !`);
+              }
+            }
+          }
           const cure = (abId === 'shed-skin' && this.r(100) < 30) || (abId === 'hydration' && w === 'rain');
           if (cure && m.status && !isFainted(m)) { m.status = null; m.slp = 0; m.tox = 0; this.ev.push({ t: 'status', side: i, slot, status: null }); this.say(`${ABILITIES[abId]?.name || abId} guérit ${this.nm(ref)} !`); }
         }
@@ -1474,7 +1521,7 @@ export class Battle {
       if (faint1) {
         const tr = this.sides[1].trainer;
         const aliveFoes = this.sides[1].party.filter((m) => m.hp > 0).length;
-        if (tr && (tr.leader != null || tr.champion || tr.cls === 'Champion') && aliveFoes === 1 && !this.gymCrisisTriggered) {
+        if (tr && (tr.leader != null || tr.champion || tr.cls === 'Champion' || tr.cls === 'Championne') && aliveFoes === 1 && !this.gymCrisisTriggered) {
           this.gymCrisisTriggered = true;
           this.ev.push({ t: 'gym-tension', foe: this.sides[1].party.find((m) => m.hp > 0), trainer: tr });
           this.say(`${tr.name} : « C'est mon dernier partenaire... Mais notre volonté est inébranlable ! »`);
@@ -1513,7 +1560,7 @@ export class Battle {
     }
     const tr = this.sides[1].trainer;
     const aliveFoes = this.sides[1].party.filter((m) => m.hp > 0).length;
-    if (emptyFoeSlots.length && tr && (tr.leader != null || tr.champion || tr.cls === 'Champion') && aliveFoes === 1 && !this.gymCrisisTriggered) {
+    if (emptyFoeSlots.length && tr && (tr.leader != null || tr.champion || tr.cls === 'Champion' || tr.cls === 'Championne') && aliveFoes === 1 && !this.gymCrisisTriggered) {
       this.gymCrisisTriggered = true;
       this.ev.push({ t: 'gym-tension', foe: this.sides[1].party.find((m) => m.hp > 0), trainer: tr });
       this.say(`${tr.name} : « C'est mon dernier partenaire... Mais notre volonté est inébranlable ! »`);
@@ -1572,7 +1619,7 @@ export class Battle {
     const t = this.sides[1].trainer;
     if (t) {
       this.ev.push({ t: 'trainer-back' });
-      this.say(`Tu as battu ${t.cls} ${t.name} !`);
+      this.say(`Tu as battu ${nomDresseur(t)} !`);
       if (t.lose) for (const l of [].concat(t.lose)) this.ev.push({ t: 'msg', text: l, speaker: t.name });
       const last = this.sides[1].party[this.sides[1].party.length - 1];
       this.prizeMoney = (t.prize || 20) * last.lvl * (this.slots > 1 ? this.slots : 1);

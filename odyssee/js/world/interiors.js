@@ -1,4 +1,4 @@
-// odyssee/js/world/interiors.js — intérieurs (centre, boutique, maisons, labo, arènes, Ligue) et grottes
+// odyssee/js/world/interiors.js — intérieurs (centre, boutique, maisons, labo, arènes, Ligue, lieux uniques) et grottes
 import { T } from './tiles.js';
 import { GameMap, rng } from './mapgen.js';
 
@@ -53,6 +53,93 @@ export function houseInterior(id, name, o = {}) {
   else furn(m, w > 9 ? 'clock' : 'painting', 5, 2);
   if (o.extraBooks) furn(m, 'books', 6, 2);
   if (w > 9) { furn(m, 'sofa', 7, 5); m.set(8, 5, T.BLOCK); furn(m, 'boxes', 1, 6); }
+  return m;
+}
+/**
+ * La Centrale de Voltacité (11 × 9) : la salle des générateurs. Sol de tôle, murs d'usine, consoles et générateurs au
+ * fond, turbines (cuves) le long des murs. Les cases que story.js occupe restent libres : l'ingénieur (2, 6), les deux
+ * sbires (4, 6) et (8, 5), la pierre (9, 6), et Érèbe en (7, 3) avec toute sa ligne de vue vers le sud (7, 4 → 7, 7).
+ */
+export function centraleInterior(id, name = 'Centrale de Voltacité') {
+  const m = room(id, 11, 9, { floor: 'base', music: 'hideout', wall: 'wall_usine', name });
+  for (const x of [1, 2, 3]) furn(m, 'console', x, 2);
+  furn(m, 'ecran_carte', 4, 2);
+  for (const x of [6, 7, 8]) furn(m, 'machine', x, 2);   // les trois générateurs derrière Érèbe
+  furn(m, 'console', 9, 2);
+  for (const [x, y] of [[1, 4], [1, 5], [9, 3], [9, 4]]) furn(m, 'cuve', x, y);   // turbines
+  furn(m, 'machine', 3, 4); furn(m, 'borne', 1, 7); furn(m, 'borne', 9, 7);
+  // câbles et bande de sécurité au sol : de la porte aux générateurs
+  for (let y = 3; y <= 7; y++) m.deco.push({ k: 'cable_sol', x: 6, y });
+  for (let x = 4; x <= 8; x++) m.deco.push({ k: 'bande_danger', x, y: 3 });
+  return m;
+}
+/**
+ * La Tour Mirage (11 × 9) : un sanctuaire à fresques. Dallage de marbre, murs de pierre dorée dont les fresques
+ * racontent les légendes (le vieil homme en parle), piliers, stèle et gardiens de pierre au fond, tapis pourpre jusqu'à
+ * la stèle. La médium (5, 4) et le vieil homme (8, 5) de region.js restent à leur place.
+ */
+export function tourMirageInterior(id, name = 'Tour Mirage') {
+  const m = room(id, 11, 9, { floor: 'musee', music: 'tower', wall: 'wall_antique', name, battleBg: 'indoor' });
+  furn(m, 'stele', 5, 2); furn(m, 'statue_dragon', 3, 2); furn(m, 'statue_dragon', 7, 2);
+  furn(m, 'brasero', 1, 2); furn(m, 'brasero', 9, 2);
+  for (const [x, y] of [[2, 4], [8, 3], [2, 6], [8, 7]]) furn(m, 'colonne', x, y);
+  furn(m, 'vase', 1, 7); furn(m, 'vase', 9, 5);
+  for (let y = 3; y <= 7; y++) m.deco.push({ k: 'carpet', x: 5, y });
+  return m;
+}
+/**
+ * Le Musée des Dragons de Cimelune (11 × 9) : une galerie de marbre qui n'expose « que des squelettes et des fresques »,
+ * comme le dit la conservatrice. Au mur du fond, côte à côte, les deux fresques que montre le scientifique : Odyssor sous
+ * la mer étoilée et Lugia, l'oiseau d'argent (colonnes 4 et 6), de part et d'autre de la vitrine au crâne de dragon ;
+ * les stèles devant lesquelles Drakos s'incline, un dragon de pierre, deux colonnes et des urnes.
+ * L'estrade de velours attend le grand squelette que la quête du fossile pose en (3 → 6, 6), avec la vitrine du fossile
+ * (8, 6) et le second dragon de pierre (9, 2).
+ * Les habitants gardent leur place : le vieil homme (5, 4), le savant de la quête (2, 4) et le scientifique, demandé en
+ * (8, 5) et décalé en (9, 5), à côté de la vitrine du fossile, comme il l'était par le canapé.
+ */
+export function museeInterior(id, name = 'Musée des Dragons') {
+  const m = room(id, 11, 9, { floor: 'musee', music: 'house', wall: 'wall_musee', name });
+  furn(m, 'statue_dragon', 1, 2); furn(m, 'stele', 3, 2); furn(m, 'vitrine_dragon', 5, 2); furn(m, 'stele', 7, 2);
+  m.fenetresMur = [4, 6];
+  furn(m, 'colonne', 3, 4); furn(m, 'colonne', 7, 4);
+  m.set(8, 5, T.BLOCK);   // l'arrière de la grande vitrine du fossile (8, 6), qui déborde sur cette case
+  furn(m, 'vase', 1, 7); furn(m, 'vase', 9, 7);
+  for (const [x, g] of [[3, 'musee_g'], [4, 'musee_m'], [5, 'musee_m'], [6, 'musee_d']]) m.deco.push({ k: 'estrade', x, y: 6, g });
+  return m;
+}
+/**
+ * La Caserne d'Écaille de Fort-Écaille (11 × 9) : le corps de garde de Drakos. Dallage de pierre, murs sombres au
+ * bandeau indigo, bannières au dragon, râteliers de hallebardes et armures au fond, table d'état-major (la carte de
+ * l'archipel), mannequin d'entraînement, tonneaux et caisses de l'intendance, braseros, tapis de garde depuis la porte.
+ * Les deux gardes gardent leur place : demandés en (4, 4) et (7, 5), ils se tiennent en (5, 4) devant la table et en
+ * (6, 5) près du mannequin (la table et le mannequin occupent les cases de l'ancienne table et de l'ancien canapé).
+ */
+export function caserneInterior(id, name = 'Caserne d\'Écaille') {
+  const m = room(id, 11, 9, { floor: 'caserne', music: 'house', wall: 'wall_caserne', name });
+  furn(m, 'ratelier', 1, 2); furn(m, 'armure', 3, 2); furn(m, 'armure', 7, 2); furn(m, 'ratelier', 9, 2);
+  furn(m, 'table_tactique', 4, 4);
+  furn(m, 'mannequin', 7, 5); furn(m, 'ratelier', 8, 5);
+  furn(m, 'caisses', 1, 6); furn(m, 'tonneau', 1, 7); furn(m, 'brasero', 9, 7); furn(m, 'brasero', 1, 4);
+  for (let y = 5; y <= 7; y++) m.deco.push({ k: 'tapis', x: 5, y, g: 'caserne' });
+  return m;
+}
+/**
+ * La Fonderie de Forge-Acier (11 × 9) : l'atelier où l'on coule l'acier des rails et des ponts. Dalles de béton cerclées de
+ * fer, murs de briques sombres, verrières d'atelier ; au fond, deux fours de briques à la gueule ardente de part et d'autre
+ * de l'établi ; deux rigoles de coulée mènent leur métal jusqu'au creuset du milieu ; enclume, lingots, bac de trempe,
+ * caisses et tonneaux de l'expédition.
+ * Le fondeur garde sa place : demandé en (3, 5), il s'y tient, devant la rigole de gauche (rien n'est posé sur sa case ni
+ * sur l'allée de la porte, colonne 5).
+ */
+export function fonderieInterior(id, name = 'Fonderie') {
+  const m = room(id, 11, 9, { floor: 'fonderie', music: 'house', wall: 'wall_fonderie', name });
+  furn(m, 'caisses', 1, 2); furn(m, 'four_fonderie', 2, 2); furn(m, 'lingots', 4, 2); furn(m, 'etabli', 5, 2); furn(m, 'lingots', 6, 2); furn(m, 'four_fonderie', 8, 2); furn(m, 'tonneau', 9, 2);
+  m.fenetresMur = [3, 7];
+  // les rigoles : de la gueule de chaque four jusqu'au creuset
+  for (const [x, y, g] of [[2, 3, 'ns'], [2, 4, 'ne'], [3, 4, 'oe'], [4, 4, 'o'], [8, 3, 'ns'], [8, 4, 'no'], [7, 4, 'oe'], [6, 4, 'e']]) m.deco.push({ k: 'rigole', x, y, g });
+  furn(m, 'creuset', 5, 4);
+  furn(m, 'enclume', 7, 6); furn(m, 'bac_trempe', 9, 5); furn(m, 'lingots', 9, 7); furn(m, 'caisses', 1, 7); furn(m, 'tonneau', 1, 5);
+  for (let x = 4; x <= 6; x++) m.deco.push({ k: 'bande_danger', x, y: 5 });
   return m;
 }
 export function labInterior(id) {

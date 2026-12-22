@@ -398,6 +398,44 @@
         "EXP_HOST_STOPPED_GAME : l'hôte a arrêté la veillée",
         "EXP_PEER_LEFT_MIDGAME : un villageois s'est déconnecté"
       ]
+    },
+    {
+      "id": "synapse",
+      "title": "Synapse",
+      "maxPlayers": 6,
+      "engine": "Canvas 2D + Web Audio (réflexes et rythme, chacun de son côté)",
+      "crashReasons": [
+        "Contexte audio refusé ou suspendu par le navigateur avant le premier appui",
+        "Stockage local plein ou désactivé : le tableau de bord ne s'enregistre pas"
+      ],
+      "expulsionReasons": [
+        "EXP_HOST_STOPPED_GAME : l'hôte a ramené le salon à l'accueil"
+      ]
+    },
+    {
+      "id": "cordon",
+      "title": "CRS vs Manifs",
+      "maxPlayers": 4,
+      "engine": "Three.js (WebGL 3D, décor et personnages dessinés dans le code)",
+      "crashReasons": [
+        "CRASH_WEBGL_CONTEXT_LOST : perte de contexte WebGL pendant une vague"
+      ],
+      "expulsionReasons": [
+        "EXP_PEER_LEFT_MIDGAME : un chef quitte pendant une vague (sa section disparaît, les autres continuent)",
+        "EXP_HOST_MIGRATION_RESET : changement d'hôte pendant la partie (reprise au dernier état complet)"
+      ]
+    },
+    {
+      "id": "crue",
+      "title": "Crue",
+      "maxPlayers": 4,
+      "engine": "Canvas 2D + Web Audio (eau simulée sur une grille, tout dessiné dans le code)",
+      "crashReasons": [
+        "Contexte audio refusé ou suspendu par le navigateur avant le premier clic"
+      ],
+      "expulsionReasons": [
+        "EXP_HOST_MIGRATION_RESET : changement d'hôte pendant la partie (le nouvel hôte reprend sa copie de la vallée)"
+      ]
     }
   ]
 }

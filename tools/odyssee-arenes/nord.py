@@ -1,11 +1,11 @@
 # Arènes du nord (1 à 7), peintes case par case ; lu par dessiner.py (Plan, arene). Chaque arène : un plan de 25 colonnes,
 # sa légende propre (en plus de la légende commune de world/arenes-plan.js), ses registres, ses règles et ses dresseurs.
 # ---------------------------------------------------------------- 0. Hector (Insecte) : la Ruche — murs de cire de cinq couleurs, ruchers qui en font fondre ou rebâtir plusieurs à la fois (Volucité, Écorcia)
-# configuration trouvée par recherche : 9 ruchers au moins, 432 états
+# configuration trouvée par recherche : 4 ruchers au moins (première arène : courte), murs tous fermés au départ
 P = Plan(32)
 T0 = ['w', None, '3', None, '3', 'w', '1', '3', '2', '1', '0', '4', '4', '4', 'w', '0', 'w', 'w', '4']
-SW0 = {(0, 0): (1, 2), (1, 0): (0, 2, 3), (0, 1): (2, 3), (1, 1): (0, 1), (2, 1): (0, 1, 4), (0, 2): (2, 3, 4), (1, 2): (0, 3, 4), (2, 2): (0, 3, 4), (1, 3): (1,), (2, 3): (0, 3, 4)}
-R00 = [0, 0, 1, 0, 0]
+SW0 = {(0, 0): (0, 3), (1, 0): (3,), (0, 1): (1, 2), (1, 1): (1, 2), (2, 1): (0,), (0, 2): (0, 4), (1, 2): (2, 3), (2, 2): (3,), (1, 3): (2, 4), (2, 3): (4,)}
+R00 = [0, 0, 0, 0, 0]
 archipel(P, 'v', [None if t is None else '.' if t == 'w' else 'abcde'[int(t)] for t in T0])
 RCH = {}
 for (c, r), fl in SW0.items():
@@ -20,7 +20,7 @@ for fl, ch in RCH.items():
     noms = ', '.join(COUL[k] for k in fl)
     L0.append(f"{ch}: {{ prop: 'ruche_{''.join(map(str, fl))}', reg: {{ flip: {list(fl)} }}, use: true, msg: 'Bzzz… Les abeilles s\\'affairent : les murs de cire {noms} fondent ou se rebâtissent !', son: 'select' }}")
 arene(0, P, r"""
-    type: 'bug', sol: 'gymBug', regs: """ + str(R00) + r""", minActions: 8,
+    type: 'bug', sol: 'gymBug', regs: """ + str(R00) + r""", minActions: 4, version: 2,
     regles: [
       'ARÈNE DE SYLVEBOURG — LA RUCHE\nChampion : Hector, l\'apiculteur.',
       'Des murs de cire de cinq couleurs ferment les passages entre les alvéoles : AMBRE, ROUGE, VERTE, BLEUE et VIOLETTE.',
@@ -31,7 +31,7 @@ arene(0, P, r"""
       v: { t: 'bloc', deco: 'alveoles' },
 """ + ',\n'.join('      ' + l for l in L0) + r""",
     },
-    dresseurs: [{ dir: 'left', vue: 2 }, { dir: 'right', vue: 2 }, { dir: 'left', vue: 2 }, { dir: 'right', vue: 2 }],
+    dresseurs: [{ dir: 'down', vue: 2 }, { dir: 'right', vue: 2 }, { dir: 'down', vue: 2 }, { dir: 'right', vue: 2 }],
 """)
 
 # ---------------------------------------------------------------- 1. Marine (Eau) : le Barrage — deux bassins, trois niveaux d'eau (Crasher Wake, Verchamps)
@@ -57,7 +57,7 @@ LEG1 = []
 NIV = {'a': ('eq', 0), 'b': ('le', 1), 's': ('ge', 1), 'r': ('eq', 2)}
 for (t, b), ch in CARS1.items():
     op, v = NIV[t]
-    LEG1.append(f"{ch}: {{ porte: {{ r: {b}, {op}: {v} }}, ferme: 'eau', o: '{'ponton' if t in 'ab' else 'radeau'}', f: 'eau' }}")
+    LEG1.append(f"{ch}: {{ porte: {{ r: {b}, {op}: {v} }}, ferme: 'eau', o: '{'ponton' if t in 'ab' else 'radeau'}_{b}', f: 'eau' }}")
 NOMB = ['OUEST', 'EST']; NOMN = ['BAS', 'MOYEN', 'HAUT']
 for (b, v), ch in VCH.items():
     LEG1.append(f"{ch}: {{ reg: {{ set: [{b}, {v}] }}, pad: 'vanne', g: '{b}{v}', msg: 'Les vannes grincent : le bassin {NOMB[b]} passe au niveau {NOMN[v]}.' }}")
@@ -68,7 +68,7 @@ arene(1, P, r"""
       'Le barrage a DEUX bassins : l\'OUEST (vannes bleues) et l\'EST (vannes vertes). Chaque vanne règle un bassin sur un niveau : BAS, MOYEN ou HAUT.',
       'Eau basse : les pontons de pierre sortent de l\'eau. Eau haute : les radeaux montent jusqu\'aux quais. Certains pontons restent hors de l\'eau tant qu\'elle n\'est pas HAUTE, certains radeaux flottent dès qu\'elle est MOYENNE.',
       'Regarde bien de quel bassin dépend chaque passage avant de tourner une vanne !',
-      'Conseil de Marine : « L\'Électrik et la Plante n\'aiment pas mes vagues… mais les vagues, elles, s\'en moquent ! »',
+      'Conseil de Marine : « Mes vagues craignent l\'Électrik et la Plante… encore faut-il tenir assez longtemps pour les lancer ! »',
     ],
     legende: {
 """ + ',\n'.join('      ' + l for l in LEG1) + r""",
@@ -85,6 +85,7 @@ PADS2 = [(0, 1), (1, 2), (2, 1), (0, 0), (1, 1), (0, 3), (2, 0), (2, 3), (0, 2),
 FUS2 = [(1, 0), (2, 0), (2, 3)]
 archipel(P, 'M', [None if t is None else '.' if t == 'w' else t for t in T2])
 P.put(12, 2, 'D')
+for x in (10, 11, 13, 14): P.put(x, 1, '_')   # l'estrade de Volta, de part et d'autre de la Championne
 for (c, r) in PADS2: P.put(*ile(c, r, 2, 1), 'T')
 for k, (c, r) in enumerate(FUS2): P.put(*ile(c, r, -2, -1), 'FfY'[k])
 for i, (c, r, dx, dy) in enumerate([(0, 3, -2, -1), (2, 2, -2, -1), (0, 1, -2, 1), (1, 1, 2, -1)]): P.put(*ile(c, r, dx, dy), str(i + 1))
@@ -92,8 +93,8 @@ P.hall(22)
 arene(2, P, r"""
     type: 'electric', sol: 'gymElec', regs: [0, 0, 0, 0], minActions: 15,
     regles: [
-      'ARÈNE DE VOLTACITÉ — LA CENTRALE\nChampionne : Volta, l\'étincelle de la région.',
-      'Chaque dalle-éclair inverse le courant de TOUTE la centrale : les barrières rouges se lèvent quand les bleues s\'abaissent, et inversement.',
+      'ARÈNE DE VOLTACITÉ — LA DYNAMO\nChampionne : Volta, l\'étincelle de la région.',
+      'Chaque dalle-éclair inverse le courant de TOUTE la dynamo : les barrières rouges se lèvent quand les bleues s\'abaissent, et inversement.',
       'La porte du générateur ne s\'ouvre qu\'avec ses TROIS fusibles, rangés dans les armoires de trois îlots.',
       'Conseil de Volta : « Le Sol ne craint pas mes éclairs. Mais il faut encore réussir à l\'amener jusqu\'à moi ! »',
     ],
@@ -101,10 +102,10 @@ arene(2, P, r"""
       M: { prop: 'machine' },
       r: { porte: { r: 0, eq: 1 }, ferme: 'r' },
       b: { porte: { r: 0, eq: 0 }, ferme: 'b' },
-      T: { reg: { inc: [0, 2] }, pad: 'eclair', msg: 'Bzzzt ! Le courant s\'inverse dans toute la centrale.', son: 'select' },
-      F: { prop: 'armoire_elec', reg: { set: [1, 1] }, use: true, msg: 'Tu enclenches un fusible. Un voyant vert s\'allume au-dessus de la porte du générateur.' },
-      f: { prop: 'armoire_elec', reg: { set: [2, 1] }, use: true, msg: 'Tu enclenches un fusible. Un deuxième voyant vert s\'allume.' },
-      Y: { prop: 'armoire_elec', reg: { set: [3, 1] }, use: true, msg: 'Tu enclenches un fusible. Un voyant vert s\'allume au-dessus de la porte du générateur.' },
+      T: { reg: { inc: [0, 2] }, pad: 'eclair', son: 'select' },
+      F: { prop: 'armoire_elec', reg: { set: [1, 1] }, use: true, dejaMsg: 'Ce fusible est déjà enclenché.', msg: (R) => { const n = R[1] + R[2] + R[3]; return n >= 3 ? 'Troisième fusible enclenché ! La porte du générateur s\'ouvre !' : `Tu enclenches un fusible (${n}/3). Un voyant vert s'allume au-dessus de la porte du générateur.`; } },
+      f: { prop: 'armoire_elec', reg: { set: [2, 1] }, use: true, dejaMsg: 'Ce fusible est déjà enclenché.', msg: (R) => { const n = R[1] + R[2] + R[3]; return n >= 3 ? 'Troisième fusible enclenché ! La porte du générateur s\'ouvre !' : `Tu enclenches un fusible (${n}/3). Un voyant vert s'allume au-dessus de la porte du générateur.`; } },
+      Y: { prop: 'armoire_elec', reg: { set: [3, 1] }, use: true, dejaMsg: 'Ce fusible est déjà enclenché.', msg: (R) => { const n = R[1] + R[2] + R[3]; return n >= 3 ? 'Troisième fusible enclenché ! La porte du générateur s\'ouvre !' : `Tu enclenches un fusible (${n}/3). Un voyant vert s'allume au-dessus de la porte du générateur.`; } },
       D: { porte: { tous: [1, 2, 3], eq: 1 }, ferme: 'bloc', o: 'tapis_metal', f: 'porte_gen' },
     },
     dresseurs: [{ dir: 'right', vue: 2 }, { dir: 'right', vue: 3 }, { dir: 'right', vue: 3 }, { dir: 'left', vue: 3 }],
@@ -122,7 +123,8 @@ P.rect(1, 8, 23, 8, '#'); P.put(20, 8, 'I')
 P.rect(1, 9, 23, 14, '.')
 P.row(11, 6, 'BlBmBnBuBvB')                                                  # parterre du milieu (5 fleurs)
 P.col(18, 12, '###'); P.col(8, 9, '##'); P.col(15, 9, '#')                   # haies qui découpent le jardin
-P.put(4, 13, 'M'); P.put(10, 13, 'N'); P.put(12, 9, 'O'); P.put(21, 13, 'P'); P.put(14, 13, 'Q'); P.put(20, 9, 'Z')
+P.put(4, 13, 'M'); P.put(10, 13, 'N'); P.put(12, 9, 'O'); P.put(21, 13, 'P'); P.put(14, 13, 'Q'); P.put(20, 9, 'W')
+P.put(4, 7, 'Z')                                                             # pupitre de remise
 P.rect(1, 15, 23, 15, '#'); P.put(4, 15, 'H')
 P.rect(1, 16, 23, 21, '.')
 P.row(18, 7, 'BxByBzBwB')                                                    # parterre du bas (4 fleurs)
@@ -131,7 +133,7 @@ P.put(1, 16, 'p'); P.put(23, 16, 'p'); P.put(1, 9, 'p'); P.put(23, 14, 'p'); P.p
 P.put(8, 20, '1'); P.put(2, 10, '2'); P.put(22, 11, '3'); P.put(17, 5, '4'); P.put(6, 6, '5')
 P.hall(22)
 BAS3 = {'q': (0, 2), 'r': (1, 2, 3), 's': (0, 1), 't': (0, 1, 2), 'U': (0, 2, 3)}
-MIL3 = {'M': (2, 3), 'N': (0, 1), 'O': (1, 4), 'P': (0, 1, 2), 'Q': (0, 3, 4), 'Z': (0, 3)}
+MIL3 = {'M': (2, 3), 'N': (0, 1), 'O': (1, 4), 'P': (0, 1, 2), 'Q': (0, 3, 4), 'W': (0, 3)}
 CARRE = 'abcdejfhk'
 voisins = lambda i: [j for j in range(9) if abs(j % 3 - i % 3) + abs(j // 3 - i // 3) <= 1]
 L3 = ["B: { t: 'bloc', deco: 'parterre' }"]
@@ -216,16 +218,16 @@ P.hall(22)
 arene(4, P, r"""
     type: 'psychic', sol: 'gymPsy', regs: [0], minActions: 6,
     regles: [
-      'ARÈNE DE MIRAGE — LE PALAIS DES SONGES\nChampionne : Sibylle, la voyante.',
+      'ARÈNE DE MIRAGE — LE PALAIS DES SONGES\nChampionne : Sibylle, l\'oracle.',
       'Les téléporteurs mènent d\'une salle à l\'autre. Les BLANCS marchent toujours ; les VIOLETS en phase de LUNE, les DORÉS en phase de SOLEIL, les BLEUS en phase d\'ÉTOILE.',
       'Quatre orbes de cristal font passer le palais à la phase suivante : lune, puis soleil, puis étoile, puis de nouveau lune. Retiens bien d\'où part chaque téléporteur !',
       'Conseil de Sibylle : « Mes visions sont claires… sauf face aux Spectres et aux Ténèbres. »',
     ],
     legende: {
-      O: { prop: 'orbe', reg: { inc: [0, 3] }, use: true, msg: 'Tu poses la main sur l\'orbe… La lumière du palais passe à la phase suivante !', son: 'select' },
+      O: { prop: 'orbe', reg: { inc: [0, 3] }, use: true, msg: (R) => ['Tu poses la main sur l\'orbe… Phase de LUNE (téléporteurs violets actifs) !', 'Tu poses la main sur l\'orbe… Phase de SOLEIL (téléporteurs dorés actifs) !', 'Tu poses la main sur l\'orbe… Phase d\'ÉTOILE (téléporteurs bleus actifs) !'][R[0]], son: 'select' },
 """ + ',\n'.join('      ' + l for l in LEG) + r""",
     },
-    dresseurs: [{ dir: 'left', vue: 3 }, { dir: 'right', vue: 3 }, { dir: 'up', vue: 3 }, { dir: 'left', vue: 3 }, { dir: 'right', vue: 3 }],
+    dresseurs: [{ dir: 'left', vue: 3 }, { dir: 'right', vue: 3 }, { dir: 'up', vue: 3 }, { dir: 'left', vue: 3 }, { dir: 'down', vue: 3 }],
 """)
 
 # ---------------------------------------------------------------- 5. Basalte (Roche) : la Carrière — rochers à pousser dans les fosses (Rocky, Charbourg, Argenta)
@@ -251,7 +253,7 @@ for y, r in enumerate([
     '#rrrrrrr.Rrr.....rrrrrrr#',
     '#rrrrrrr...R.rr.rrrrrrrr#',
     '#rrrrrrr....r.r..rrrrrrr#',
-    '#rrrrrrr........Zrrrrrrr#',
+    '#rrrrrrr..5.....Zrrrrrrr#',
     '#rrrrrrr........rrrrrrrr#',
 ]):
     P.row(y, 0, r)
@@ -268,7 +270,7 @@ arene(5, P, r"""
       r: { t: 'bloc', deco: 'roche_gym' },
       X: { fosse: true },
     },
-    dresseurs: [{ dir: 'right', vue: 3 }, { dir: 'left', vue: 3 }, { dir: 'down', vue: 3 }, { dir: 'left', vue: 3 }, { dir: 'right', vue: 3 }],
+    dresseurs: [{ dir: 'right', vue: 3 }, { dir: 'up', vue: 2 }, { dir: 'down', vue: 3 }, { dir: 'left', vue: 3 }, { dir: 'right', vue: 3 }],
 """)
 
 # ---------------------------------------------------------------- 6. Pyros (Feu) : la Forge — deux réseaux de coulées à aiguiller, sol crevé, gardiens du savoir (Cramois'Île, Vermilava)
@@ -280,7 +282,9 @@ archipel(P, 'L', [None if t is None else '.' if t == 'w' else t for t in T6])
 for (c, r), k in V6.items(): P.put(*ile(c, r, 1, 0), 'VW'[k])
 for c, r, dx, dy in [(2, 1, 2, 1), (0, 1, -2, 1), (1, 2, 2, -1), (2, 0, -2, -1), (0, 2, 2, 1)]: P.put(*ile(c, r, dx, dy), 'h')
 P.put(*ile(1, 3, -1, 1), 'U')
-P.put(*ile(1, 0, -1, 0), 'K'); P.put(*ile(0, 2, -1, 0), 'K')
+# gardiens du savoir sur des passages obligés devant les ponts à 1 case (lave sur les côtés libres hors chemin de vanne)
+P.put(*ile(1, 0, 0, -1), 'K'); P.put(*ile(1, 0, -1, -1), 'L')
+P.put(*ile(0, 2, 0, -1), 'K'); P.put(*ile(0, 2, -1, -1), 'L')
 for i, (c, r, dx, dy) in enumerate([(2, 3, 2, 1), (0, 3, -2, 1), (1, 1, -2, -1), (2, 2, 2, -1), (0, 0, -2, 1)]): P.put(*ile(c, r, dx, dy), str(i + 1))
 P.hall(22)
 arene(6, P, r"""
@@ -327,7 +331,7 @@ for i, (x, y, bras, q0) in enumerate(PIVOTS):
         c = next(POOLP); P.put(x + dx, y + dy, c)
         LEGP.append(f"'{c}': {{ porte: {{ r: {i}, dans: {ouvert} }}, ferme: 'bloc', o: 'pont_dragon', f: 'gouffre', dirDeco: '{d}' }}")
 STATUES = {'A': [1, 5], 'B': [0, 2], 'D': [3, 1], 'F': [4, 5]}       # chaque statue fait pivoter deux ponts d'un quart de tour
-P.put(4, 17, 'A'); P.put(2, 8, 'B'); P.put(22, 11, 'D'); P.put(3, 4, 'F')
+P.put(4, 17, 'A'); P.put(2, 8, 'B'); P.put(22, 11, 'D'); P.put(3, 4, 'F'); P.put(20, 19, 'Z')
 for x, y in ((1, 14), (23, 14), (1, 21), (23, 21), (1, 7), (23, 7), (1, 12), (23, 12)): P.put(x, y, 'p')
 P.put(14, 17, '1'); P.put(3, 10, '2'); P.put(21, 9, '3'); P.put(19, 4, '4'); P.put(7, 19, '5')
 P.hall(22)
@@ -337,7 +341,7 @@ arene(7, P, r"""
     regles: [
       'ARÈNE DE FORT-ÉCAILLE — LE SANCTUAIRE\nChampion : Drakos, le gardien des dragons.',
       'Les ponts-dragons pivotent au-dessus du gouffre. Chaque statue fait tourner DEUX ponts d\'un quart de tour.',
-      'Regarde bien où mène chaque bras avant de toucher une statue : un pont tourné peut te couper la route du retour !',
+      'Regarde bien où mène chaque bras avant de toucher une statue : un pont tourné peut te couper la route du retour ! Un pupitre sur le parvis permet de remettre les ponts à zéro.',
       'Conseil de Drakos : « La Glace, la Fée et les Dragons eux-mêmes font trembler mes écailles. »',
     ],
     legende: {

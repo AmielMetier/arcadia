@@ -25,7 +25,7 @@ export const ITEMS = {
   'max-potion': { pocket: 'soin', price: 2500, heal: 9999, desc: 'Restaure tous les PV d\'un Pokémon.' },
   'full-restore': { pocket: 'soin', price: 3000, heal: 9999, cure: 'all', desc: 'Restaure tous les PV et soigne les problèmes de statut.' },
   revive: { pocket: 'soin', price: 1500, revive: 0.5, desc: 'Ranime un Pokémon K.O. avec la moitié de ses PV.' },
-  'max-revive': { pocket: 'soin', price: 4000, revive: 1, name: 'Rappel Max', desc: 'Ranime un Pokémon K.O. et restaure tous ses PV.' },
+  'max-revive': { pocket: 'soin', icon: 'revive', price: 4000, revive: 1, name: 'Rappel Max', desc: 'Ranime un Pokémon K.O. et restaure tous ses PV.' },
   antidote: { pocket: 'soin', price: 100, cure: ['psn', 'tox'], desc: 'Soigne l\'empoisonnement.' },
   'paralyze-heal': { pocket: 'soin', price: 200, cure: ['par'], desc: 'Soigne la paralysie.' },
   awakening: { pocket: 'soin', price: 250, cure: ['slp'], desc: 'Réveille un Pokémon endormi.' },
@@ -35,7 +35,7 @@ export const ITEMS = {
   'oran-berry': { pocket: 'baies', price: 80, heal: 10, desc: 'Une Baie qui restaure 10 PV.' },
   ether: { pocket: 'soin', price: 1200, pp: 10, desc: 'Restaure 10 PP d\'une attaque.' },
   elixir: { pocket: 'soin', price: 3000, ppAll: 10, desc: 'Restaure 10 PP de toutes les attaques.' },
-  'max-elixir': { pocket: 'soin', price: 4500, ppAll: 99, name: 'Élixir Max', desc: 'Restaure tous les PP de toutes les attaques d\'un Pokémon.' },
+  'max-elixir': { pocket: 'soin', icon: 'elixir', price: 4500, ppAll: 99, name: 'Élixir Max', desc: 'Restaure tous les PP de toutes les attaques d\'un Pokémon.' },
   'escape-rope': { pocket: 'objets', price: 550, desc: 'Une longue corde pour sortir d\'une grotte en un instant.' },
   repel: { pocket: 'objets', price: 350, repel: 100, desc: 'Éloigne les Pokémon sauvages faibles pendant 100 pas.' },
   'super-repel': { pocket: 'objets', price: 500, repel: 200, desc: 'Éloigne les Pokémon sauvages faibles pendant 200 pas.' },
@@ -54,11 +54,11 @@ export const ITEMS = {
   // objets rares : les capacités de terrain (on les utilise face à l'obstacle, avec F)
   'cs-coupe': { pocket: 'ct', price: 0, key: true, field: 'coupe', icon: 'notebook', name: 'CS01 Coupe', desc: 'Tranche les petits arbres qui barrent le chemin. Badge Pétale requis. Place-toi face à l\'arbre et appuie sur F.' },
   'cs-surf': { pocket: 'ct', price: 0, key: true, field: 'surf', icon: 'notebook', name: 'CS02 Surf', desc: 'Traverse l\'eau sur le dos d\'un Pokémon. Badge Mirage requis. Place-toi face à l\'eau et appuie sur F.' },
-  'cs-eclate': { pocket: 'ct', price: 0, key: true, field: 'eclate', icon: 'notebook', name: 'CS03 Éclate-Roc', desc: 'Brise les rochers fissurés. Badge Granit requis. Place-toi face au rocher et appuie sur F.' },
+  'cs-eclate': { pocket: 'ct', price: 0, key: true, field: 'eclate', icon: 'cs-eclate', name: 'CS03 Éclate-Roc', desc: 'Brise les rochers fissurés. Badge Granit requis. Place-toi face au rocher et appuie sur F.' },
   'cs-flash': { pocket: 'ct', price: 0, key: true, field: 'flash', icon: 'notebook', name: 'CS05 Flash', desc: 'Éclaire les grottes plongées dans le noir. Elle agit toute seule dès que tu entres dans une grotte sombre. Badge Élytre requis.' },
-  'cs-force': { pocket: 'ct', price: 0, key: true, field: 'force', icon: 'notebook', name: 'CS06 Force', desc: 'Pousse les gros rochers. Place-toi face au rocher, appuie sur F, puis marche contre lui. Badge Volt requis.' },
+  'cs-force': { pocket: 'ct', price: 0, key: true, field: 'force', icon: 'cs-force', name: 'CS06 Force', desc: 'Pousse les gros rochers. Place-toi face au rocher, appuie sur F, puis marche contre lui. Badge Volt requis.' },
   medaillon: { pocket: 'cles', price: 0, key: true, icon: 'soothe-bell', name: 'Médaillon', desc: 'Un médaillon gravé d\'une petite fleur. Quelqu\'un de Sylvebourg doit le chercher partout.' },
-  'prism-shard': { pocket: 'cles', price: 0, key: true, icon: 'shoal-shell', name: 'Éclat de Prisme', desc: 'Un fragment noir du Prisme de la Team Éclipse. Il est glacé au toucher.' },
+  'prism-shard': { pocket: 'cles', price: 0, key: true, icon: 'prism-shard', name: 'Éclat de Prisme', desc: 'Un fragment noir du Prisme de la Team Éclipse. Il est glacé au toucher.' },
   // CT01 : donnée par Hector avec le Badge Élytre ; ne s'use pas
   'ct-01': { pocket: 'ct', price: 0, key: true, ct: 10002, types: ['bug'], icon: 'notebook', name: 'CT01 Pollen Collant', desc: 'Insecte · Spéciale · Puissance 55 · Précision 95. Un nuage de pollen gluant englue la cible et baisse sa Vitesse. Pour les Pokémon Insecte et ceux qui connaissent des attaques Insecte. La CT ne s\'use pas.' },
   'cs-vol': { pocket: 'ct', price: 0, key: true, field: 'vol', icon: 'notebook', name: 'CS04 Vol', desc: 'Ramène en un instant dans une ville déjà visitée (depuis le menu, ou en utilisant cet objet). Badge Mirage requis.' },
@@ -66,7 +66,7 @@ export const ITEMS = {
   'gs-ball': { pocket: 'cles', price: 0, key: true, icon: 'gift', name: 'GS Ball', desc: 'Une Poké Ball dorée gravée des lettres G et S. Elle semble attirée par l\'autel du Bois Murmure.' },
   'ferry-ticket': { pocket: 'cles', price: 0, key: true, icon: 'letter', name: 'Passe Marin', desc: 'Le passe du bateau de l\'Embarcadère de l\'Aube. Les îles s\'ouvrent au fil des badges.' },
   'plume-arc': { pocket: 'cles', price: 0, key: true, icon: 'rainbow-wing', name: 'Plume Arc-en-ciel', desc: 'Une plume qui brille de sept couleurs. Elle appelle Ho-Oh au sommet de la Tour Dorée.' },
-  'plume-argent': { pocket: 'cles', price: 0, key: true, icon: 'silver-wing', name: 'Plume Argentée', desc: 'Une plume d\'argent, douce comme l\'écume. Elle apaise les courants de la Grotte des Tourbillons.' },
+  'plume-argent': { pocket: 'cles', price: 0, key: true, icon: 'plume-argent', name: 'Plume Argentée', desc: 'Une plume d\'argent, douce comme l\'écume. Elle ouvre le Sanctuaire des Marées et apaise la Grotte des Tourbillons.' },
   // --- OBJETS DE COMBAT & OBJETS TENUS (Held Items) ---
   leftovers: { pocket: 'objets', price: 4000, hold: 'leftovers', name: 'Restes', desc: "Objet à tenir. Restaure 1/16 des PV max du porteur à la fin de chaque tour." },
   'sitrus-berry': { pocket: 'baies', price: 250, hold: 'sitrus-berry', name: 'Baie Sitrus', desc: "Objet à tenir. Restaure 25% des PV quand le porteur passe sous la moitié de ses PV." },
@@ -98,7 +98,7 @@ export const ITEMS = {
   'town-map': { pocket: 'cles', price: 0, key: true, name: 'Carte', desc: 'La carte de la région d\'Odyssée. On peut aussi l\'ouvrir avec la touche C.' },
   'master-ball': { pocket: 'balls', price: 0, ball: 255, name: 'Master Ball', desc: 'La meilleure Ball qui soit. Elle capture à coup sûr n\'importe quel Pokémon sauvage.' },
   'insigne-brume': { pocket: 'cles', price: 0, key: true, name: 'Insigne Brume', desc: 'Un insigne prouvant ton aide contre les voleurs de Sylvebourg.' },
-  'lettre-facteur': { pocket: 'cles', price: 0, key: true, name: 'Lettre du Facteur', desc: 'Une lettre à distribuer aux habitants.' },
+  'lettre-facteur': { pocket: 'cles', price: 0, key: true, stack: true, name: 'Lettre du Facteur', desc: 'Une lettre à distribuer aux habitants.' },
   'plume-lune': { pocket: 'cles', price: 0, key: true, name: 'Plume Lune', desc: 'Une plume scintillante laissée par Cresselia.' },
   talisman: { pocket: 'cles', price: 0, key: true, name: 'Talisman', desc: 'Un talisman sacré du Temple Kagura.' },
   'cle-base': { pocket: 'cles', price: 0, key: true, name: 'Clé de la Base', desc: 'La clé ouvrant la porte de la base secrète.' },
@@ -111,8 +111,7 @@ export const ITEMS = {
   'secateur-sylvestre': { pocket: 'cles', price: 0, key: true, field: 'coupe', icon: 'secateur-sylvestre', name: 'Sécateur Sylvestre', desc: 'Des cisailles horticoles ouvragées en acier ciselé et or. Elles tranchent net les arbustes épineux. Place-toi face au buisson et appuie sur F.' },
   'harnais-flottant': { pocket: 'cles', price: 0, key: true, field: 'surf', icon: 'harnais-flottant', name: 'Harnais Flottant', desc: 'Une selle nautique étanche avec flotteurs profilés. Permet de glisser sur l\'eau et la mer. Place-toi face à l\'eau et appuie sur F.' },
   'sifflet-celeste': { pocket: 'cles', price: 0, key: true, field: 'vol', icon: 'sifflet-celeste', name: 'Sifflet Céleste', desc: 'Un sifflet ouvragé en argent et ruban saphir. Il appelle un grand oiseau pour voyager en un instant vers une ville déjà visitée (depuis le menu ou le sac). Badge Mirage requis.' },
-  astrolabe: { pocket: 'cles', price: 0, key: true, icon: 'scope-lens', name: 'Astrolabe', desc: 'Un astrolabe gravé d\'étoiles. Permet d\'observer le ciel, repérer les failles spatio-temporelles et invoquer aurores boréales et pluies d\'étoiles. Un Fragment Météorique lui permet d\'ouvrir une faille.' },
-  'fragment-meteore': { pocket: 'objets', price: 4500, icon: 'star-piece', name: 'Fragment Météorique', desc: 'Un fragment d\'étoile filante encore tiède. Très prisé des astronomes et des boutiques, il permet à l\'Astrolabe d\'ouvrir une faille.' },
+  'fragment-meteore': { pocket: 'objets', price: 4500, icon: 'star-piece', name: 'Fragment Météorique', desc: 'Un fragment d\'étoile filante encore tiède. Très prisé des astronomes et des boutiques d\'Odyssée.' },
 };
 // baies et objets tenus de la 5.95 (data/baies-objets.js)
 Object.assign(ITEMS, NOUVEAUX_OBJETS);
@@ -260,6 +259,9 @@ export function canUseOn(item, m, maxLvl = 100) {
   if (it.stone) return !!itemEvolution(m, item);
   return false;
 }
+
+/** objet qui soigne (PV, statut, K.O., PP) : interdit dans les failles */
+export const estSoin = (item) => { const it = ITEMS[item]; return !!(it && (it.heal || it.cure || it.revive || it.pp || it.ppAll)); };
 
 /** applique un objet de soin ; renvoie le message (ou null si sans effet) */
 export function applyItem(item, m, moveIdx = -1) {

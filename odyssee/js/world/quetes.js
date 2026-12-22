@@ -14,11 +14,11 @@ import { tourDoree } from './tourdoree.js';
 
 /* ---------------- objets de quête ---------------- */
 Object.assign(ITEMS, {
-  'insigne-brume': { pocket: 'cles', price: 0, key: true, icon: 'dark-gem', name: 'Insigne Brume', desc: 'Un insigne gris frappé d\'un nuage. Les sbires de la Brume le portent au col. Au dos : « Lac Miroir ».' },
-  'plume-lune': { pocket: 'cles', price: 0, key: true, icon: 'lunar-wing', name: 'Plume Lune', desc: 'Une plume qui brille comme un croissant de lune. Elle chasse les cauchemars.' },
-  talisman: { pocket: 'cles', price: 0, key: true, icon: 'spell-tag', name: 'Talisman Kagura', desc: 'Un talisman de papier du Temple Kagura. Il en faut trois pour réveiller la cloche.' },
+  'insigne-brume': { pocket: 'cles', price: 0, key: true, icon: 'insigne-brume', name: 'Insigne Brume', desc: 'Un insigne gris frappé d\'un nuage. Les sbires de la Brume le portent au col. Au dos : « Lac Miroir ».' },
+  'plume-lune': { pocket: 'cles', price: 0, key: true, icon: 'plume-lune', name: 'Plume Lune', desc: 'Une plume qui brille comme un croissant de lune. Elle chasse les cauchemars.' },
+  talisman: { pocket: 'cles', price: 0, key: true, icon: 'talisman', name: 'Talisman Kagura', desc: 'Un talisman de papier du Temple Kagura. Il en faut trois pour réveiller la cloche.' },
   'orbe-rouge': { pocket: 'cles', price: 0, key: true, icon: 'red-orb', name: 'Orbe Rouge', desc: 'Un orbe brûlant. Il calme Groudon... ou le réveille.' },
-  'lettre-facteur': { pocket: 'cles', price: 0, key: true, icon: 'air-mail', name: 'Lettre', desc: 'Du courrier que le facteur de Port-Azur n\'a pas pu distribuer.' },
+  'lettre-facteur': { pocket: 'cles', price: 0, key: true, stack: true, icon: 'lettre-facteur', name: 'Lettre', desc: 'Du courrier que le facteur de Port-Azur n\'a pas pu distribuer.' },
   'vieil-ambre': { pocket: 'cles', price: 0, key: true, icon: 'old-amber', name: 'Vieil Ambre', desc: 'Un morceau d\'ambre ancien. Un Pokémon d\'avant l\'histoire y dort peut-être.' },
   'eclat-etoile': { pocket: 'cles', price: 0, key: true, icon: 'star-piece', name: 'Éclat d\'Étoile', desc: 'Un éclat qui scintille même en plein jour. La fontaine du Jardin des Songes en réclame sept.' },
   'cle-base': { pocket: 'cles', price: 0, key: true, icon: 'secret-key', name: 'Passe de la Brume', desc: 'La carte magnétique qui ouvre la salle du chef de la Brume.' },
@@ -30,8 +30,8 @@ const ENC = {
   lacEau: [[54, 25, 32, 20], [118, 25, 32, 20], [183, 25, 30, 15], [419, 30, 33, 6], [131, 30, 34, 3], [226, 28, 32, 6], [340, 30, 33, 8], [222, 28, 32, 8], [592, 28, 32, 6]],
   marees: [[41, 32, 36, 20], [42, 35, 38, 10], [86, 32, 35, 10], [90, 32, 35, 10], [120, 32, 36, 10], [222, 32, 35, 10], [339, 32, 35, 10], [369, 34, 37, 3], [564, 33, 36, 4]],
   mareesEau: [[90, 32, 36, 20], [120, 32, 36, 15], [222, 33, 36, 15], [339, 32, 36, 15], [369, 35, 38, 5], [131, 35, 38, 3], [366, 33, 36, 10]],
-  jardin: [[315, 22, 26, 15], [187, 21, 24, 10], [191, 21, 24, 8], [669, 22, 26, 15], [546, 22, 25, 10], [548, 22, 25, 10], [280, 22, 25, 8], [39, 22, 25, 8], [427, 22, 25, 10], [406, 21, 24, 6]],
-  torii: [[92, 34, 37, 15], [93, 37, 39, 4], [200, 34, 38, 10], [355, 34, 37, 10], [198, 34, 37, 10], [123, 36, 38, 4], [570, 35, 37, 4], [607, 34, 37, 8], [302, 35, 38, 5], [163, 34, 37, 10], [177, 34, 37, 10], [433, 35, 38, 6]],
+  jardin: [[315, 29, 33, 15], [187, 29, 32, 10], [191, 29, 32, 8], [669, 30, 33, 15], [546, 29, 32, 10], [548, 29, 32, 10], [280, 30, 33, 8], [39, 29, 32, 8], [427, 29, 32, 10], [406, 29, 32, 6]],
+  torii: [[92, 32, 35, 15], [93, 34, 36, 4], [200, 32, 36, 10], [355, 32, 35, 10], [198, 32, 35, 10], [123, 33, 36, 4], [570, 33, 35, 4], [607, 32, 35, 8], [302, 33, 36, 5], [163, 32, 35, 10], [177, 32, 35, 10], [433, 33, 36, 6]],
   magma: [[323, 74, 78, 18], [219, 74, 78, 15], [126, 74, 77, 8], [467, 76, 78, 5], [324, 74, 78, 10], [76, 74, 78, 10], [229, 74, 78, 10], [631, 75, 78, 8], [637, 76, 78, 3], [668, 75, 78, 8]],
   caverne: [[219, 76, 80, 15], [323, 77, 80, 10], [229, 76, 80, 10], [76, 76, 79, 15], [464, 78, 80, 5], [112, 77, 80, 8], [555, 76, 79, 10], [327, 76, 79, 6], [632, 77, 80, 6]],
 };
@@ -86,7 +86,7 @@ export function buildQuests(ctx) {
       const dir = nx > 0 ? 'right' : nx < 0 ? 'left' : ny > 0 ? 'down' : 'up', opp = { right: 'left', left: 'right', down: 'up', up: 'down' }[dir];
       for (const [ax, ay] of last) W.warp(ax, ay, { map: dest.map, x: dest.x, y: dest.y, dir: dest.dir, step: true });
       W.prop('torii', start[0] + (ny ? 0 : 0), start[1], false, { dz: 0.95, w: ny ? 2 : 1 });
-      W.sign(...nearestWalkable(W, start[0] - nx * 2 + (ny ? -1 : 0), start[1] - ny * 2 + (nx ? -1 : 0), new Set(cells.map(([a, b]) => key(a, b)))), label);
+      W.sign(...nearestWalkable(W, start[0] - nx * 2 + (ny ? -1 : 0), start[1] - ny * 2 + (nx ? -1 : 0), new Set(cells.map(([a, b]) => key(a, b)))), label.replace(/[↑↓←→]/, { up: '↑', down: '↓', left: '←', right: '→' }[dir]));   // la flèche suit le vrai sens du passage
       return { back: { map: 'monde', x: back[0][0], y: back[0][1], dir: opp }, at: start };
     }
     throw new Error('pas de passage pour ' + routeId);
@@ -172,7 +172,7 @@ export function buildQuests(ctx) {
       await A.giveMon(133, 12, { met: 'Sylvebourg' });
       await A.give('rare-candy', 2);
       await A.set('ponyta', 'fin');
-      await A.say(['Au fait... le voleur a laissé tomber ceci dans l\'enclos. Un insigne, avec écrit « Lac Miroir » au dos.', 'On raconte que le lac est au nord de la route 3, dans la forêt. Je me demande ce qu\'ils y fabriquent.'], who);
+      await A.say(['Au fait... le voleur a laissé tomber ceci dans l\'enclos. Un insigne, avec écrit « Lac Miroir » au dos.', 'On raconte que le lac est caché dans la forêt, au sud de la route 3 : un portique rouge marque le sentier. Je me demande ce qu\'ils y fabriquent.'], who);
     } });
     const temoin = (id, x, y, sprite, flag, lines, after) => pnj(W, 'q:' + id, sx + x, sy + y, { sprite, move: 'turn', talk: async (A) => {
       const s = A.step('ponyta');
@@ -197,7 +197,7 @@ export function buildQuests(ctx) {
     W.zone(c.x0 - 1, c.y0 - 1, c.x0 + c.w, c.y0 + c.h, { name: 'Clairière cachée', music: 'forest', prio: 2 });
     W.prop('caisse', c.x0 + 1, c.y0 + 1); W.prop('caisses', c.x0 + c.w - 2, c.y0 + 1); W.prop('tonneau', c.x0 + c.w - 2, c.y0 + c.h - 2);
     const g1 = sbire(W, 'q:brume1', c.cx - 1, c.cy, 'down', 'Sbire de la Brume', 'Sbire', [[261, 13], [19, 14]], { sight: 3, when: (f) => st(f, 'ponyta') >= 3, intro: 'Halte ! Cette clairière appartient à la Brume !', lose: 'Je vais me faire gronder...', after: 'La Brume est partout, tu sais.' });
-    const g2 = sbire(W, 'q:brume2', c.cx + 1, c.cy, 'down', 'Sbire', 'Sbire', [[41, 14], [109, 14]], { sight: 3, when: (f) => st(f, 'ponyta') >= 3, bs: 'brume_f', intro: 'Tu veux le Ponyta ? Viens le chercher !', lose: 'Pfff... La chef ne va pas être contente.', after: 'Notre chef, Nox, a de grands projets...' });
+    const g2 = sbire(W, 'q:brume2', c.cx + 1, c.cy, 'down', 'Sbire de la Brume', 'Sbire', [[41, 14], [109, 14]], { sight: 3, when: (f) => st(f, 'ponyta') >= 3, bs: 'brume_f', intro: 'Ce Ponyta vaut une fortune au marché noir. Tu le veux ? Viens le chercher !', lose: 'Pfff... Le chef ne va pas être content.', after: 'Notre chef, Nox, paie bien ceux qui lui ramènent des Pokémon rares...' });
     // la caisse, au fond de la clairière (à l'opposé du sentier qui y entre)
     const [kx, ky] = c.ny > 0 ? [c.cx, c.y0 + c.h - 1] : c.nx > 0 ? [c.x0 + c.w - 1, c.cy] : c.nx < 0 ? [c.x0, c.cy] : [c.cx, c.y0];
     chose(W, 'caisse', kx, ky, { use: async (A) => {
@@ -210,7 +210,7 @@ export function buildQuests(ctx) {
   }
 
   /* ====================================================================================================
-     Lac Miroir (au nord de la route 3) et Rive-Claire · Grotte des Marées (en surfant)
+     Lac Miroir (au sud de la route 3) et Rive-Claire · Grotte des Marées (en surfant)
      ==================================================================================================== */
   const LAC = outdoor('lac', 70, 58, { name: 'Lac Miroir', music: 'route2' });
   {
@@ -228,7 +228,7 @@ export function buildQuests(ctx) {
       deco: [['flowers', 3, 13, 8, 15], ['flowers', 19, 13, 24, 15], ['lamp', 12, 8], ['lamp', 15, 8], ['sign', 11, 11, 'RIVE-CLAIRE\nLe hameau du Lac Miroir.'], ['banc', 17, 7]],
       buildings: [
         { kind: 'center', x: 3, y: 2 },
-        { kind: 'house', x: 18, y: 2, roof: 'teal', name: 'Maison de la Rive', npcs: [{ x: 4, y: 4, sprite: 'habitante', text: ['Avant, l\'eau du lac était si claire qu\'on s\'y voyait comme dans un miroir.', 'Depuis que ces machines sont arrivées, elle devient trouble...'] }] },
+        { kind: 'house', x: 18, y: 2, roof: 'teal', name: 'Maison de la Rive', npcs: [{ x: 4, y: 4, sprite: 'habitante', text: (st) => done(st.flags, 'lac') ? ['L\'eau du lac est redevenue limpide comme un miroir.', 'On y voit même les étoiles se refléter la nuit !'] : ['Avant, l\'eau du lac était si claire qu\'on s\'y voyait comme dans un miroir.', 'Depuis que ces machines sont arrivées, elle devient trouble...'] }] },
         { kind: 'house', x: 3, y: 13, roof: 'brown', name: 'Cabane du Passeur', npcs: [{ x: 2, y: 4, sprite: 'vieil_homme', text: ['L\'îlot à l\'ouest du lac... Les soirs de pleine lune, un Pokémon mystérieux y danse.', 'On ne peut y aller qu\'en surfant.'] }] },
       ],
       npcs: [{ id: 'gamin', x: 20, y: 16, sprite: 'gamin', move: 'wander', text: ['Mon grand frère dit qu\'il y a une grotte dans le lac.', 'Il faut surfer pour y aller !'] }],
@@ -241,16 +241,16 @@ export function buildQuests(ctx) {
     m.zone(21, 36, 48, 55, { name: 'Rive-Claire', music: 'town', town: 'rive' });
     m.item(...spot(m, 8, 10), 'super-potion', 2); m.item(...spot(m, 61, 9), 'great-ball', 3); m.item(...spot(m, 25, 16), 'eclat-etoile', 1, 'etoile:lac1'); m.item(...spot(m, 62, 26), 'eclat-etoile', 1, 'etoile:lac2');
     // dresseurs du tour du lac
-    trainerNpc(m, ...spot(m, 12, 22), 'right', 'Pêcheur', 'Marius', [[118, 17], [129, 15], [60, 18]], { sight: 3 });
-    trainerNpc(m, ...spot(m, 60, 21), 'left', 'Fillette', 'Mélodie', [[183, 18], [270, 17]], { sight: 3 });
-    trainerNpc(m, ...spot(m, 22, 3), 'down', 'Randonneuse', 'Aline', [[283, 18], [399, 18], [298, 17]], { sight: 3 });
+    trainerNpc(m, ...spot(m, 12, 22), 'right', 'Pêcheur', 'Marius', [[118, 16], [129, 15], [60, 16]], { sight: 3 });
+    trainerNpc(m, ...spot(m, 60, 21), 'left', 'Fillette', 'Mélodie', [[183, 16], [270, 16]], { sight: 3 });
+    trainerNpc(m, ...spot(m, 22, 3), 'down', 'Randonneuse', 'Aline', [[283, 17], [399, 16], [298, 16]], { sight: 3 });
   }
   Q('lac', {
     name: 'Les eaux troubles du Lac Miroir', where: 'Rive-Claire',
     steps: (f) => [
       `Arrêter les trois pompes de la Brume autour du Lac Miroir (${[1, 2, 3].filter((k) => f['pompe' + k]).length} / 3).`,
       'Un admin de la Brume surveille le nord du lac. L\'affronter.',
-      'L\'admin Sylas a fui vers la Grotte des Marées, au milieu du lac : y aller en surfant (Badge Mirage).',
+      'L\'admin Sylas a fui vers la Grotte des Marées, au milieu du lac : y aller en surfant (Surf · 8 badges du Nord pour ouvrir le fond).',
       'Une présence s\'éveille au fond de la Grotte des Marées...',
       'Raconter à Gaston ce qui s\'est passé dans la grotte.',
     ],
@@ -262,6 +262,10 @@ export function buildQuests(ctx) {
       const s = A.step('lac'), who = 'Gaston';
       if (s === 'fin') { await A.say(['Regarde l\'eau : on y voit les nuages ! Le lac est redevenu un miroir.', 'Prends soin de mon Lokhlass, hein.'], who); return; }
       if (!s) {
+        if (A.badges() < 2) {
+          await A.say([`Bah alors, ${A.st.gender === 'f' ? 'une jeune dresseuse' : 'un jeune dresseur'} ? Des types en gris ont planté des pompes au bord du lac.`, 'Leurs Pokémon sont bien trop forts pour quelqu\'un qui n\'a pas encore le Badge Écume de Port-Azur. Reviens me voir après Marine !'], who);
+          return;
+        }
         await A.say(['Bah alors, un dresseur ? Tu tombes bien.', 'Il y a une semaine, des types en gris ont planté trois grosses pompes au bord du lac.', 'Depuis, l\'eau se trouble et les Pokémon du lac sont nerveux.', 'Ils pompent quelque chose au fond... Moi, je suis trop vieux pour les chasser. Tu veux bien t\'en charger ?'], who);
         await A.set('lac', 1); return;
       }
@@ -276,9 +280,9 @@ export function buildQuests(ctx) {
     const pompes = [[15, 17, 'right'], [35, 5, 'down'], [57, 17, 'left']];
     pompes.forEach(([px, py, dir], i) => {
       const [x, y] = spot(m, px, py);
-      const g = sbire(m, 'q:pompe' + (i + 1), ...spot(m, x + (dir === 'down' ? 1 : 0), y + (dir === 'down' ? 0 : 1)), dir, i === 1 ? 'Sbire' : 'Sbire de la Brume', 'Sbire', [[[42, 19], [109, 20]], [[261, 20], [198, 19]], [[110, 21], [41, 19], [19, 20]]][i], {
+      const g = sbire(m, 'q:pompe' + (i + 1), ...spot(m, x + (dir === 'down' ? 1 : 0), y + (dir === 'down' ? 0 : 1)), dir, 'Sbire de la Brume', 'Sbire', [[[42, 18], [109, 19]], [[261, 19], [198, 18]], [[110, 20], [41, 18], [19, 19]]][i], {
         sight: 3, when: (f) => st(f, 'lac') >= 1, bs: i === 1 ? 'brume_f' : 'brume', ow: i === 1 ? 'brume_f' : 'brume',
-        intro: ['Ne touche pas à la pompe !', 'Hé, toi, au pied du lac, tu n\'as rien à faire là !', 'Le chef Sylas veut ce qui dort au fond. On ne s\'arrêtera pas !'][i],
+        intro: ['Ne touche pas à la pompe !', 'Hé, toi, au pied du lac, tu n\'as rien à faire là !', 'Le chef Sylas veut ce qui dort au fond. Ça se revend cher, ces bêtes-là !'][i],
         lose: 'Mince... La pompe...', after: 'Coupe-la si tu veux. Ça ne changera rien.',
       });
       chose(m, 'console', x, y, { use: async (A) => {
@@ -292,7 +296,7 @@ export function buildQuests(ctx) {
       } });
     });
     pnj(m, 'q:sylas1', 44, 4, { sprite: 'sylas', when: (f) => st(f, 'lac') === 2, talk: async (A) => {
-      const r = await A.fight({ cls: 'Admin de la Brume', name: 'Sylas', bs: 'sylas', prize: 60, team: [[42, 22], [110, 23], [319, 24]], intro: ['Alors c\'est toi qui as coupé mes pompes ?', 'Je suis Sylas, admin de la Brume. Ce lac cache une gardienne, et la Brume en a besoin.', 'Tu veux jouer les héros ? Très bien !'], lose: 'Tch... Pas mal.' });
+      const r = await A.fight({ cls: 'Admin de la Brume', name: 'Sylas', bs: 'sylas', prize: 60, team: [[42, 20], [110, 21], [319, 22]], intro: ['Alors c\'est toi qui as coupé mes pompes ?', 'Je suis Sylas, admin de la Brume. Ce lac cache une gardienne, et la Brume en a besoin.', 'Tu veux jouer les héros ? Très bien !'], lose: 'Tch... Pas mal.' });
       if (r !== 'win') return;
       await A.say(['Garde ton lac. Nous, on prend ce qu\'il y a dessous.', 'La Grotte des Marées nous attend. Et toi, sans Surf, tu ne pourras même pas nous suivre !'], 'Sylas');
       await A.set('lac', 3);
@@ -317,12 +321,12 @@ export function buildQuests(ctx) {
     caveLink(m, 46, 12, MAREES, 20, 29);
     const c = MAREES;
     sbire(c, 'q:marees1', 12, 6, 'right', 'Sbire de la Brume', 'Sbire', [[42, 37], [110, 38]], { sight: 3, when: (f) => st(f, 'lac') >= 3, intro: 'Tu as traversé le lac ? Impressionnant... mais inutile !' });
-    sbire(c, 'q:marees2', 29, 6, 'left', 'Sbire', 'Sbire', [[229, 38], [262, 37]], { sight: 3, bs: 'brume_f', ow: 'brume_f', when: (f) => st(f, 'lac') >= 3, intro: 'Le chef est juste derrière. Tu n\'iras pas plus loin !' });
+    sbire(c, 'q:marees2', 29, 6, 'left', 'Sbire de la Brume', 'Sbire', [[229, 38], [262, 37]], { sight: 3, bs: 'brume_f', ow: 'brume_f', when: (f) => st(f, 'lac') >= 3, intro: 'Le chef est juste derrière. Tu n\'iras pas plus loin !' });
     pnj(c, 'q:sylas2', 21, 4, { sprite: 'sylas', dir: 'up', when: (f) => st(f, 'lac') === 3, talk: async (A) => {
-      if (A.badges() < 8) { await A.say(['Tu as osé traverser jusqu\'ici ? Dommage, gamin : la barrière qui protège ce lac souterrain ne cède qu\'à la puissance de huit badges.', 'Reviens quand tu auras vaincu les trois frères de l\'archipel... si tu l\'oses !'], 'Sylas'); return; }
+      if (A.badges() < 8) { await A.say(['Tu as osé traverser jusqu\'ici ? Dommage, minus : la barrière qui protège ce lac souterrain ne cède qu\'à la puissance de huit badges.', 'Reviens quand tu auras vaincu les trois frères de l\'archipel... si tu l\'oses !'], 'Sylas'); return; }
       const r = await A.fight({ cls: 'Admin de la Brume', name: 'Sylas', bs: 'sylas', prize: 120, team: [[169, 40], [110, 40], [319, 41], [430, 42]], intro: ['Encore toi ?! Tu ne lâches donc jamais ?', 'Regarde : la gardienne est là, sous l\'eau. Il ne manque plus qu\'elle se montre...', 'Hors de mon chemin !'], lose: 'Comment... ?' });
       if (r !== 'win') return;
-      await A.say(['La gardienne du lac ne m\'intéresse plus. Le chef Nox voulait juste savoir si elle existait.', 'Son vrai trésor, c\'est l\'Orbe Rouge... et ce qu\'il réveille, sur l\'île de feu.', 'Tu entendras encore parler de la Brume, gamin.'], 'Sylas');
+      await A.say(['La gardienne du lac ne m\'intéresse plus. Le chef Nox voulait juste savoir si elle existait.', 'Son vrai trésor, c\'est l\'Orbe Rouge... et ce qu\'il réveille, sur l\'île de feu.', 'Tu entendras encore parler de la Brume, minus.'], 'Sylas');
       await A.walk('q:sylas2', 'down', 3, true);
       A.flash('#c8e8ff'); A.cry(481);
       await A.say(['L\'eau du lac souterrain se met à briller...', 'Une petite silhouette rose flotte au-dessus des vagues !']);
@@ -349,7 +353,12 @@ export function buildQuests(ctx) {
         await A.say(['Aïe aïe aïe... Mon Roucarnage a la grippe, et j\'ai quatre lettres qui partent loin.', 'Lucie à Sylvebourg, Gaston au Lac Miroir, le jardinier du Jardin des Songes et le prêtre du Temple Kagura.', 'Tu voyages beaucoup, toi. Tu veux bien les porter ?'], who);
         await A.give('lettre-facteur', 4); await A.set('courrier', 1); return;
       }
-      if (s === 1) { await A.say('Il te reste des lettres à distribuer. Courage !', who); return; }
+      if (s === 1) {
+        const rest = ['lucie', 'gaston', 'jardin', 'pretre'].filter((q) => !A.f['CL:' + q]).length;
+        if ((A.state.bag['lettre-facteur'] || 0) < rest) A.state.bag['lettre-facteur'] = rest;
+        await A.say('Il te reste des lettres à distribuer. Courage !', who);
+        return;
+      }
       await A.say(['Toutes livrées ? Formidable !', 'Voici ta paie de facteur. Et un souvenir de la poste.'], who);
       await A.money(3000); await A.give('rare-candy', 3); await A.give('shiny-stone');
       await A.set('courrier', 'fin');
@@ -357,10 +366,14 @@ export function buildQuests(ctx) {
   }
   /** un destinataire de lettre : remet la lettre, puis continue avec sa propre conversation */
   const lettre = (who, k) => async (A) => {
-    if (A.step('courrier') === 1 && !A.f['CL:' + k] && A.has('lettre-facteur')) {
-      A.take('lettre-facteur'); A.f['CL:' + k] = true; A.sfx('item');
+    if (A.step('courrier') === 1 && !A.f['CL:' + k]) {
+      if (A.has('lettre-facteur')) A.take('lettre-facteur');
+      A.f['CL:' + k] = true; A.sfx('item');
       await A.say([`${A.name} remet une lettre à ${who}.`, 'Oh ! Une lettre pour moi ? Merci beaucoup !']);
-      if (['lucie', 'gaston', 'jardin', 'pretre'].every((q) => A.f['CL:' + q])) await A.set('courrier', 2);
+      if (['lucie', 'gaston', 'jardin', 'pretre'].every((q) => A.f['CL:' + q])) {
+        if (A.has('lettre-facteur')) A.take('lettre-facteur', A.state.bag['lettre-facteur']);
+        await A.set('courrier', 2);
+      }
       return true;
     }
     return false;
@@ -373,7 +386,7 @@ export function buildQuests(ctx) {
   /* ====================================================================================================
      Jardin des Songes (au sud de la route 6) · Quête : Les nuits blanches de Floralia (Cresselia, Darkrai)
      ==================================================================================================== */
-  const JAR = outdoor('jardin', 46, 40, { name: 'Jardin des Songes', music: 'route2' });
+  const JAR = outdoor('jardin', 46, 40, { name: 'Jardin des Songes', music: 'mystic' });
   {
     const m = JAR;
     m.rect(3, 3, 42, 36, T.GRASS);
@@ -392,7 +405,7 @@ export function buildQuests(ctx) {
     for (const [x, y] of [[21, 15], [24, 15], [21, 24], [24, 24]]) m.prop('lanterne', x, y);
     m.blob(34, 17, 4.5, 2.5, T.WATER, rng(71), [T.GRASS]);
     m.rect(22, 37, 23, 39, T.PATH);
-    m.zone(0, 0, 45, 39, { name: 'Jardin des Songes', music: 'route2', enc: ENC.jardin, theme: 'jardin' });
+    m.zone(0, 0, 45, 39, { name: 'Jardin des Songes', music: 'mystic', enc: ENC.jardin, theme: 'jardin' });
     m.rect(8, 15, 12, 17, T.TALL); m.rect(33, 21, 39, 23, T.TALL); m.rect(14, 32, 19, 34, T.TALL); m.rect(27, 32, 33, 34, T.TALL);
     m.item(...spot(m, 40, 34), 'eclat-etoile', 1, 'etoile:jardin'); m.item(...spot(m, 5, 34), 'max-potion');
     const entree = passage('r6', [0.35, 0.45, 0.25, 0.55, 0.65], [1, -1], 6, { map: 'jardin', x: 22, y: 38, dir: 'up' }, 'JARDIN DES SONGES ↓\nUn jardin de fleurs et de rêves.');
@@ -408,7 +421,7 @@ export function buildQuests(ctx) {
       'Trouver le Pokémon de l\'îlot du Lac Miroir et rapporter une Plume Lune (Surf).',
       'Rapporter la Plume Lune à Hélène, à Floralia.',
       'Surveiller le Jardin des Songes la nuit (de 20 h à 5 h).',
-      'Ariane a emporté son projecteur au Temple Kagura, dans la Forêt des Torii (à l\'ouest de la route 7).',
+      'Ariane a emporté son projecteur au Temple Kagura, dans la Forêt des Torii (à la sortie sud-ouest de Mirage).',
       'Darkrai rôde dans le sanctuaire du Temple Kagura...',
       'Retourner voir Hélène à Floralia.',
     ],
@@ -460,7 +473,7 @@ export function buildQuests(ctx) {
     } });
   }
   // Cresselia sur l'îlot du lac
-  legend({ id: 'cresselia', sp: 488, lvl: 50, map: 'lac', x: 25, y: 17, cond: (f, g) => st(f, 'songes') >= 2 && (!g?.badgeCount || g.badgeCount() >= 8), intro: ['Un Pokémon aux ailes de lune danse au-dessus des fleurs...', 'C\'est Cresselia !'],
+  legend({ id: 'cresselia', sp: 488, lvl: 50, map: 'lac', x: 25, y: 17, cond: (f, g) => (st(f, 'songes') >= 2 || done(f, 'songes')) && (!g?.badgeCount || g.badgeCount() >= 8), intro: ['Un Pokémon aux ailes de lune danse au-dessus des fleurs...', 'C\'est Cresselia !'],
     after: async (A, res) => {
       if (res === 'lose' || A.has('plume-lune') || A.step('songes') !== 2) return;
       await A.say('Une plume scintillante est restée sur l\'îlot...'); await A.give('plume-lune'); await A.set('songes', 3);
@@ -513,7 +526,7 @@ export function buildQuests(ctx) {
       const path = sinueuse([[276, 164.5], [271, 168], [266, 167.5], [259, 171], [252, 179], [244, 184], [236, 189.5], [229, 191.5], [222.5, 191.5]], 2.5);
       carveRoute(m, path, { seed: 4242, w: 9, grass: 1.0, tall: T.TALL, trees: 0.06, flowers: 0.01, taperStart: true, taperEnd: false });
       routes.push({ id: 'torii', name: 'Forêt des Torii', pts: path });
-      m.sign(280, 162, 'FORÊT DES TORII ←\nTemple Kagura · Tour Dorée · Tour Cendrée.');
+      m.sign(274, 162, 'FORÊT DES TORII ←\nTemple Kagura · Tour Dorée · Tour Cendrée.');
       // l'allée des torii : du bout du sentier jusqu'au pied de l'escalier du temple, un portique toutes les deux rangées
       m.rect(219, 183, 224, 193, T.GRASS, [T.TREE, T.TALL, T.FLOWER]); m.rect(221, 183, 222, 193, T.PATH);
       for (const y of [184, 186, 188, 190, 192]) {
@@ -584,8 +597,8 @@ export function buildQuests(ctx) {
     // l'autel et, derrière, la porte du sanctuaire (case qui fait changer de carte)
     m.prop('sanctuaire', 6, 2); m.set(6, 3, T.FLOOR);
     m.warp(6, 3, { map: sanctuaire.id, x: 5, y: 7, dir: 'up', step: true });
-    m.npc({ id: id + ':portier', x: 6, y: 4, sprite: 'pretre', dir: 'down', gate: { open: (f) => st(f, 'songes') >= 5, tiles: [[6, 3]] }, text: ['Derrière moi se trouve le sanctuaire du temple.', 'Seuls ceux que les rêves appellent peuvent y entrer.'] });
-    m.gates.push({ npc: id + ':portier', open: (f) => st(f, 'songes') >= 5, tiles: [[6, 3]] });
+    m.npc({ id: id + ':portier', x: 6, y: 4, sprite: 'pretre', dir: 'down', gate: { open: (f) => st(f, 'songes') >= 5 || done(f, 'songes'), tiles: [[6, 3]] }, text: ['Derrière moi se trouve le sanctuaire du temple.', 'Seuls ceux que les rêves appellent peuvent y entrer.'] });
+    m.gates.push({ npc: id + ':portier', open: (f) => st(f, 'songes') >= 5 || done(f, 'songes'), tiles: [[6, 3]] });
     m.npc({ id: id + ':pretre', x: 3, y: 4, sprite: 'pretre', dir: 'right', talk: async (A) => pretre(A) });
     sanctuaire.warp(sanctuaire.exitX, sanctuaire.exitY, { map: id, x: 6, y: 5, dir: 'down' });
     sanctuaire.outside = { map: id, x: 6, y: 5 };
@@ -622,15 +635,15 @@ export function buildQuests(ctx) {
       if (s === 'fin') { await A.say('La cloche du temple sonne chaque matin, maintenant. Merci, voyageur.', who); return; }
       if (!s) {
         if (A.badges() < 8) { await A.say(['Je viens du Temple Kagura, dans la Forêt des Torii, au sud-ouest de Mirage.', 'Il s\'y passe des choses terribles... Seul un dresseur aux huit badges du Nord aurait assez de force.'], who); return; }
-        await A.say(['Voyageur... tu portes le badge de Sibylle. Écoute-moi.', 'Des gens en gris ont pillé le Temple Kagura, dans la Forêt des Torii, au sud-ouest.', 'Ils ont volé les trois talismans qui éveillent la cloche, et ils fouillent la forêt.', 'Sans la cloche, les esprits de la forêt s\'agitent. Peux-tu retrouver les talismans ?'], who);
+        await A.say(['Voyageur... tu portes les huit badges du Nord. Écoute-moi.', 'Des gens en gris ont pillé le Temple Kagura, dans la Forêt des Torii, au sud-ouest.', 'Ils ont volé les trois talismans qui éveillent la cloche, et ils fouillent la forêt.', 'Sans la cloche, les esprits de la forêt s\'agitent. Peux-tu retrouver les talismans ?'], who);
         await A.set('kagura', 1); return;
       }
-      await A.say('La Forêt des Torii s\'ouvre à l\'ouest de la route 7. Sois prudent.', who);
+      await A.say('La Forêt des Torii s\'ouvre à la sortie sud-ouest de Mirage. Sois prudent.', who);
     } });
     const m = W;
     const tal = async (A) => { if ((A.st.bag.talisman || 0) < 3) { await A.give('talisman'); if ((A.st.bag.talisman || 0) >= 3) { await A.say('Les trois talismans sont réunis ! Il faut les rapporter au Grand Prêtre.'); await A.set('kagura', 2); } } };
     sbire(m, 'q:tor1', 262 + DT[0], 170 + DT[1], 'left', 'Sbire de la Brume', 'Sbire', [[262, 36], [42, 37], [110, 37]], { sight: 4, when: (f) => st(f, 'kagura') >= 1, intro: 'Un talisman ? Il est à la Brume, maintenant !', lose: 'Rah... Prends-le, ton bout de papier !', onWin: tal });
-    sbire(m, 'q:tor2', 241 + DT[0], 188 + DT[1], 'down', 'Sbire', 'Sbire', [[198, 37], [435, 38]], { sight: 4, bs: 'brume_f', ow: 'brume_f', when: (f) => st(f, 'kagura') >= 1, intro: 'On cherche un orbe, pas des talismans. Mais je garde celui-là !', lose: 'Bon, bon...', onWin: tal });
+    sbire(m, 'q:tor2', 241 + DT[0], 188 + DT[1], 'down', 'Sbire de la Brume', 'Sbire', [[198, 37], [435, 38]], { sight: 4, bs: 'brume_f', ow: 'brume_f', when: (f) => st(f, 'kagura') >= 1, intro: 'On cherche un orbe, pas des talismans. Mais je garde celui-là !', lose: 'Bon, bon...', onWin: tal });
     m.object(267 + DT[0], 181 + DT[1], { use: async (A) => {
       if (A.step('kagura') !== 1 || A.f.talCascade) { await A.say('« Ici, l\'eau chante pour les esprits. »'); return; }
       A.f.talCascade = true; await A.say(['Une stèle couverte de mousse. Quelque chose est coincé derrière...', 'Un talisman ! Un sbire a dû le cacher là.']); await tal(A);
@@ -646,8 +659,11 @@ export function buildQuests(ctx) {
       await A.set('kagura', 3); return;
     }
     if (s === 3) { await A.say('La cloche est dans la cour, à l\'est du temple.', who); return; }
-    if (s === 'fin') { await A.say(['Les esprits sont apaisés. Mais l\'Orbe Rouge...', A.f.champion ? 'Tu es Maître de la Ligue, maintenant. Le capitaine de l\'Embarcadère pourra te mener à l\'Île du Magma.' : 'Quand tu seras Maître de la Ligue, va voir le capitaine de l\'Embarcadère. Il connaît la route de l\'île de feu.'], who); return; }
     if (A.step('songes') === 5) { await A.say(['Une femme en noir est entrée dans le sanctuaire avec une machine...', 'Le sanctuaire t\'est ouvert. Va, et chasse l\'ombre.'], who); return; }
+    if (s === 'fin') {
+      if (done(A.f, 'magma')) { await A.say(['L\'Orbe Rouge repose en paix et les esprits du temple veillent sur la forêt.', 'Merci, Maître. Ton passage restera gravé dans nos annales.'], who); return; }
+      await A.say(['Les esprits sont apaisés. Mais l\'Orbe Rouge...', A.f.champion ? 'Tu es Maître de la Ligue, maintenant. Le capitaine de l\'Embarcadère pourra te mener à l\'Île du Magma.' : 'Quand tu seras Maître de la Ligue, va voir le capitaine de l\'Embarcadère. Il connaît la route de l\'île de feu.'], who); return;
+    }
     await A.say(['Bienvenue au Temple Kagura.', 'Ici, on prie pour que les rêves des enfants restent doux.'], who);
   }
   async function cloche(A) {
@@ -675,7 +691,7 @@ export function buildQuests(ctx) {
       buildings: [
         { kind: 'center', x: 3, y: 2 }, { kind: 'mart', x: 9, y: 2 },
         { kind: 'house', x: 21, y: 2, roof: 'orange', id: 'ancien', name: 'Maison de l\'Ancien', npcs: [{ id: 'ancien', x: 4, y: 4, sprite: 'vieil_homme', talk: async (A) => ancien(A) }] },
-        { kind: 'house', x: 21, y: 11, roof: 'gray', id: 'volcanologue', npcs: [{ x: 2, y: 4, sprite: 'montagnard', text: ['Le volcan gronde depuis l\'arrivée des gens en gris.', 'Ils ont construit une base au nord, juste sous le cratère.'] }] },
+        { kind: 'house', x: 21, y: 11, roof: 'gray', id: 'volcanologue', npcs: [{ x: 2, y: 4, sprite: 'montagnard', text: (st) => done(st.flags, 'magma') ? ['Les secousses s\'espacent déjà ! La Brume a plié bagage.', 'Même le cratère retrouve son souffle normal.'] : ['Le volcan gronde depuis l\'arrivée des gens en gris.', 'Ils ont construit une base au nord, juste sous le cratère.'] }] },
       ],
       npcs: [{ id: 'enfant', x: 6, y: 12, sprite: 'enfant', move: 'wander', text: ['La terre est chaude, ici ! On peut faire cuire des œufs dans le sable !'] }],
     });
@@ -706,9 +722,9 @@ export function buildQuests(ctx) {
     for (let y = B.doorY + 1; y < B.doorY + 6; y++) { if (m.get(B.doorX, y) === T.PATH) break; m.set(B.doorX, y, T.PATH); }
     for (const [x, y, k] of [[1, 2, 'console'], [3, 2, 'ecran_carte'], [11, 2, 'cuve'], [13, 2, 'cuve'], [1, 9, 'caisses'], [13, 9, 'caisses'], [9, 2, 'machine_labo']]) b.prop(k, x, y);
     sbire(b, 'q:base1', 4, 8, 'right', 'Sbire de la Brume', 'Sbire', [[262, 77], [110, 77], [169, 78]], { sight: 4, when: (fl) => st(fl, 'magma') >= 1 });
-    sbire(b, 'q:base2', 10, 8, 'left', 'Sbire', 'Sbire', [[435, 78], [229, 78]], { sight: 4, bs: 'brume_f', ow: 'brume_f', when: (fl) => st(fl, 'magma') >= 1 });
+    sbire(b, 'q:base2', 10, 8, 'left', 'Sbire de la Brume', 'Sbire', [[435, 78], [229, 78]], { sight: 4, bs: 'brume_f', ow: 'brume_f', when: (fl) => st(fl, 'magma') >= 1 });
     sbire(b, 'q:base3', 4, 5, 'right', 'Sbire de la Brume', 'Sbire', [[560, 78], [454, 78], [169, 79]], { sight: 4, when: (fl) => st(fl, 'magma') >= 1 });
-    sbire(b, 'q:base4', 10, 5, 'left', 'Sbire', 'Sbire', [[510, 79], [430, 79]], { sight: 4, bs: 'brume_f', ow: 'brume_f', when: (fl) => st(fl, 'magma') >= 1 });
+    sbire(b, 'q:base4', 10, 5, 'left', 'Sbire de la Brume', 'Sbire', [[510, 79], [430, 79]], { sight: 4, bs: 'brume_f', ow: 'brume_f', when: (fl) => st(fl, 'magma') >= 1 });
     pnj(b, 'q:sylas3', 7, 4, { sprite: 'sylas', when: (fl) => st(fl, 'magma') === 1 && !fl.sylas3, talk: async (A) => {
       const r = await A.fight({ cls: 'Admin de la Brume', name: 'Sylas', bs: 'sylas', prize: 200, team: [[169, 79], [110, 79], [319, 80], [430, 80], [452, 81]], intro: ['Le Maître de la Ligue en personne ! Je savais qu\'on se reverrait.', 'Le chef Nox est juste derrière moi, avec l\'Orbe Rouge. Ce soir, Groudon se réveille !'], lose: 'C\'est fini pour moi...' });
       if (r !== 'win') return;
@@ -718,7 +734,7 @@ export function buildQuests(ctx) {
     pnj(b, 'q:nox1', 7, 2, { sprite: 'nox', when: (fl) => st(fl, 'magma') === 1 && fl.sylas3, talk: async (A) => {
       const r = await A.fight({ cls: 'Chef de la Brume', name: 'Nox', bs: 'nox', prize: 300, team: [[553, 81], [229, 81], [461, 82], [452, 82], [248, 83]], intro: ['Alors c\'est toi, l\'enfant qui défait chacun de mes plans.', 'Ponyta, le lac, les talismans, Darkrai... Des broutilles.', 'Nocturne et sa Team Éclipse ont échoué avec leur Prisme Noir ? Des amateurs.', 'Ce qui compte, c\'est ceci : l\'Orbe Rouge. Avec lui, Groudon m\'obéira, et cette région sera à la Brume !'], lose: 'Impossible...' });
       if (r !== 'win') return;
-      await A.say(['Tu es fort. Mais l\'Orbe est déjà chaud. Le géant s\'éveille.', 'Rejoins-moi au fond de la Caverne du Magma, si tu l\'oses !'], 'Nox');
+      await A.say(['Quelle force... Mais l\'Orbe est déjà chaud. Le géant s\'éveille.', 'Rejoins-moi au fond de la Caverne du Magma, si tu l\'oses !'], 'Nox');
       await A.walk('q:nox1', 'up', 0, true);
       await A.set('magma', 2);
     } });
@@ -736,7 +752,7 @@ export function buildQuests(ctx) {
     for (let y = 13; y < 22; y++) { if (m.get(44, y) === T.PATH) break; if (m.get(44, y) === T.TREE || m.get(44, y) === T.ASH) m.set(44, y, T.PATH); }
     c.rect(36, 2, 45, 9, T.CAVE); c.prop('brasero', 37, 3); c.prop('brasero', 44, 3);
     pnj(c, 'q:nox2', 40, 6, { sprite: 'nox', dir: 'up', when: (fl) => st(fl, 'magma') === 2, talk: async (A) => {
-      const r = await A.fight({ cls: 'Chef de la Brume', name: 'Nox', bs: 'nox', prize: 500, team: [[553, 83], [229, 83], [461, 84], [452, 84], [635, 85], [248, 86]], intro: ['Tu es venu... Parfait. Regarde !', 'L\'Orbe Rouge brille. La lave monte. GROUDON, RÉVEILLE-TOI !'], lose: 'Le volcan... ne m\'écoute pas...' });
+      const r = await A.fight({ cls: 'Chef de la Brume', name: 'Nox', bs: 'nox', prize: 500, team: [[553, 83], [229, 83], [461, 84], [452, 84], [635, 85], [248, 86]], intro: ['Te voilà... Parfait. Regarde !', 'L\'Orbe Rouge brille. La lave monte. GROUDON, RÉVEILLE-TOI !'], lose: 'Le volcan... ne m\'écoute pas...' });
       if (r !== 'win') return;
       await A.say(['L\'Orbe... il m\'échappe !', 'Groudon ne m\'obéit pas. Il ne m\'a jamais obéi.', '... La Brume est finie. Fais ce que tu veux.'], 'Nox');
       await A.walk('q:nox2', 'down', 3, true);
@@ -758,7 +774,7 @@ export function buildQuests(ctx) {
   }
   async function ancien(A) {
     const s = A.step('magma'), who = 'Ancien de Fumerolle';
-    if (s === 'fin') { await A.say(['L\'île respire à nouveau. Tu as fait plus que tous les Maîtres avant toi.', 'On dit que dans le Cratère Ardent, à l\'est, vit un gardien de métal et de feu...'], who); return; }
+    if (s === 'fin') { await A.say(A.f['L:heatran'] === 'caught' ? ['L\'île respire à nouveau, et même Heatran t\'a choisi !', 'Ton nom restera dans la mémoire de Fumerolle pour toujours.'] : ['L\'île respire à nouveau. Tu as fait plus que tous les Maîtres avant toi.', 'On dit que dans le Cratère Ardent, à l\'est, vit un gardien de métal et de feu...'], who); return; }
     if (!s) {
       await A.say(['Le Maître de la Ligue, chez nous ? Les esprits ont entendu nos prières.', 'Des gens en gris ont pris le volcan. La Brume, qu\'ils s\'appellent.', 'Leur base est au nord, au bout du Sentier des Cendres. Ils veulent réveiller ce qui dort sous la montagne.', 'Je t\'en prie, arrête-les.'], who);
       await A.set('magma', 1); return;
@@ -778,17 +794,17 @@ export function buildQuests(ctx) {
   });
 
   /* ====================================================================================================
-     Quête · Le dragon de pierre (Musée des Dragons, Fort-Écaille) : le Vieil Ambre de la Grotte des Marées
+     Quête · Le dragon de pierre (Musée des Dragons, Cimelune) : le Vieil Ambre de la Grotte des Marées
      ==================================================================================================== */
   Q('fossile', {
-    name: 'Le dragon de pierre', where: 'Fort-Écaille',
+    name: 'Le dragon de pierre', where: 'Cimelune',
     steps: ['Trouver un morceau d\'ambre ancien. On dit que la Grotte des Marées en cache un.', 'Rapporter le Vieil Ambre au savant du Musée des Dragons.'],
     end: 'Le savant a ranimé un Ptéra, un dragon d\'avant l\'histoire.',
   });
   {
     const musee = Object.values(maps).find((mm) => mm.name === 'Musée des Dragons');
     if (musee) {
-      musee.prop('squelette', 3, 6, true, { w: 4 }); for (let x = 4; x <= 6; x++) musee.set(x, 6, T.BLOCK);
+      musee.prop('squelette', 3, 6, true, { w: 4, sol: 'estrade_musee_g' });   // sur l'estrade de la galerie (interiors.js) for (let x = 4; x <= 6; x++) musee.set(x, 6, T.BLOCK);
       musee.prop('fossile', 8, 6); musee.prop('statue_dragon', 9, 2);
       pnj(musee, 'q:savant', 2, 4, { sprite: 'savant', talk: async (A) => {
         const s = A.step('fossile'), who = 'Savant Ambroise';

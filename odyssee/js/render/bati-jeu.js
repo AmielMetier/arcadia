@@ -15,7 +15,9 @@ const atelierJeu = () => (AT ||= atelier(32));
 const TOITS = { red: '#c05a40', blue: '#3a68c8', green: '#4a9a4a', brown: '#8a5a3a', gray: '#6a6e78', teal: '#3a8a8a', orange: '#d8803a', purple: '#7a4a9a', gold: '#c89a30', yellow: '#c8a838' };
 const hashB = (b) => Math.abs((b.x * 73856093) ^ (b.y * 19349663));
 /** type de l'arène d'une ville (pour la couleur et les ornements) */
-const TYPE_ARENE = { bug: 'plante', grass: 'plante', water: 'eau', fire: 'feu', electric: 'electrik', psychic: 'psy', dragon: 'dragon', ice: 'glace', rock: 'roche', ground: 'roche', fighting: 'combat', ghost: 'spectre', dark: 'spectre', poison: 'psy', flying: 'eau', normal: 'roche', steel: 'electrik', fairy: 'psy' };
+// (les sept arènes des Terres du Sud ont chacune leur palette, leur emblème et leurs ornements dans batiments3d.js :
+// Normal, Vol, Poison, Sol, Acier, Fée, Ténèbres ne passent plus par ceux d'un autre type)
+const TYPE_ARENE = { bug: 'insecte', grass: 'plante', water: 'eau', fire: 'feu', electric: 'electrik', psychic: 'psy', dragon: 'dragon', ice: 'glace', rock: 'roche', ground: 'sol', fighting: 'combat', ghost: 'spectre', dark: 'tenebres', poison: 'poison', flying: 'vol', normal: 'normal', steel: 'acier', fairy: 'fee' };
 
 /**
  * Le modèle d'un bâtiment de la carte : { nom, o } (paramètres du modèle), ou null pour garder l'ancien rendu (façade
@@ -25,6 +27,8 @@ export function choisirModele(b, ctx = {}) {
   const roof = TOITS[b.roof] || TOITS.red, h = hashB(b), n = b.name || '', th = ctx.theme || '';
   const egal = (nom) => { const e = EMPRISES[nom]; return e && e[0] === b.w && e[1] === b.d; };
   let r = null;
+  // monuments nommés : leur propre modèle, avant l'architecture de leur ville
+  if (b.kind === 'bighouse' && /^Musée des Dragons/.test(n) && egal('museeDragons')) return { nom: 'museeDragons', o: { porte: b.door + 0.5 } };
   // maisons ordinaires des villes : l'architecture de la ville (styles-villes.js) ; ?styles=0 remet les anciennes
   if (ctx.ville && !/[?&]styles=0/.test(globalThis.location?.search || '')) { const mv = maisonDeVille(b, ctx.ville); if (mv) return mv; }
   if (b.modele) return { nom: b.modele, o: { toit: roof, ...(b.opts || {}) } };
@@ -36,13 +40,19 @@ export function choisirModele(b, ctx = {}) {
   else if (b.kind === 'center') r = { nom: 'centre', o: {} };
   else if (b.kind === 'mart') r = { nom: 'boutique', o: {} };
   else if (b.kind === 'lab') r = { nom: 'labo', o: {} };
+  // l'arène de Fort-Écaille est la Tour de Drakos : un donjon, pas le portique des autres arènes
+  else if (b.kind === 'gym' && ctx.ville === 'ecaille' && egal('tourDrakos')) r = { nom: 'tourDrakos', o: {} };
   else if (b.kind === 'gym') r = b.w === 8 ? { nom: 'areneVoute', o: { style: 'portique', type: TYPE_ARENE[ctx.typeArene] || 'feu', statue: 'bronze', champion: b.champion } }
     : { nom: 'areneCour', o: { type: TYPE_ARENE[ctx.typeArene] || 'feu' } };
   else if (b.kind === 'league') r = { nom: 'ligue', o: {} };
   else if (b.kind === 'tower') {
     if (/Grue|Dorée/.test(n)) r = { nom: 'pagode', o: {} };
+    else if (/^Centrale/.test(n)) r = { nom: 'centrale', o: {} };
+    else if (/^Tour Mirage/.test(n)) r = { nom: 'tourMirage', o: { toit: roof } };
     else if (/Casino/.test(n)) r = { nom: 'casino', o: {} };
     else if (/Bourse/.test(n)) r = { nom: 'bourse', o: {} };
+    else if (/^Fonderie/.test(n)) r = { nom: 'fonderie', o: {} };
+    else if (/^Boutique de mode/.test(n)) r = { nom: 'boutiqueMode', o: {} };
     else if (/Phare/.test(n)) r = { nom: 'phare', o: {}, ajuste: true };
     else if (b.door < 0 || /^Tour$/.test(n)) {
       if (b.h >= 14 && b.w >= 9) return { nom: 'tourVerre', o: { etages: Math.round(b.h * 2) }, ajuste: true };
