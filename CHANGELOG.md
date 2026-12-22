@@ -1,5 +1,23 @@
 # Journal des versions — Arcadia
 
+## 5.166 — 22 décembre 2026
+- **Arcadia Casino** — La salle est entièrement refaite pour ressembler à un vrai casino.
+  - De vraies ombres douces sous les tables, les chaises, les bornes et les fauteuils, et la lumière des spots en flaques sur les murs. Elles apparaissent quelques secondes après l'entrée, sans ralentir le jeu ensuite.
+  - Nouveau plan, comme dans les grands casinos : des murs qui ondulent, des allées de marbre qui serpentent dans la moquette et des plafonds suspendus aux bords courbes. Fini la grande pièce carrée découpée en zones.
+  - 43 machines à sous au lieu de 18, en carrousels ronds, en îlots et le long des murs.
+  - Un bar rond au milieu de la salle, les tables de cartes en cercle autour des croupiers et des gradins en arc devant la roulette.
+  - Murs tendus de tissu dans des cadres de laiton, boiseries d'acajou, appliques, colonnes de marbre et parquet au bar.
+  - Les bornes Fruit Royal ont une carrosserie sculptée en laque sombre, avec un pupitre à touches éclairées.
+  - Fauteuils rembourrés à accoudoirs de bois, nappes qui tombent en plis, tables de jeu bordées de cuir, bouteilles de couleur au bar.
+  - Les chaises, tabourets et canapés retrouvent leur bois et leur cuir : ils s'affichaient tout noirs.
+  - La salle est vivante : des croupiers aux tables et à la roulette, un barman, et une trentaine de clients réalistes qui jouent, discutent, boivent un verre ou se promènent dans les allées.
+  - Des clients sont assis à côté de toi au blackjack et au Hold'em : ils reçoivent leurs cartes, décident, gagnent ou perdent leurs jetons. À la roulette, ils misent sur le tapis.
+  - Neuf machines et une table de cartes sont prises par des clients ; toutes les autres restent libres.
+  - Les plantes qui sortaient du sol ont disparu : il ne reste que celles en pot.
+  - Enseignes laquées à lettres dorées et grande roue aux couleurs plus sobres.
+  - Les fruits, la cloche, le 7 et l'étoile des bornes Fruit Royal sont en vraie 3D, sur des rouleaux ivoire.
+  - Les barres de jeu, le compteur et les fenêtres passent au laqué noir et au laiton, avec un vrai tapis vert pour miser à la roulette.
+
 ## 5.165 — 26 novembre 2026
 - **Arcadia Casino** — Les trois grandes bornes adoptent le style **Huff N' More Puff** (mêmes règles) et toutes les machines à sous gagnent le mode **Auto**.
   - Bornes noires à néons vert émeraude, fronton **Huff N' More Puff**, rouleaux vert prairie bordés d'herbe, bandeaux `SUPER` / `GRAND` / `MAJOR` / `MINOR` / `MINI` et nouveaux symboles 3D (Grand Loup WILD, cochons bâtisseur et notable, caisse en bois, mètre ruban, scie circulaire, casques jaunes).

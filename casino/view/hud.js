@@ -21,7 +21,7 @@ export class HUD {
     this.next.textContent = `Prochain bonus de ${fmt(DAILY)} dans ${countdown(nextAt - now)}`;
     const ready = wheelAt <= now;
     this.wheel.classList.toggle('ready', ready);
-    this.wheel.textContent = ready ? '🎡 Grande roue prête : va la tourner !' : `🎡 Grande roue dans ${countdown(wheelAt - now)}`;
+    this.wheel.textContent = ready ? 'Grande roue prête : va la tourner !' : `Grande roue dans ${countdown(wheelAt - now)}`;
   }
 
   hint(html) {
@@ -54,7 +54,7 @@ export function welcomeHtml(claimed, w, kb = false) {
     <ul class="keys">
       <li>${kb ? '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher, <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> regarder (mode sans souris)' : '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher, souris pour regarder (clic dans la salle)'}</li>
       <li><kbd>E</kbd> ou clic devant une machine : jouer · <kbd>Échap</kbd> : se lever</li>
-      <li>🎡 La grande roue, au milieu de la salle : gratuite toutes les 3 h, de 3 € à 20 €</li>
+      <li>La grande roue, au milieu de la salle : gratuite toutes les 3 h, de 3 € à 20 €</li>
       <li><kbd>Tab</kbd> : aller directement à un jeu · <kbd>L</kbd> : classement · <kbd>C</kbd> : mes comptes</li>
     </ul>
     <p class="fake">Argent fictif : ${fmt(DAILY)} offerts chaque jour, rien à acheter, rien à gagner pour de vrai.</p>
@@ -68,7 +68,7 @@ export function brokeHtml(nextAt, wheelAt = 0) {
     <h1>À sec pour aujourd'hui !</h1>
     <p>Plus de quoi miser. Ton prochain bonus de <b>${fmt(DAILY)}</b> arrive dans</p>
     <p class="big" data-countdown="${nextAt}">${countdown(nextAt - Date.now())}</p>
-    ${wheelAt ? `<p>La grande roue revient dans <b>${countdown(wheelAt - Date.now())}</b>.</p>` : '<p class="big" style="font-size:22px">🎡 La grande roue est prête : elle t&rsquo;offre de 3 à 20 € !</p>'}
+    ${wheelAt ? `<p>La grande roue revient dans <b>${countdown(wheelAt - Date.now())}</b>.</p>` : '<p class="big" style="font-size:22px">La grande roue est prête : elle t&rsquo;offre de 3 à 20 € !</p>'}
     <p>En attendant, tu peux te promener dans la salle et regarder les autres jouer.</p>
     <button class="primary" data-act="close">Visiter en spectateur</button>
   </div>`;

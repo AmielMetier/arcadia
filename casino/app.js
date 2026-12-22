@@ -220,13 +220,13 @@ const BAR_LINES = ['🍸 Le barman te sert un cocktail sans alcool, offert par l
 function spinBigWheel() {
   if (!casino || casino.wheelBusy || S.wheelSpin) return;
   const now = Date.now();
-  if (!E.canWheel(S.wallet, now)) { hud.toast(`🎡 La grande roue revient dans <b>${countdown(E.wheelReadyAt(S.wallet) - now)}</b>`, 3); sfx.play('deny'); return; }
+  if (!E.canWheel(S.wallet, now)) { hud.toast(`La grande roue revient dans <b>${countdown(E.wheelReadyAt(S.wallet) - now)}</b>`, 3); sfx.play('deny'); return; }
   const res = spinWheel(randInt);
   E.claimWheel(S.wallet, res.amount, now);
   S.disp = S.wallet.capital - res.amount; S.wheelSpin = true;
   save();
   sfx.play('lever');
-  hud.toast('🎡 La roue tourne…', 3);
+  hud.toast('La roue tourne…', 3);
   casino.spinWheelTo(res.index, () => {
     S.wheelSpin = false; S.disp = S.wallet.capital; S.dirty = true;
     hud.toast(`🎉 La grande roue t'offre <b>${E.fmt(res.amount)}</b> !`, 5);
@@ -437,7 +437,7 @@ function openRoulette() {
   S.mode = 'roulette'; S.dirty = true;
   document.body.classList.add('seated');
   // une place au milieu des gradins, face au grand écran
-  casino && casino.sitAt({ x: 16, y: 1.95, z: -8.3, yaw: 0, pitch: 0.09 }, { x: 16, z: -5.6 });
+  if (casino) { const s = casino.spots.find((x) => x.id === 'roulette'); casino.sitAt(s.pose, s.stand); }
   const root = $('#game'); root.hidden = false;
   S.rlui = mountRoulette(root, { sfx, onBet: rlBet, onUndo: rlUndo, onClear: rlClear, onRepeat: rlRepeat, onClose: () => closeRoulette() });
   if (!RLC.msg) RLC.msg = 'Clique sur le tapis pour miser.';
@@ -456,11 +456,6 @@ function closeRoulette() {
 // ------------------------------------------------------------------ tables de cartes et caisses
 // Blackjack et Hold'em : une place par table, les cartes posées sur le tapis 3D partent au salon (message `tv`, relayé
 // par l'hôte si l'envoyeur est bien assis à cette table). Caisses : un gros lot (rouge ou or) est annoncé à tous (`drop`).
-const TABLE_POSE = {
-  blackjack: { x: 18.75, y: 1.5, z: 4.6, yaw: -Math.PI / 2, pitch: -0.78 },
-  poker: { x: 18.95, y: 1.5, z: 11.4, yaw: -Math.PI / 2, pitch: -0.72 },
-  cases: { x: 6, y: 1.65, z: -15.4, yaw: 0, pitch: 0.02 },
-};
 const PLAY = { blackjack: playBlackjack, poker: playHoldem, cases: playCases };
 let tablePend = 0; // gains déjà crédités mais pas encore montrés (cartes ou carrousel en cours)
 function openTable(s) {
@@ -472,7 +467,7 @@ function openTable(s) {
   hud.close(); closeSlots(); closeRoulette();
   S.mode = 'table'; S.tableId = s.id; S.dirty = true;
   document.body.classList.add('seated');
-  casino.sitAt(TABLE_POSE[s.id], s.stand);
+  casino.sitAt(s.pose, s.stand);
   takeSeat(s.id);
   const root = $('#game'); root.hidden = false;
   const id = s.id;
@@ -508,7 +503,7 @@ const validTv = (m) => (m.m === 'blackjack' || m.m === 'poker') && Array.isArray
 function dropToast(pid, m) {
   const c = CA.CASES[m.c], it = c && c.items[m.i];
   if (!it || (it.rarity !== 'or' && it.rarity !== 'rouge')) return false;
-  hud.toast(`🎁 <b>${esc(playerName(pid))}</b> a sorti ${it.icon} <b>${esc(it.name)}</b> (${E.fmt(it.value)}) d'une ${esc(c.name)} !`, 5);
+  hud.toast(`<b>${esc(playerName(pid))}</b> a sorti ${it.icon} <b>${esc(it.name)}</b> (${E.fmt(it.value)}) d'une ${esc(c.name)} !`, 5);
   return true;
 }
 
@@ -697,7 +692,7 @@ function tick() {
   const got = E.claimDaily(S.wallet, now);
   if (got) {
     save(); if (!(S.ui && S.ui.busy)) S.disp = S.wallet.capital;
-    hud.toast(`🎁 Nouveau jour : <b>+${E.fmt(got)}</b>`, 5); sfx.play('chime');
+    hud.toast(`Nouveau jour : <b>+${E.fmt(got)}</b>`, 5); sfx.play('chime');
     if (S.mode === 'panel' && hud.panel.querySelector('.broke')) closePanel();
     S.ui && S.ui.refresh();
   }

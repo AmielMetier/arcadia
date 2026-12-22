@@ -20,7 +20,7 @@ export function mountMine(root, { title, sfx, capital, onSpin, onClose, onBet, b
   </aside>
   <div class="slot-bar mine-bar">
     <div class="sb-head"><b>Huff N' More Puff</b> <small>${title || ''}</small><span class="slot-msg" aria-live="polite">Choisis ta mise et lance !</span>
-      <button class="ghost" data-pay>📜 Règles</button><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
+      <button class="ghost" data-pay>Règles</button><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
     <div class="slot-ctl">
       <div class="ctl-group"><span>Mise par lancer <small>← →</small></span>
         <div class="bets" role="radiogroup" aria-label="Mise">${BETS.map((b) => `<button role="radio" data-bet="${b}">${fmt(b)}</button>`).join('')}</div></div>

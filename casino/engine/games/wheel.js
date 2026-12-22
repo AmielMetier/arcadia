@@ -22,4 +22,4 @@ export function odds() {
 export const expected = () => SLICES.reduce((a, b) => a + b, 0) / SLICES.length;
 
 // couleur de chaque lot sur la roue
-export const SLICE_COLOR = { 300: '#2f6fd6', 400: '#16a05a', 500: '#7b2cc9', 700: '#e07a1e', 1000: '#d6246e', 1500: '#c0142e', 2000: '#ffd34d' };
+export const SLICE_COLOR = { 300: '#14283f', 400: '#123c2b', 500: '#3a1a33', 700: '#6b3d17', 1000: '#5f0f24', 1500: '#8f1020', 2000: '#c99a3e' };

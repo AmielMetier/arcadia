@@ -8,10 +8,26 @@ import * as BJ from '../casino/engine/games/blackjack.js';
 import * as HO from '../casino/engine/games/holdem.js';
 import * as CA from '../casino/engine/games/cases.js';
 import * as MI from '../casino/engine/games/mine.js';
+import * as GU from '../casino/engine/guests.js';
 import { shoe, isCard } from '../casino/engine/cards.js';
 
 let fails = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fails++; console.error('ÉCHEC :', msg); } };
+
+// --- clients qui jouent aux cartes : donnes conformes aux règles, cartes toutes différentes au Hold'em
+{
+  const rnd = seeded(7), bad = { bj: 0, he: 0, order: 0 };
+  for (let i = 0; i < 400; i++) {
+    const b = GU.roundBlackjack(3, rnd), live = b.hands.some((h) => BJ.handValue(h).total <= 21);
+    if (live && BJ.handValue(b.dealer).total < 17) bad.bj++;
+    if (b.hands.some((h) => h.length < 2 || BJ.handValue(h).total < 13)) bad.bj++;
+    const h = GU.roundHoldem(2, rnd), all = [...h.hands.flat(), ...h.dealer, ...h.board];
+    if (new Set(all).size !== 11 || !all.every(isCard)) bad.he++;
+    for (const r of [b, h]) if (r.evs.some((e) => e.t > r.end) || !r.evs.every((e) => e.k !== 'flip' || r.evs.some((c) => c.k === 'card' && c.s === e.s && c.t < e.t))) bad.order++;
+  }
+  ok(!bad.bj, 'clients au blackjack : règles respectées'); ok(!bad.he, "clients au Hold'em : pas de carte en double"); ok(!bad.order, 'clients : on ne retourne que des cartes déjà posées');
+  ok(GU.settleBlackjack(['AS', 'KH'], ['TS', '9H']) === 2.5 && GU.settleBlackjack(['TS', '9H'], ['TC', '9D']) === 1 && GU.settleBlackjack(['TS', '5H', '9C'], ['TC', '9D', '5S']) === 0, 'clients au blackjack : règlement');
+}
 
 // --- tirages
 {

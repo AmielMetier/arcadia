@@ -2,10 +2,11 @@
 // de la borne, en 3D, et les autres joueurs les voient). Le joueur choisit le nombre de lignes jouées (10, 20, 30, 50)
 // et sa mise par ligne ; la table des gains s'ouvre à la demande.
 import { SYMBOLS, rtp, hitRate, totalBet } from '../engine/games/slots.js';
+import { symbolUrl } from './casino3d.js';
 import { fmt } from '../engine/economy.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const icon = (k) => (k === 'bar' ? 'BAR' : k === 'seven' ? '7' : SYMBOLS[k].icon);
+const icon = (k) => { const u = symbolUrl(k); return u ? `<img src="${u}" alt="${SYMBOLS[k].name}">` : k === 'bar' ? 'BAR' : k === 'seven' ? '7' : SYMBOLS[k].icon; };
 
 // onSpin({ lines, coin }) → résultat (ou null si refusé) ; l'appelant fait tourner la borne puis appelle finish(res)
 export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose, lines: lines0, coin: coin0 }) {
@@ -20,14 +21,14 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
   <aside class="paytable" hidden>
     <h3>Gains <button class="x" data-pay aria-label="Fermer la table des gains">✕</button></h3>
     <table><thead><tr><th></th><th>3</th><th>4</th><th>5</th></tr></thead><tbody>${payRows}</tbody></table>
-    <p>Multiplicateur de ta <b>mise par ligne</b>, pour 3, 4 ou 5 symboles alignés sur une ligne jouée, <b>en partant du rouleau de gauche</b>. Le ⭐ remplace n'importe quel symbole.</p>
+    <p>Multiplicateur de ta <b>mise par ligne</b>, pour 3, 4 ou 5 symboles alignés sur une ligne jouée, <b>en partant du rouleau de gauche</b>. L'étoile remplace n'importe quel symbole.</p>
     <p>Plus de lignes : plus de chances de gagner à chaque lancer, mais une mise totale plus grosse.</p>
     <p class="rtp">Taux de retour : <b>${pct(rtp(machine))} %</b><br><span data-hit></span></p>
     <p class="fake">Argent fictif, pour jouer entre potes.</p>
   </aside>
   <div class="slot-bar">
     <div class="sb-head"><b>${esc(machine.name)}</b> <small>${esc(title || '')}</small><span class="slot-msg" aria-live="polite">Choisis tes lignes et ta mise, puis lance !</span>
-      <button class="ghost" data-pay>📜 Gains</button><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
+      <button class="ghost" data-pay>Gains</button><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
     <div class="slot-ctl">
       <div class="ctl-group"><span>Lignes <small>↑ ↓</small></span>
         <div class="bets" role="radiogroup" aria-label="Lignes jouées">${machine.lineOptions.map((l) => `<button role="radio" data-lines="${l}">${l}</button>`).join('')}</div></div>

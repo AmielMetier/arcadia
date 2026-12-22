@@ -13,7 +13,7 @@ export function mountTable(root, { title, chips, chip: chip0, actions, help, sfx
   <aside class="paytable" hidden><h3>Règles <button class="x" data-help aria-label="Fermer l'aide">✕</button></h3>${help}</aside>
   <div class="slot-bar tb-bar">
     <div class="sb-head"><b>${esc(title)}</b><span class="slot-msg" aria-live="polite"></span>
-      <button class="ghost" data-help>📜 Règles</button><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
+      <button class="ghost" data-help>Règles</button><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
     <div class="tb-hands"></div>
     <div class="slot-ctl">
       <div class="ctl-group"><span>Mise <small>← →</small></span>
