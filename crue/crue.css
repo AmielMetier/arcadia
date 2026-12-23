@@ -117,3 +117,6 @@ kbd { font: 800 11px Nunito, sans-serif; background: rgba(255,255,255,.14); bord
 .stars span.on { color: var(--gold); }
 .tool.lane b { font: 400 26px Bungee, sans-serif; color: #ff8a6a; line-height: 36px; }
 @media (max-width: 640px) { .levels { grid-template-columns: repeat(2, 1fr); } }
+
+/* le bouton de départ reste à l'écran, même quand la fiche est plus haute que la fenêtre */
+.card > .acts { position: sticky; bottom: -22px; z-index: 2; margin: 10px -26px -22px; padding: 14px 26px 20px; background: linear-gradient(rgba(21, 34, 32, 0), #152220 26%); }

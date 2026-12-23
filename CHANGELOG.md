@@ -1,5 +1,12 @@
 # Journal des versions — Arcadia
 
+## 5.188 — 23 décembre 2026
+- **Comptes** — connexion mieux protégée : un lien piégé ne peut plus détourner ton compte, et les essais de mot de passe à la chaîne sont bloqués même depuis plusieurs adresses.
+- **Salon** — un joueur qui trafique son jeu ne peut plus se faire passer pour un autre ni le faire sortir de la partie.
+- **DavidSimulator, Bastion Clash, Mini-Golf Party, Poké Duel** — les informations envoyées par l'hôte sont vérifiées avant d'être affichées.
+- **Birdie Party, CRS vs Manifs, Crue, Mystère Mystère, Site Noir** — le bouton pour lancer la partie reste visible, sur petit écran comme sur téléphone.
+- **Odyssée** — la sauvegarde en ligne profite des mêmes protections.
+
 ## 5.187 — 23 décembre 2026
 - **Arcadia** — nouvelle page d'accueil, plus nette et plus rapide à lire.
   - La vitrine montre les vingt-deux jeux ; les miniatures dessous mènent directement à celui qu'on veut.

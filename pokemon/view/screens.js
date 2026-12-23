@@ -53,7 +53,7 @@ export function trainerAvatar(p, size = 'md') {
   if (!p) return `<span class="tz-av ${size} empty"></span>`;
   const initial = esc((p.name || '?').trim().charAt(0).toUpperCase());
   const urls = trainerSprites(p);
-  return `<span class="tz-av ${size} ${p.gone ? 'gone' : ''}" style="--pc:${p.color}"><b>${initial}</b><img src="${urls[0]}" data-alt="${urls.slice(1).join('|')}" alt="" referrerpolicy="no-referrer" onload="this.classList.add('ok')" onerror="${NEXT_SPRITE}"></span>`;
+  return `<span class="tz-av ${size} ${p.gone ? 'gone' : ''}" style="--pc:${esc(p.color)}"><b>${initial}</b><img src="${urls[0]}" data-alt="${urls.slice(1).join('|')}" alt="" referrerpolicy="no-referrer" onload="this.classList.add('ok')" onerror="${NEXT_SPRITE}"></span>`;
 }
 
 function typeChip(t, short = false) {
@@ -64,7 +64,7 @@ function typeChip(t, short = false) {
 
 function trainerTag(p, extra = '') {
   if (!p) return '<span class="tz-trainer tbd">À déterminer</span>';
-  return `<span class="tz-trainer ${extra}" style="--pc:${p.color}"><i></i><b>${esc(p.name)}</b>${p.bot ? `<em>${esc(p.title || 'BOT')}</em>` : ''}${p.gone ? '<em class="gone">PARTI</em>' : ''}</span>`;
+  return `<span class="tz-trainer ${extra}" style="--pc:${esc(p.color)}"><i></i><b>${esc(p.name)}</b>${p.bot ? `<em>${esc(p.title || 'BOT')}</em>` : ''}${p.gone ? '<em class="gone">PARTI</em>' : ''}</span>`;
 }
 
 function countdown(s, label = '') {
@@ -116,7 +116,7 @@ export function renderDraft(stage, s, ctx) {
 
   const statusRow = `
     <div class="dr-status">
-      ${humans.map((p) => `<span class="dr-pill ${p.team ? 'done' : ''}" style="--pc:${p.color}"><i></i>${esc(p.name)}${p.team ? ' ✓' : ''}</span>`).join('')}
+      ${humans.map((p) => `<span class="dr-pill ${p.team ? 'done' : ''}" style="--pc:${esc(p.color)}"><i></i>${esc(p.name)}${p.team ? ' ✓' : ''}</span>`).join('')}
       ${t.participants.some((p) => p.bot) ? `<span class="dr-pill bot">+ ${t.participants.filter((p) => p.bot).length} bots</span>` : ''}
     </div>`;
 
@@ -254,7 +254,7 @@ function bracketRow(t, m, side) {
   const score = m.bestOf > 1 && (m.scoreA || m.scoreB) ? `<b class="br-score">${side === 'A' ? m.scoreA : m.scoreB}</b>` : (won ? '<b class="br-score win">✓</b>' : '');
   const empty = m.how === 'bye' && pid == null ? 'Exempt' : '—';
   return `
-    <div class="br-row ${won ? 'win' : ''} ${lost ? 'lost' : ''} ${p && !p.bot ? 'human' : ''}" style="--pc:${p ? p.color : '#3b4e6d'}">
+    <div class="br-row ${won ? 'win' : ''} ${lost ? 'lost' : ''} ${p && !p.bot ? 'human' : ''}" style="--pc:${esc(p ? p.color : '#3b4e6d')}">
       ${p ? trainerAvatar(p, 'xs') : '<span class="tz-av xs empty"></span>'}<span class="br-name">${p ? esc(p.name) : `<em>${empty}</em>`}</span>
       ${p && p.bot ? '<span class="br-bot">BOT</span>' : ''}${score}
     </div>`;
@@ -385,7 +385,7 @@ export function renderPreview(stage, s, ctx) {
     const p = P[side];
     const ready = t.ready[side];
     return `
-      <section class="pv-col ${isMe ? 'me' : ''}" style="--pc:${p.color}">
+      <section class="pv-col ${isMe ? 'me' : ''}" style="--pc:${esc(p.color)}">
         <div class="pv-col-head">
           ${trainerAvatar(p, 'md')}
           ${trainerTag(p)}
@@ -471,7 +471,7 @@ function renderPreviewMulti(stage, s, ctx, m) {
   };
   const col = (tk) => {
     const S = sideInfo(t, m, tk);
-    return `<section class="pv-col ${tk === myTeamKey && mySlot ? 'me' : ''}" style="--pc:${S.color}">
+    return `<section class="pv-col ${tk === myTeamKey && mySlot ? 'me' : ''}" style="--pc:${esc(S.color)}">
       <div class="pv-team-name">${tk === myTeamKey && mySlot ? 'TON ÉQUIPE' : 'ÉQUIPE ADVERSE'} · ${esc(S.name)}</div>
       ${(tk === 'A' ? ['A', 'C'] : ['B', 'D']).map(member).join('')}</section>`;
   };
@@ -504,7 +504,7 @@ function renderPreviewMulti(stage, s, ctx, m) {
 function seriesPips(m, side, color) {
   const need = Math.ceil(m.bestOf / 2);
   const won = side === 'A' ? m.scoreA : m.scoreB;
-  return `<span class="pips" style="--pc:${color}">${Array.from({ length: need }, (_, i) => `<i class="${i < won ? 'on' : ''}"></i>`).join('')}</span>`;
+  return `<span class="pips" style="--pc:${esc(color)}">${Array.from({ length: need }, (_, i) => `<i class="${i < won ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 
 // ===========================================================================
@@ -550,7 +550,7 @@ export function renderSummary(stage, s, ctx) {
     const team = game ? game[side === 'A' ? 'teamA' : 'teamB'] : P[side].team.map((dex) => ({ dex, hp: 1, maxHp: 1, fainted: false }));
     const ko = game ? game.koBy[side] || {} : {};
     return `
-      <section class="sm-col ${w === side ? 'won' : ''}" style="--pc:${P[side].color}">
+      <section class="sm-col ${w === side ? 'won' : ''}" style="--pc:${esc(P[side].color)}">
         <div class="sm-col-head">${trainerAvatar(P[side], 'sm')}${trainerTag(P[side])}${m.bestOf > 1 ? `<b class="sm-score">${side === 'A' ? m.scoreA : m.scoreB}</b>` : ''}</div>
         ${team.map((p) => {
           const b = getPokemonById(p.dex);
@@ -619,7 +619,7 @@ export function renderPodium(stage, s, ctx) {
   const iWon = first && same(first.id, ctx.me.id);
 
   const step = (r, cls, label) => r ? `
-    <div class="pd-step ${cls}" style="--pc:${r.p.color}">
+    <div class="pd-step ${cls}" style="--pc:${esc(r.p.color)}">
       <div class="pd-who">
         ${trainerAvatar(r.p, cls === 'first' ? 'xl' : 'lg')}
         ${trainerTag(r.p)}

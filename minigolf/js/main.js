@@ -779,7 +779,7 @@ const UI = {
       hostSetLobby({ opts: { [b.dataset.k]: v } });
     });
     const pl = G.players.length ? G.players : lobbyPlayers();
-    $('lbplayers').innerHTML = pl.map((p) => `<li style="--c:${p.color}"><i></i>${esc(p.name)}${p.bot ? ' <small>bot</small>' : ''}${p.id === ME() ? ' <small>toi</small>' : ''}</li>`).join('');
+    $('lbplayers').innerHTML = pl.map((p) => `<li style="--c:${esc(p.color)}"><i></i>${esc(p.name)}${p.bot ? ' <small>bot</small>' : ''}${p.id === ME() ? ' <small>toi</small>' : ''}</li>`).join('');
   },
   holeBanner() {
     const h = holeNow(); if (!h) return;
@@ -793,7 +793,7 @@ const UI = {
     const h = holeNow(); if (!h) return;
     const rows = G.players.map((p) => { const s = G.strokes[p.id], d = s - h.par; return { p, s, d }; }).sort((a, b) => a.s - b.s);
     const lab = (r) => (G.done[r.p.id] === 'max' ? 'Coups épuisés' : r.s === 1 ? 'Trou en un' : r.d <= -2 ? 'Eagle' : r.d === -1 ? 'Birdie' : r.d === 0 ? 'Par' : r.d === 1 ? 'Bogey' : `+${r.d}`);
-    $('summary').innerHTML = `<h3>Trou ${G.hi + 1} · ${esc(h.name)}</h3>` + rows.map((r) => `<div class="row" style="--c:${r.p.color}"><i></i><b>${esc(r.p.name)}</b><span class="s">${r.s}</span><span class="l">${lab(r)}</span></div>`).join('')
+    $('summary').innerHTML = `<h3>Trou ${G.hi + 1} · ${esc(h.name)}</h3>` + rows.map((r) => `<div class="row" style="--c:${esc(r.p.color)}"><i></i><b>${esc(r.p.name)}</b><span class="s">${r.s}</span><span class="l">${lab(r)}</span></div>`).join('')
       + `<p>${G.hi + 1 < G.holeList.length ? 'Trou suivant dans un instant…' : 'Résultats…'}</p>`;
     const el = $('summary'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     setTimeout(() => el.classList.remove('show'), 3500);
@@ -815,7 +815,7 @@ const UI = {
     };
     const html = `<table><thead><tr><th class="nm">${list.length > 9 ? (w0 ? 'Retour' : 'Aller') : 'Trou'}</th>${list.map((_, k) => win(k) ? `<th class="${k === G.hi ? 'cur' : ''}">${k + 1}</th>` : '').join('')}<th class="t">Tot</th></tr>
       <tr class="par"><td class="nm">Par</td>${pars.map((p, k) => win(k) ? `<td class="${k === G.hi ? 'cur' : ''}">${p}</td>` : '').join('')}<td class="t">${pars.reduce((a, b) => a + b, 0)}</td></tr></thead><tbody>
-      ${G.players.map((p) => `<tr class="${G.turn === p.id ? 'turn' : ''} ${G.done[p.id] === 'holed' ? 'in' : ''}" style="--c:${p.color}">
+      ${G.players.map((p) => `<tr class="${G.turn === p.id ? 'turn' : ''} ${G.done[p.id] === 'holed' ? 'in' : ''}" style="--c:${esc(p.color)}">
         <td class="nm"><i></i><span>${esc(p.name)}</span></td>
         ${list.map((_, k) => win(k) ? `<td class="${k === G.hi ? 'cur' : ''} sc">${cell(p.id, k)}</td>` : '').join('')}
         <td class="t"><b>${tot(p.id)}</b><small>${rel(p.id)}</small></td></tr>`).join('')}</tbody></table>`;
@@ -833,19 +833,19 @@ const UI = {
     const tot = (id) => list.reduce((a, _, k) => a + (G.scores[id]?.[k] || 0), 0);
     const rows = G.players.slice().sort((a, b) => tot(a.id) - tot(b.id));
     const rank = (p) => 1 + rows.filter((q) => tot(q.id) < tot(p.id)).length;
-    $('podium').innerHTML = rows.slice(0, 3).map((p, i) => `<div class="pod p${rank(p)}" style="--c:${p.color}"><div class="who">${esc(p.name)}</div><div class="blk"><b>${rank(p)}</b><span>${tot(p.id)} coups</span><small>${tot(p.id) - parT === 0 ? 'par' : (tot(p.id) - parT > 0 ? '+' : '') + (tot(p.id) - parT)}</small></div></div>`).join('');
+    $('podium').innerHTML = rows.slice(0, 3).map((p, i) => `<div class="pod p${rank(p)}" style="--c:${esc(p.color)}"><div class="who">${esc(p.name)}</div><div class="blk"><b>${rank(p)}</b><span>${tot(p.id)} coups</span><small>${tot(p.id) - parT === 0 ? 'par' : (tot(p.id) - parT > 0 ? '+' : '') + (tot(p.id) - parT)}</small></div></div>`).join('');
     $('resultcard').innerHTML = `<table><thead><tr><th class="nm">${esc(multi ? 'Grand Tour' : c.name)}</th>${list.map((_, k) => `<th>${k + 1}</th>`).join('')}<th class="t">Total</th></tr><tr class="par"><td class="nm">Par</td>${pars.map((p) => `<td>${p}</td>`).join('')}<td class="t">${parT}</td></tr></thead>
-      <tbody>${rows.map((p) => `<tr style="--c:${p.color}"><td class="nm"><i></i><span>${esc(p.name)}</span></td>${list.map((_, k) => { const s = G.scores[p.id]?.[k]; const d = s - pars[k]; return `<td class="sc ${s === 1 ? 'ace' : d < 0 ? 'under' : d > 0 ? 'over' : ''}">${s ?? ''}</td>`; }).join('')}<td class="t"><b>${tot(p.id)}</b></td></tr>`).join('')}</tbody></table>`;
+      <tbody>${rows.map((p) => `<tr style="--c:${esc(p.color)}"><td class="nm"><i></i><span>${esc(p.name)}</span></td>${list.map((_, k) => { const s = G.scores[p.id]?.[k]; const d = s - pars[k]; return `<td class="sc ${s === 1 ? 'ace' : d < 0 ? 'under' : d > 0 ? 'over' : ''}">${s ?? ''}</td>`; }).join('')}<td class="t"><b>${tot(p.id)}</b></td></tr>`).join('')}</tbody></table>`;
     $('resagain').classList.toggle('hidden', !NET.isHost);
     $('reswait').classList.toggle('hidden', NET.isHost);
     sfx.cheer(true);
   },
   flash(text, color, soft) {
-    const el = $('turnchip'); el.innerHTML = `<i style="background:${color}"></i>${esc(text)}`; el.className = soft ? 'soft show' : 'show';
+    const el = $('turnchip'); el.innerHTML = `<i style="background:${esc(color)}"></i>${esc(text)}`; el.className = soft ? 'soft show' : 'show';
     clearTimeout(this._ft); this._ft = setTimeout(() => el.classList.remove('show'), soft ? 2200 : 2600);
   },
   big(text, sub, color) {
-    const el = $('big'); el.innerHTML = `<div class="t" style="--c:${color}">${esc(text)}</div><div class="s">${esc(sub)}</div>`;
+    const el = $('big'); el.innerHTML = `<div class="t" style="--c:${esc(color)}">${esc(text)}</div><div class="s">${esc(sub)}</div>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   },
   toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(this._tt); this._tt = setTimeout(() => el.classList.remove('show'), 1800); },
@@ -864,7 +864,7 @@ const UI = {
     const h = holeNow(); if (!h) return;
     // coups du joueur qui a la main
     const pid = G.shot ? G.shot.pid : G.turn, p = G.players.find((q) => q.id === pid);
-    $('hstroke').innerHTML = p ? `<i style="background:${p.color}"></i>${esc(p.name)} · coup ${Math.min((G.strokes[pid] || 0) + (G.shot ? 0 : 1), capOf(h.par))}<small> / ${capOf(h.par)}</small>` : '';
+    $('hstroke').innerHTML = p ? `<i style="background:${esc(p.color)}"></i>${esc(p.name)} · coup ${Math.min((G.strokes[pid] || 0) + (G.shot ? 0 : 1), capOf(h.par))}<small> / ${capOf(h.par)}</small>` : '';
     // minuteur
     const tl = G.turnEnds && !G.shot ? Math.max(0, (G.turnEnds - NET.hostNow()) / 1000) : null;
     const tm = $('timer');
@@ -884,7 +884,7 @@ const UI = {
       ? (INPUT.aiming ? 'Recule la souris pour doser · relâche pour tirer · Échap annule' : 'Bouge la souris pour viser · maintiens un clic et recule pour la puissance · molette : zoom · V : vue du trou')
       : (G.shot && G.shot.pid === ME() ? 'Ta balle roule…' : G.phase === 'play' ? 'Mode spectateur · bouge la souris pour tourner autour · molette : zoom · Tab : carte' : '');
     $('spec').classList.toggle('show', G.phase === 'play' && G.turn !== ME() && !!p);
-    if (p) $('spec').innerHTML = `Spectateur — <b style="color:${p.color}">${esc(p.name)}</b> ${G.shot ? 'a tiré' : 'vise…'}`;
+    if (p) $('spec').innerHTML = `Spectateur — <b style="color:${esc(p.color)}">${esc(p.name)}</b> ${G.shot ? 'a tiré' : 'vise…'}`;
     // pseudos au-dessus des balles
     const tags = $('tags');
     for (const pl of G.players) {

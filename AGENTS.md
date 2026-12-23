@@ -49,6 +49,9 @@ Ajouter `[skip changelog]` dans le message d'un commit purement technique pour q
   le Hub (`index.html`, `hub/`) gère le salon, le classement entre potes et le pont `shared/bridge.js`.
 - Multijoueur : relais WebSocket (`shared/net.js`, serveur dans `server/`). `?local` dans l'adresse simule le réseau
   entre onglets du même navigateur pour tester à plusieurs.
+- Sécurité, à ne pas défaire : `?ws=` n'est lu que sur une page servie en local (`WS_TEST` de `shared/net.js`, `hub/account.js`, `odyssee/js/net/cloud.js`) ; le relais écrit ses propres champs après les données d'un joueur (`relay`, `deliver`) ;
+  l'invité relit la liste des joueurs reçue de l'hôte (`cleanPlayers` de `shared/room.js`) ; tout ce qui vient d'un autre joueur, couleurs comprises, passe par `esc()` avant d'entrer dans du HTML ;
+  essais et créations de comptes limités dans `server/accounts.js`. `node tools/test-relay.mjs` et `node tools/test-accounts.mjs` rejouent ces attaques.
 - Polices : servies par le site (`shared/fonts/fonts.css`, sous-ensembles latins de @fontsource, licences dans `shared/fonts/LISEZMOI.txt`). Jamais de lien vers Google Fonts ; une nouvelle police s'ajoute dans ce dossier.
 - Styles du Hub : `hub/hub.css` (boutons, cartes, réglages, salon) puis `hub/accueil.css` (surfaces sombres, accueil, fiche de jeu, salon à trois colonnes, écran de chargement, boîtes), chargé après.
   Dans un jeu, le bouton qui lance la partie doit rester visible en 1280 × 720 (barre `position: sticky` en bas de la fiche).

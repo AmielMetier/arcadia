@@ -20,6 +20,11 @@
   const clean = (s, n) => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, n);
   const cleanVer = (v) => (/^\d{1,3}\.\d{1,4}$/.test(String(v || '')) ? String(v) : '');
   const cleanName = (s) => clean(s, 12) || 'Joueur';
+  // une couleur part telle quelle dans le style des pages : seulement un vrai code de couleur
+  const cleanColor = (c) => (/^#[0-9a-f]{3,8}$/i.test(String(c)) ? String(c) : PALETTE[0]);
+  // liste des joueurs reçue de l'hôte : rien n'y est cru sur parole (un hôte modifié viserait ses invités)
+  const cleanPlayers = (l) => (Array.isArray(l) ? l : []).filter((p) => p && typeof p === 'object').slice(0, MAX_PLAYERS)
+    .map((p) => ({ ...p, id: p.id | 0, name: cleanName(p.name), color: cleanColor(p.color), lvl: Math.max(1, Math.min(99, p.lvl | 0)), uid: cleanUid(p.uid) || undefined, fid: cleanFid(p.fid), ver: cleanVer(p.ver) || undefined }));
   const cleanUid = (s) => (/^[a-z0-9]{6,16}$/.test(String(s)) ? String(s) : null);
   const cleanFid = (s) => (/^[A-Z2-9]{8}$/.test(String(s)) ? String(s) : undefined); // code ami (hub/friends.js)
   const SID = Math.random().toString(36).slice(2, 12); // identifiant de cette page : retrouver sa place après une coupure
@@ -235,7 +240,7 @@ removePlayer(R.players[i]);
         case 'lobby': {
           const before = R.players;
           const beforeGame = R.game;
-          R.players = Array.isArray(m.players) ? m.players : []; R.game = m.game || null; R.ready = m.ready || {}; R.hostId = m.host | 0;
+          R.players = cleanPlayers(m.players); R.game = m.game || null; R.ready = m.ready || {}; R.hostId = m.host | 0;
           if (m.pings) Object.assign(R.pings, m.pings);
           if (beforeGame && !R.game && !R.isHost && window.DDLogger) {
             window.DDLogger.logExpulsion('EXP_HOST_STOPPED_GAME', `Partie de "${beforeGame.id}" arrêtée par l'hôte (retour de tous les joueurs au salon).`, {

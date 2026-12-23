@@ -654,7 +654,7 @@ function updateHudUI() {
         teamHtml = `<button class="team-tag t${p.team}" data-toggle-team="${p.id}" ${canSwitch ? 'title="Changer d’équipe"' : 'disabled'} style="border:none;cursor:${canSwitch ? 'pointer' : 'default'}">${tName}</button>`;
       }
       return `<div class="p-chip ${p.dead ? 'dead' : ''} ${isMe ? 'me' : ''}">
-        <span class="dot" style="background:${pc(p)}"></span>
+        <span class="dot" style="background:${escHtml(pc(p))}"></span>
         <span>${escHtml(p.name)}${isMe ? ' <small>(Toi)</small>' : ''}</span>
         ${teamHtml}
         ${pingHtml}
@@ -691,7 +691,7 @@ function updateHudUI() {
     const ordered = state.ranking.map((id) => state.players.find((p) => p.id === id)).filter((p) => p && !p.horde);
     $('#endRanks').innerHTML = ordered.map((p, idx) => `<li>
       <span class="rk">${idx < 3 ? ['🥇', '🥈', '🥉'][idx] : idx + 1}</span>
-      <span class="dot" style="background:${pc(p)}"></span>
+      <span class="dot" style="background:${escHtml(pc(p))}"></span>
       <span>${escHtml(p.name)}${p.bot ? ' 🤖' : ''}</span>
       <span class="sc">${p.score} pts</span>
     </li>`).join('');

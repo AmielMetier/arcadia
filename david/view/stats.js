@@ -23,7 +23,7 @@ export function sparkline(S, pid, color) {
   const max = Math.max(...h), min = Math.min(...h), W = 64, Hh = 16;
   const y = (v) => (max === min ? Hh / 2 : Hh - 2 - ((v - min) / (max - min)) * (Hh - 4));
   const d = h.map((v, k) => `${k ? 'L' : 'M'}${((k / (h.length - 1)) * W).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
-  return `<svg class="sparkl" viewBox="0 0 ${W} ${Hh}" aria-hidden="true"><path d="${d}" fill="none" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg class="sparkl" viewBox="0 0 ${W} ${Hh}" aria-hidden="true"><path d="${d}" fill="none" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${esc(color)}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 /* ------------------------------------------------------------- courbe du patrimoine */
@@ -48,14 +48,14 @@ function lineChart(S, measure) {
   const ends = [];
   for (const p of players) {
     const d = hist.map((h, k) => `${k ? 'L' : 'M'}${X(h.t).toFixed(1)} ${Y(val(h, p.id)).toFixed(1)}`).join(' ');
-    g += `<path d="${d}" class="halo"/><path d="${d}" fill="none" stroke="${p.color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"${p.bankrupt ? ' stroke-dasharray="6 5"' : ''}/>`;
+    g += `<path d="${d}" class="halo"/><path d="${d}" fill="none" stroke="${esc(p.color)}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"${p.bankrupt ? ' stroke-dasharray="6 5"' : ''}/>`;
     const last = val(hist[hist.length - 1], p.id);
     ends.push({ p, y: Y(last), v: last });
   }
   // étiquettes directes en bout de courbe, écartées pour ne pas se chevaucher
   ends.sort((a, b) => a.y - b.y);
   for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 15) ends[k].y = ends[k - 1].y + 15;
-  for (const e of ends) g += `<circle cx="${W - R}" cy="${Y(e.v)}" r="4.5" fill="${e.p.color}" stroke="#16181d" stroke-width="2"/><text x="${W - R + 10}" y="${e.y + 4}" class="lab">${esc(e.p.name)}</text>`;
+  for (const e of ends) g += `<circle cx="${W - R}" cy="${Y(e.v)}" r="4.5" fill="${esc(e.p.color)}" stroke="#16181d" stroke-width="2"/><text x="${W - R + 10}" y="${e.y + 4}" class="lab">${esc(e.p.name)}</text>`;
   return `<div class="chartwrap" data-chart="line"><svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Évolution ${measure === 'cash' ? 'du liquide' : 'du patrimoine net'} par tour">${g}
     <line class="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/><rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>
     <div class="tip" hidden></div></div>`;
@@ -168,7 +168,7 @@ function rankTable(S, board, sort) {
   if (sort) rows = [...rows].sort((a, b) => b[sort] - a[sort]);
   const fmt = (key, v) => (['total', 'cash', 'immo', 'rentIn', 'rentOut', 'net'].includes(key) ? money(v) : key === 'dist' ? `${v} cases` : String(v));
   return `<div class="tablewrap"><table class="rank stat"><thead><tr><th>#</th><th>Joueur</th>${COLS.map(([k, l]) => `<th><button data-sort="${k}" class="${sort === k ? 'on' : ''}">${l}</button></th>`).join('')}</tr></thead>
-    <tbody>${rows.map((r) => `<tr class="${r.p.bankrupt ? 'out' : ''}"><td>${r.k}</td><td class="who"><i class="dot" style="background:${r.p.color}"></i>${esc(r.p.name)}${r.p.bankrupt ? ' <small>faillite</small>' : ''}</td>
+    <tbody>${rows.map((r) => `<tr class="${r.p.bankrupt ? 'out' : ''}"><td>${r.k}</td><td class="who"><i class="dot" style="background:${esc(r.p.color)}"></i>${esc(r.p.name)}${r.p.bankrupt ? ' <small>faillite</small>' : ''}</td>
       ${COLS.map(([k]) => `<td class="${k === 'net' ? (r.net >= 0 ? 'pos' : 'neg') : ''}">${fmt(k, r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="hint">Clique sur un intitulé pour trier. Le rang (#) suit le patrimoine net${S.over ? ' final' : ''}.</p>`;
 }
@@ -187,7 +187,7 @@ function analysis(S, board, pid) {
     <div><small>Rentabilisé en</small><b>${ev > 0 ? Math.round(inv / ev) + ' tours' : '—'}</b><span>au rythme actuel</span></div></div>
     ${best ? `<p class="tipline">💡 Meilleur prochain investissement : une maison sur <b>${esc(best.name)}</b> rapporte environ <b>${pct(best.nextGain, 1)}</b> de son coût par tour de table.</p>` : ''}
     <div class="tablewrap"><table class="rank stat"><thead><tr><th>Propriété</th><th>P(arrivée)</th><th>Loyer actuel</th><th>Revenu espéré / tour</th><th>Investi</th><th>Rendement / tour</th><th>Rentabilisé en</th><th>+1 bâtiment</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr class="${r.mortgaged ? 'out' : ''}"><td class="who"><i class="chip" style="background:${r.color}"></i>${esc(r.name)}${r.mortgaged ? ' <small>hypothéquée</small>' : ''}</td>
+    <tbody>${rows.map((r) => `<tr class="${r.mortgaged ? 'out' : ''}"><td class="who"><i class="chip" style="background:${esc(r.color)}"></i>${esc(r.name)}${r.mortgaged ? ' <small>hypothéquée</small>' : ''}</td>
       <td>${pct(r.p, 2)}</td><td>${money(r.rent)}</td><td>${money(r.ev)}</td><td>${money(r.invested)}</td><td>${pct(r.roi, 2)}</td>
       <td>${Number.isFinite(r.payback) ? Math.round(r.payback) + ' tours' : '—'}</td><td>${r.nextGain != null ? '+' + pct(r.nextGain, 1) : '—'}</td></tr>`).join('')}</tbody></table></div>
     <p class="hint">Modèle : probabilité d'arrêt à long terme (chaîne de Markov : dés, cartes, prison), loyers actuels, ${opponents} adversaire${opponents > 1 ? 's' : ''} en lice.
@@ -238,15 +238,15 @@ export function openStats(M, board, getState, me, { onHeat, heatMode }) {
     let body = '';
     if (tab === 'worth') {
       body = `<div class="filters"><div class="seg">${[['worth', 'Patrimoine net'], ['cash', 'Liquide']].map(([k, l]) => `<button data-m="${k}" class="${measure === k ? 'sel' : ''}">${l}</button>`).join('')}</div>
-        <div class="legend">${S.players.map((p) => `<span><i style="background:${p.color}"></i>${esc(p.name)}</span>`).join('')}</div></div>${lineChart(S, measure)}
-        <div class="kpis live">${rankRows(S, board).map((r) => `<div><small><i class="dot" style="background:${r.p.color}"></i>${esc(r.p.name)}</small><b>${money(r.total)}</b><span>liquide ${money(r.cash)} · immo ${money(r.immo)} · ♛ ${r.monopolies}</span></div>`).join('')}</div>`;
+        <div class="legend">${S.players.map((p) => `<span><i style="background:${esc(p.color)}"></i>${esc(p.name)}</span>`).join('')}</div></div>${lineChart(S, measure)}
+        <div class="kpis live">${rankRows(S, board).map((r) => `<div><small><i class="dot" style="background:${esc(r.p.color)}"></i>${esc(r.p.name)}</small><b>${money(r.total)}</b><span>liquide ${money(r.cash)} · immo ${money(r.immo)} · ♛ ${r.monopolies}</span></div>`).join('')}</div>`;
     } else if (tab === 'heat') {
       body = `<div class="filters"><div class="seg">${[['visits', 'Visites'], ['rent', 'Loyers perçus'], ['theory', 'Probabilité théorique']].map(([k, l]) => `<button data-h="${k}" class="${mode === k ? 'sel' : ''}">${l}</button>`).join('')}</div>
         <button class="btn small yellow" id="heatOn">Afficher sur le plateau</button></div>${heatmap(S, board, mode)}`;
     } else if (tab === 'dice') body = diceTab(S);
     else if (tab === 'rank') body = rankTable(S, board, sort);
     else {
-      body = `<div class="filters"><div class="seg">${S.players.map((p) => `<button data-who="${p.id}" class="${who === p.id ? 'sel' : ''}"><i style="background:${p.color}"></i>${esc(p.name)}</button>`).join('')}</div></div>${analysis(S, board, who)}`;
+      body = `<div class="filters"><div class="seg">${S.players.map((p) => `<button data-who="${p.id}" class="${who === p.id ? 'sel' : ''}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join('')}</div></div>${analysis(S, board, who)}`;
     }
     const box = M.open('stats', `<h2>Statistiques ${S.over ? 'de la partie' : 'en direct'}</h2>
       <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>

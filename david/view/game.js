@@ -282,7 +282,7 @@ export async function mountGame(root, board, { me, act, pick, start, exit, choos
     const rank = new Map(standings(S, board).map((r, k) => [r.id, k + 1]));
     const card = (p) => {
       const w = netWorth(S, board, p.id);
-      return `<div class="pcard-hud${p.id === cur ? ' cur' : ''}${p.bankrupt ? ' out' : ''}${p.id === me.id ? ' me' : ''}" data-pid="${p.id}" style="--pc:${p.color}">
+      return `<div class="pcard-hud${p.id === cur ? ' cur' : ''}${p.bankrupt ? ' out' : ''}${p.id === me.id ? ' me' : ''}" data-pid="${p.id}" style="--pc:${esc(p.color)}">
         <span class="mini">${tokenSvg(p.token, p.color)}<i class="rk" title="Rang au patrimoine">${p.bankrupt ? '✕' : rank.get(p.id)}</i></span>
         <span class="who"><b>${esc(p.name)}</b><small>${p.id === me.id ? 'toi' : sameTeam(S, me.id, p.id) ? 'coéquipier' : p.bot ? 'bot' : ''}${p.inJail ? ' · 🔒 prison' : ''}${p.jailCards.length ? ' · 🎟' : ''}</small></span>
         <span class="cash" title="Argent liquide">${money(cash[p.id] ?? p.cash)}</span>
@@ -340,9 +340,9 @@ export async function mountGame(root, board, { me, act, pick, start, exit, choos
     } else {
       const c = currentPlayer(S), wait = S.trades.find((t) => t.from === c.id);
       const left = wait && S.tradeUntil && S.tradeUntil[wait.id] ? ` · <b data-until="${S.tradeUntil[wait.id]}" data-short>…</b>` : '';
-      if (wait && wait.to === me.id) h = `<span class="status"><i class="dotc" style="background:${c.color}"></i>${esc(c.name)} attend ta réponse${left}</span><button class="btn yellow" data-open="offer">Voir la proposition</button>`;
-      else if (wait) h = `<span class="status"><i class="dotc" style="background:${c.color}"></i>${esc(c.name)} attend la réponse de ${esc(name(wait.to))}${left}</span>`;
-      else h = `<span class="status"><i class="dotc" style="background:${c.color}"></i>${esc(c.name)} joue…</span>`;
+      if (wait && wait.to === me.id) h = `<span class="status"><i class="dotc" style="background:${esc(c.color)}"></i>${esc(c.name)} attend ta réponse${left}</span><button class="btn yellow" data-open="offer">Voir la proposition</button>`;
+      else if (wait) h = `<span class="status"><i class="dotc" style="background:${esc(c.color)}"></i>${esc(c.name)} attend la réponse de ${esc(name(wait.to))}${left}</span>`;
+      else h = `<span class="status"><i class="dotc" style="background:${esc(c.color)}"></i>${esc(c.name)} joue…</span>`;
     }
     bar.innerHTML = h;
     const so = $('#showOver'); if (so) so.onclick = () => openOver();

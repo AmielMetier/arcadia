@@ -20,9 +20,12 @@
      logout()                            oublie la session (le compte en ligne reste) */
 (function () {
   const QS = new URLSearchParams(location.search);
-  const WS = QS.get('ws') || 'wss://duo-drift-relay.onrender.com';
+  // ?ws= (un autre relais) ne sert qu'aux tests, sur sa machine ou son réseau local. Sur le site public il est ignoré :
+  // un lien piégé enverrait sinon la clé du compte et celle des amis au serveur de son choix
+  const WS_TEST = /^(localhost|127\.0\.0\.1|\[::1\]|10\.[\d.]+|192\.168\.[\d.]+|172\.(1[6-9]|2\d|3[01])\.[\d.]+)$/.test(location.hostname || '') ? QS.get('ws') : null;
+  const WS = WS_TEST || 'wss://duo-drift-relay.onrender.com';
   const HTTP = WS.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:').replace(/\/$/, '');
-  const OFF = QS.has('local') && !QS.has('ws');   // tests entre onglets : pas de serveur
+  const OFF = QS.has('local') && !WS_TEST;   // tests entre onglets : pas de serveur
   const AS = (QS.get('as') || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
   const SESS_K = 'hub_login' + (AS ? '_' + AS : '');
   const enc = new TextEncoder(), dec = new TextDecoder();

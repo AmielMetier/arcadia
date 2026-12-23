@@ -74,13 +74,13 @@ export function mountSetup(root, { me, pick, start, exit, chooseSave, deleteSave
             ${TOKENS.map((t) => {
               const o = owner(t.id), taken = o && o.id !== me.id, sel = mine === t.id;
               return `<button class="tok${sel ? ' sel' : ''}${taken ? ' taken' : ''}" role="radio" aria-checked="${sel}" data-tok="${t.id}" ${taken ? 'aria-disabled="true"' : ''}>
-                <span class="tsv">${tokenSvg(t.id, o ? o.color : '#c9c0ad')}</span><b>${esc(t.name)}</b>${o ? `<small style="--c:${o.color}">${o.id === me.id ? 'toi' : esc(o.name)}</small>` : ''}</button>`;
+                <span class="tsv">${tokenSvg(t.id, o ? o.color : '#c9c0ad')}</span><b>${esc(t.name)}</b>${o ? `<small style="--c:${esc(o.color)}">${o.id === me.id ? 'toi' : esc(o.name)}</small>` : ''}</button>`;
             }).join('')}
           </div>
         </div>${s.teams ? teamsHtml(s, me) : ''}`}
         ${isHost && !s.resume && s.saves && s.saves.length ? savesHtml(s.saves) : ''}
         <div class="setup-foot">
-          <div class="who">${s.players.map((p) => `<span class="${p.ready ? '' : 'wait'}"><i style="background:${p.color}"></i>${esc(p.name)}${p.id === me.id ? ' (toi)' : ''} · ${!p.ready ? 'charge le jeu…' : s.resume ? 'prêt' : s.picks[p.id] ? esc(tokenName(s.picks[p.id])) : 'choisit…'}</span>`).join('')}</div>
+          <div class="who">${s.players.map((p) => `<span class="${p.ready ? '' : 'wait'}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p.id === me.id ? ' (toi)' : ''} · ${!p.ready ? 'charge le jeu…' : s.resume ? 'prêt' : s.picks[p.id] ? esc(tokenName(s.picks[p.id])) : 'choisit…'}</span>`).join('')}</div>
           ${isHost
             ? (s.resume
               ? `<span class="row"><button class="btn ghost" id="suNew">Nouvelle partie</button><button class="btn big" id="suGo">Reprendre la partie</button></span>`

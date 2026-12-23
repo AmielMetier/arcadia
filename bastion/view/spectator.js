@@ -71,7 +71,7 @@ function renderSpectatorPanel(force = false) {
   const rows = state.players.filter((p) => !p.spectator && !p.horde).map((p) => {
     const s = specStats(p);
     return `<tr class="${p.dead ? 'dead' : ''}" data-spec-player="${p.id}">
-      <td><span class="dot" style="background:${pc(p)}"></span>${escHtml(p.name)}${p.bot ? ' 🤖' : ''}${p.dead ? ' 💀' : ''}</td>
+      <td><span class="dot" style="background:${escHtml(pc(p))}"></span>${escHtml(p.name)}${p.bot ? ' 🤖' : ''}${p.dead ? ' 💀' : ''}</td>
       <td class="m">${Math.floor(p.minerals)}</td><td class="g">${Math.floor(p.gas)}</td>
       <td>${s.sup.used}/${s.sup.max}</td><td>${s.army}</td><td>${s.scv}</td><td>${s.bases}</td><td>${s.upg}</td>
     </tr>`;

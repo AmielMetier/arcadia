@@ -68,7 +68,7 @@ function appendServerLog(entry) {
 // Envois de logs : au plus LOG_PER_IP par adresse et LOG_ALL en tout sur 10 minutes (le disque ne se remplit pas)
 const logHits = new Map(); let logAll = [];
 function logAllowed(req) {
-  const now = Date.now(), ip = String(req.headers['x-forwarded-for'] || '') + '|' + req.socket.remoteAddress;
+  const now = Date.now(), ip = accounts.ipOf(req);
   logAll = logAll.filter((t) => now - t < LOG_WINDOW_MS);
   const mine = (logHits.get(ip) || []).filter((t) => now - t < LOG_WINDOW_MS);
   if (mine.length >= LOG_PER_IP || logAll.length >= LOG_ALL) { logHits.set(ip, mine); return false; }
@@ -177,7 +177,7 @@ function deliver(s, json, volatile) {
   if (!s || s.gone) return;
   if (volatile || !s.v3) { sendRaw(s.ws, json, volatile); return; }
   const n = ++s.seq;
-  const str = '{"s":' + n + ',' + json.slice(1);
+  const str = json.slice(0, -1) + ',"s":' + n + '}'; // en dernier : voir relay()
   s.out.push([n, str]); s.outBytes += str.length;
   if (s.out.length > OUT_MAX || s.outBytes > OUT_MAX_BYTES) {
     if (!s.ws) { leave(s); return; } // trop de retard accumulé pendant la coupure : la place est libérée
@@ -272,7 +272,9 @@ function relay(s, to, except, volatile, data, c) {
   if (s.v3 && Number.isInteger(c)) { if (c <= s.inSeq) return; s.inSeq = c; } // renvoi d'un message déjà reçu
   const room = rooms.get(s.roomId);
   if (!room) return;
-  const out = '{"type":"relay","roomId":' + JSON.stringify(room.id) + ',"from":' + JSON.stringify(s.cid) + ',"data":' + data + '}';
+  // `data` vient du joueur sans être relu : il passe en premier, nos champs après. À clés répétées, JSON.parse garde la
+  // dernière : un joueur qui glisserait « "from": … », « "type": … » ou « "s": … » dans ses données ne change donc rien.
+  const out = '{"data":' + data + ',"type":"relay","roomId":' + JSON.stringify(room.id) + ',"from":' + JSON.stringify(s.cid) + ',"s":0}';
   if (to === 'host') {
     if (room.host && room.host !== s) deliver(room.host, out, volatile);
     return;

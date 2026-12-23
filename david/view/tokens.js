@@ -1,5 +1,7 @@
 // Pions façon figurines en métal, posés sur un socle à la couleur du joueur.
 // Dessins originaux (SVG) : objets du quotidien, avec deux clins d'œil niçois (le pointu, la chaise bleue).
+import { esc } from './util.js';
+
 export const TOKENS = [
   { id: 'voiture', name: 'Voiture' },
   { id: 'chapeau', name: 'Chapeau' },
@@ -98,7 +100,7 @@ export function tokenSvg(id, color, { base = true } = {}) {
       <linearGradient id="mtl${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbfcfd"/><stop offset=".35" stop-color="#c9cfd6"/><stop offset=".6" stop-color="#8e979f"/><stop offset=".85" stop-color="#d7dce1"/><stop offset="1" stop-color="#9aa2aa"/></linearGradient>
       <linearGradient id="mtd${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a929b"/><stop offset="1" stop-color="#5a626b"/></linearGradient>
     </defs>
-    ${base ? `<ellipse cx="32" cy="62" rx="24" ry="6.5" fill="${color}" stroke="#16181d" stroke-width="2.4"/><ellipse cx="32" cy="60.5" rx="18" ry="3.4" fill="#ffffff" fill-opacity=".28"/>` : ''}
+    ${base ? `<ellipse cx="32" cy="62" rx="24" ry="6.5" fill="${esc(color)}" stroke="#16181d" stroke-width="2.4"/><ellipse cx="32" cy="60.5" rx="18" ry="3.4" fill="#ffffff" fill-opacity=".28"/>` : ''}
     <g transform="translate(0 4)">${shape}</g>
   </svg>`;
 }

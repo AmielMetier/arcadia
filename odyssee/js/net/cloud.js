@@ -5,10 +5,13 @@
 import { encodeSave, decodeSave } from '../core/savecode.js';
 
 const QS = new URLSearchParams(location.search);
-const WS = QS.get('ws') || 'wss://duo-drift-relay.onrender.com';
+// ?ws= (un autre relais) ne sert qu'aux tests, sur sa machine ou son réseau local. Sur le site public il est ignoré :
+// un lien piégé enverrait sinon la clé du compte et celle des amis au serveur de son choix
+const WS_TEST = /^(localhost|127\.0\.0\.1|\[::1\]|10\.[\d.]+|192\.168\.[\d.]+|172\.(1[6-9]|2\d|3[01])\.[\d.]+)$/.test(location.hostname || '') ? QS.get('ws') : null;
+const WS = WS_TEST || 'wss://duo-drift-relay.onrender.com';
 const HTTP = WS.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:').replace(/\/$/, '');
 // tests entre onglets (?local) : pas de serveur, sauf si ?ws= est donné
-const OFF = QS.has('local') && !QS.has('ws');
+const OFF = QS.has('local') && !WS_TEST;
 const AS = (QS.get('as') || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
 const KEY_K = 'hub_fkey' + (AS ? '_' + AS : '');
 const GAP = 45000; // au plus une sauvegarde automatique envoyée toutes les 45 s
