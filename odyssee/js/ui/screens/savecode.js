@@ -2,11 +2,18 @@
 import { el, esc } from '../ui.js';
 import { screen, closer } from './common.js';
 
+/** écran : barre du haut commune (titre, bouton ✕), puis la boîte */
+function cadre(ui, titre) {
+  const s = screen(ui, 'code-scr');
+  s.appendChild(el('div', 'scr-bar', `<div class="scr-bar-left"><img class="scr-bar-ico" src="img/hud/save.png" alt=""><span class="scr-bar-title">${titre}</span></div><div class="scr-bar-right"><button class="scr-btn-close" type="button" title="Fermer (Échap)">✕</button></div>`));
+  return s;
+}
+
 /* ================= CODE DE SAUVEGARDE ================= */
 /** Affiche le code de la partie, à copier pour la reprendre sur un autre appareil. */
 export function saveCodeScreen(ui, code, summary) {
   return new Promise((resolve) => {
-    const s = screen(ui, 'code-scr', 'CODE DE SAUVEGARDE');
+    const s = cadre(ui, 'CODE DE SAUVEGARDE');
     const box = el('div', 'box code-box');
     box.innerHTML = `<div class="code-sum">${esc(summary)}</div>
       <p>Copie ce code puis, sur l'autre appareil, choisis <b>Charger un code</b> sur l'écran titre. Ta partie y reprend là où tu l'as sauvegardée.</p>
@@ -25,7 +32,7 @@ export function saveCodeScreen(ui, code, summary) {
     };
     const close = closer(ui, s, () => pop, resolve);
     box.querySelector('[data-k=copy]').onclick = copy;
-    box.querySelector('[data-k=close]').onclick = close;
+    box.querySelector('[data-k=close]').onclick = s.querySelector('.scr-btn-close').onclick = () => close();
     ta.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); close(); }
       else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); copy(); }
@@ -39,9 +46,9 @@ export function saveCodeScreen(ui, code, summary) {
 /** Demande un code collé ; renvoie le texte, ou null si on annule. */
 export function loadCodeScreen(ui, check) {
   return new Promise((resolve) => {
-    const s = screen(ui, 'code-scr', 'CHARGER UN CODE');
+    const s = cadre(ui, 'CHARGER UN CODE');
     const box = el('div', 'box code-box');
-    box.innerHTML = `<p>Sur ton autre appareil : menu (Échap) → <b>CODE</b>, copie le code, puis colle-le ici.</p>
+    box.innerHTML = `<p>Sur ton autre appareil : ouvre le menu (Échap), choisis <b>Code de sauvegarde</b> et copie le code. Colle-le ici.</p>
       <textarea class="code-ta" spellcheck="false" placeholder="ODY1.…"></textarea>
       <div class="code-row"><button class="code-btn" data-k="ok">Charger cette partie</button><button class="code-btn ghost" data-k="close">Annuler</button></div>
       <div class="code-msg err"></div>`;
@@ -57,7 +64,7 @@ export function loadCodeScreen(ui, check) {
       ui.sound.sfx('select'); done(r);
     };
     box.querySelector('[data-k=ok]').onclick = ok;
-    box.querySelector('[data-k=close]').onclick = () => { ui.sound.sfx('cancel'); done(null); };
+    box.querySelector('[data-k=close]').onclick = s.querySelector('.scr-btn-close').onclick = () => { ui.sound.sfx('cancel'); done(null); };
     // Échap ferme ; Entrée dans la zone de texte valide (Maj+Entrée pour aller à la ligne)
     ta.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); ui.sound.sfx('cancel'); done(null); }

@@ -335,8 +335,14 @@ kbd {
   transform: translateY(1px);
 }
 
+/* « Décoller » reste à l'écran, même quand la liste des pilotes dépasse */
 #hangar .btn-launch {
   margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex: none;
+  box-shadow: 0 -18px 26px 6px rgba(8, 13, 24, .92), 0 24px 0 6px rgba(8, 13, 24, .92);
 }
 
 /* Fin de partie */

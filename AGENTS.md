@@ -49,6 +49,9 @@ Ajouter `[skip changelog]` dans le message d'un commit purement technique pour q
   le Hub (`index.html`, `hub/`) gère le salon, le classement entre potes et le pont `shared/bridge.js`.
 - Multijoueur : relais WebSocket (`shared/net.js`, serveur dans `server/`). `?local` dans l'adresse simule le réseau
   entre onglets du même navigateur pour tester à plusieurs.
+- Polices : servies par le site (`shared/fonts/fonts.css`, sous-ensembles latins de @fontsource, licences dans `shared/fonts/LISEZMOI.txt`). Jamais de lien vers Google Fonts ; une nouvelle police s'ajoute dans ce dossier.
+- Styles du Hub : `hub/hub.css` (boutons, cartes, réglages, salon) puis `hub/accueil.css` (surfaces sombres, accueil, fiche de jeu, salon à trois colonnes, écran de chargement, boîtes), chargé après.
+  Dans un jeu, le bouton qui lance la partie doit rester visible en 1280 × 720 (barre `position: sticky` en bas de la fiche).
 - Registre des jeux et de leurs réglages : `hub/games.js` ; fiche de chaque jeu (catégorie, durée, commandes, astuces) dans `HUB_GAME_INFO`, au même endroit : à remplir pour tout nouveau jeu.
 - Accueil : `hub/home.js` (vitrine, filtres, étiquettes tirées du journal). Autour du jeu : `hub/ingame.js` (écran de chargement commun, menu Arcadia).
   L'écran de chargement s'en va quand le pont envoie « shown » : automatique dès que le jeu est prêt et que `#loading`, `#app.loading` ou `#load`

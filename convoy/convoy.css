@@ -279,3 +279,8 @@ table.res td .ic{width:14px;height:14px}
 @keyframes itx2{0%{opacity:0;transform:scale(.95)}20%{opacity:1;transform:none}100%{opacity:1}}
 .intro .skip{pointer-events:auto;position:absolute;right:18px;bottom:calc(11vh + 12px);background:rgba(255,255,255,.12);color:#fff;border:2px solid rgba(255,255,255,.6);border-radius:10px;padding:6px 14px;font-weight:700;cursor:pointer}
 .intro .skip:hover{background:rgba(255,255,255,.25)}
+/* le bouton de départ reste à l'écran, même quand la fiche est plus haute que la fenêtre */
+.panel{scrollbar-width:thin;scrollbar-color:rgba(22,24,29,.3) transparent}
+.panel>.row.end{position:sticky;bottom:-20px;z-index:2;margin:14px -24px 0;padding:14px 24px 20px;background:linear-gradient(color-mix(in srgb,var(--paper) 0%,transparent),var(--paper) 24%)}
+#briefPanel{width:min(820px,100%)}
+@media(max-height:760px){#briefPanel{padding-top:16px}#briefPanel h1{font-size:34px}#briefPanel h2{margin:9px 0 5px}#briefPanel .rules{gap:7px}#briefPanel p{margin:6px 0}}

@@ -35,13 +35,15 @@
   document.addEventListener('focusin', (e) => { const c = e.target.closest && e.target.closest('.game'); if (c) entrer(c); else sortir(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) sortir(); });
 
+  window.HubTrailers = { poser, oter };   // la fiche d'un jeu (hub/home.js) joue aussi sa bande-annonce
+
   // vitrine de l'accueil : la diapositive affichée joue sa bande-annonce
   const spot = document.getElementById('spot');
   if (spot) {
     const maj = () => {
       for (const s of spot.querySelectorAll('.sp-slide')) {
         const on = s.classList.contains('on') && !document.hidden;
-        if (on) poser(s, (s.querySelector('[data-play]') || {}).dataset?.play); else oter(s);
+        if (on) poser(s.querySelector('.sp-media') || s, s.dataset.id); else oter(s);
       }
     };
     new MutationObserver(maj).observe(spot, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });

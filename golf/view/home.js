@@ -105,12 +105,13 @@ export function createHome({ root, scene, sfx, hole: holeOf, mode = 'local', ini
     loading = true;
     try {
       const h = holeOf(n);
-      await scene.loadHole(h, { theme: h.theme, wind: CALM, time: set.time, swap: () => scene.dissolve(0.9) });
+      await scene.loadHole(h, { theme: h.theme, wind: CALM, time: set.time, swap: () => { if (cur) scene.dissolve(0.9); } });
       if (!alive) return;
       scene.setWind(CALM);
       scene.showBall(false); scene.setTee(null, false); scene.setMarker(null, false); scene.setAimDots(null, null, false); scene.showGrid(false);
       sfx.ambience(h.theme);
       cur = h; t = 0; path = makePath(h); path(0, true);
+      el.classList.add('vu'); // le premier trou est là : la photo d'attente s'efface
       caption(h);
     } catch (e) {
       console.warn('Erreur survol trou accueil', n, e);

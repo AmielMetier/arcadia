@@ -170,3 +170,6 @@ body.touch .tbtns button.cool { opacity: 0.45; }
 .screen.title .sheet.wide { max-height: calc(100vh - 170px); }
 @media (max-height: 760px) { .screen.title .sheet.wide { max-height: calc(100vh - 80px); } }
 .titre { margin-bottom: 6px; }
+/* le bouton de départ reste à l'écran, même quand la fiche est plus haute que la fenêtre */
+.screen.title .sheet.wide { width: min(880px, 94vw); padding-bottom: 0; scrollbar-width: thin; scrollbar-color: rgba(90, 60, 20, 0.4) transparent; }
+.screen.title .sheet.wide > .row { position: sticky; bottom: 0; z-index: 2; margin: 10px -26px 0; padding: 14px 26px 18px; background: linear-gradient(rgba(231, 212, 170, 0), #e7d4aa 26%); }

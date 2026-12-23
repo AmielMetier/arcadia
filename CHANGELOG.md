@@ -1,5 +1,21 @@
 # Journal des versions — Arcadia
 
+## 5.187 — 23 décembre 2026
+- **Arcadia** — nouvelle page d'accueil, plus nette et plus rapide à lire.
+  - La vitrine montre les vingt-deux jeux ; les miniatures dessous mènent directement à celui qu'on veut.
+  - Un clic sur un jeu ouvre sa fiche : bande-annonce, commandes, astuces, et les boutons pour jouer seul ou avec ses potes.
+  - Sur téléphone, les jeux s'affichent sur deux colonnes.
+- **Salon** — les réglages et le bouton « Lancer la partie » restent à l'écran à côté de la liste : plus besoin de descendre sous tous les jeux.
+- **Écran de chargement et menu en jeu** — nouveau style sombre, commandes plus lisibles.
+- **Odyssée** — les menus partagent enfin tous le même style.
+  - Options rangées par rubrique (Jeu, Son, Affichage), avec une explication pour chaque réglage et le rappel des touches.
+  - Boutique, choix, quantités, messages, liste des commandes et code de sauvegarde passent au bleu nuit des dialogues.
+  - Une icône pour chaque entrée du menu.
+- **Mollo !, Convoy Storm, Island Rush, Mini-Golf Party, Fief Maudit, Dogfight 3D** — le bouton pour lancer la partie est toujours visible, même sur un petit écran.
+- **Birdie Party** — une photo du parcours s'affiche pendant que le premier trou se charge, à la place d'un décor à moitié construit.
+- **Duo Drift** — à la première visite, on arrive directement sur le menu.
+- **Confidentialité** — les polices viennent maintenant du site lui-même : plus aucun appel à Google Fonts.
+
 ## 5.186 — 18 décembre 2026
 - **Crue** — le jeu change du tout au tout : la crue envoie maintenant ses créatures vers le village.
   - Six créatures : gouttes, anguilles rapides, crabes à carapace, méduses volantes, golems de vase qui se divisent, et le kraken.

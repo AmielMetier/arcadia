@@ -181,6 +181,8 @@ kbd{display:inline-block;min-width:1.7em;padding:1px 6px;border-radius:6px;font:
 
 /* accueil : survol des trous en fond, logo, puis panneau des réglages */
 .home{position:fixed;inset:0;font-weight:800}
+.home::before{content:'';position:absolute;inset:0;background:url(img/c-campagne.jpg) center/cover;transition:opacity .9s var(--ease);pointer-events:none} /* en attendant le premier trou en 3D */
+.home.vu::before{opacity:0}
 .home-scrim{position:absolute;inset:0;pointer-events:none;transition:opacity .5s var(--ease);
   background:linear-gradient(180deg,oklch(0.3 0.08 255 / .38),transparent 34%,transparent 62%,oklch(0.22 0.05 255 / .5))}
 .home[data-state="setup"] .home-scrim{background:linear-gradient(90deg,oklch(0.22 0.05 255 / .5),transparent 52%),linear-gradient(0deg,oklch(0.22 0.05 255 / .4),transparent 22%)}
