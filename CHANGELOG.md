@@ -1,5 +1,9 @@
 # Journal des versions — Arcadia
 
+## 5.189 — 23 décembre 2026
+- **Comptes** — un nouveau mot de passe doit faire 10 caractères au moins. Les comptes existants gardent le leur.
+- **Confidentialité** — la page « À propos » précise que les sauvegardes en ligne d'Odyssée sont publiques, et ce qu'elles contiennent.
+
 ## 5.188 — 23 décembre 2026
 - **Comptes** — connexion mieux protégée : un lien piégé ne peut plus détourner ton compte, et les essais de mot de passe à la chaîne sont bloqués même depuis plusieurs adresses.
 - **Salon** — un joueur qui trafique son jeu ne peut plus se faire passer pour un autre ni le faire sortir de la partie.

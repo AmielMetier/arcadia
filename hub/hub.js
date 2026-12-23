@@ -1,7 +1,7 @@
 /* Hub : profil, salon commun et lancement des jeux dans une iframe.
    Le salon (DDRoom) vit ici pendant toute la session : changer de jeu ne coupe pas la connexion. */
 (function () {
-  const VERSION = '5.188';
+  const VERSION = '5.189';
   const $ = (s) => document.querySelector(s);
   const ORIGIN = location.origin === 'null' ? '*' : location.origin;
   const GAMES = window.HUB_GAMES;
@@ -172,12 +172,13 @@
     wait: 'Trop d\'essais : réessaie dans quelques minutes.', user: 'Identifiant : 3 à 20 lettres ou chiffres.', decrypt: 'Impossible de déchiffrer ce compte.',
     off: 'Les comptes en ligne ne sont pas encore disponibles sur le serveur.', net: 'Serveur injoignable : vérifie ta connexion et réessaie.' };
   const acctErr = (e) => ACCT_ERR[e && e.code] || 'Le serveur n\'a pas répondu, réessaie.';
+  const PASS_MIN = 10; // nouveaux mots de passe seulement : la connexion accepte les anciens, plus courts
   async function register() {
     const n = me.name.trim(), pass = $('#pass').value;
     if (n.length < 2) { $('#regErr').textContent = 'Choisis un pseudo (2 caractères au moins).'; $('#name').focus(); return; }
     const user = HubAccount.normUser(n);
     if (!user) { $('#regErr').textContent = 'Pour le compte en ligne, ton pseudo doit avoir 3 lettres ou chiffres au moins.'; $('#name').focus(); return; }
-    if (pass.length < 6) { $('#regErr').textContent = 'Choisis un mot de passe de 6 caractères au moins.'; $('#pass').focus(); return; }
+    if (pass.length < PASS_MIN) { $('#regErr').textContent = `Choisis un mot de passe de ${PASS_MIN} caractères au moins.`; $('#pass').focus(); return; }
     $('#btnRegister').disabled = true; $('#regErr').textContent = 'Création du compte… (le serveur peut mettre 30 s à se réveiller)';
     DDProfile.save(me);
     try { await HubAccount.create(user, pass, snapshot()); lastSync = JSON.stringify(snapshot()); }
@@ -256,7 +257,7 @@
   $('#btnCloud').onclick = () => {
     const ov = dialog('Protéger mon compte', `<p class="nthint">Ton compte sera sauvegardé en ligne, chiffré avec ton mot de passe. Tu pourras t'y connecter sur n'importe quel appareil. Attention : un mot de passe oublié ne peut pas être récupéré.</p>
       <label class="lbl" for="cuUser">Identifiant</label><input type="text" id="cuUser" maxlength="20" spellcheck="false" autocomplete="username" value="${esc(HubAccount.normUser(me.name))}">
-      <label class="lbl" for="cuPass">Mot de passe</label><input type="password" id="cuPass" maxlength="64" autocomplete="new-password" placeholder="6 caractères au moins">
+      <label class="lbl" for="cuPass">Mot de passe</label><input type="password" id="cuPass" maxlength="64" autocomplete="new-password" placeholder="${PASS_MIN} caractères au moins">
       <label class="lbl" for="cuPass2">Encore une fois</label><input type="password" id="cuPass2" maxlength="64" autocomplete="new-password">
       <div class="err" id="cuErr"></div>
       <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="cuGo">Protéger mon compte</button></div>`);
@@ -264,7 +265,7 @@
     go.onclick = async () => {
       const user = ov.querySelector('#cuUser').value, p1 = ov.querySelector('#cuPass').value, p2 = ov.querySelector('#cuPass2').value;
       if (!HubAccount.normUser(user)) { err.textContent = ACCT_ERR.user; return; }
-      if (p1.length < 6) { err.textContent = 'Choisis un mot de passe de 6 caractères au moins.'; return; }
+      if (p1.length < PASS_MIN) { err.textContent = `Choisis un mot de passe de ${PASS_MIN} caractères au moins.`; return; }
       if (p1 !== p2) { err.textContent = 'Les deux mots de passe ne sont pas pareils.'; return; }
       go.disabled = true; err.textContent = 'Envoi… (le serveur peut mettre 30 s à se réveiller)';
       try { await HubAccount.create(user, p1, snapshot()); lastSync = JSON.stringify(snapshot()); ov.remove(); renderAccount(); toast(`Compte protégé : identifiant « ${HubAccount.session().user} »`, 4000); }
