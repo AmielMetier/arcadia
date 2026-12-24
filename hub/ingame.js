@@ -20,8 +20,8 @@
     const pad = padLine ? padLine[1].split(' · ').map((x) => { const i = x.indexOf(' : '); const up = (t) => t.charAt(0).toUpperCase() + t.slice(1); return i > 0 ? [up(x.slice(0, i)), up(x.slice(i + 3))] : ['', up(x)]; }) : [];
     pad.push(['Vue (⧉)', 'Ouvrir ce menu']);
     const pOn = padOn() || !kb.length, alt = (on) => (on ? ' alt' : '');
-    const padHTML = `<div class="${H}${alt(!pOn)}">🎮 Manette</div><div class="gl-keys${alt(!pOn)}">${pad.map(([k, a]) => `<div class="kr"><span class="kk">${k ? `<kbd>${esc(k)}</kbd>` : ''}</span><span>${esc(a)}</span></div>`).join('')}</div>`;
-    const kbHTML = kb.length ? `<div class="${H}${alt(pOn)}">⌨️ Clavier et souris</div><div class="gl-keys${alt(pOn)}">${keyRows(kb)}</div>` : '';
+    const padHTML = `<div class="${H}${alt(!pOn)}" data-pad="1">Manette</div><div class="gl-keys${alt(!pOn)}">${pad.map(([k, a]) => `<div class="kr"><span class="kk">${k ? `<kbd>${esc(k)}</kbd>` : ''}</span><span>${esc(a)}</span></div>`).join('')}</div>`;
+    const kbHTML = kb.length ? `<div class="${H}${alt(pOn)}">Clavier et souris</div><div class="gl-keys${alt(pOn)}">${keyRows(kb)}</div>` : '';
     return pOn ? padHTML + kbHTML : kbHTML + padHTML;
   };
 
@@ -37,9 +37,9 @@
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Chargement de ' + def.title);
     el.innerHTML = `<div class="gl-bg" style="background-image:url('${esc(def.cover)}')"></div>
       <div class="gl-card">
-        <div class="gl-cover"><img src="${esc(def.cover)}" alt=""></div>
+        <div class="gl-cover" style="--cv:url('../${esc(def.cover)}')"><img src="${esc(def.cover)}" alt=""></div>
         <div class="gl-body">
-          <div class="gl-meta"><span>${esc(GENRES[info.genre] || def.tag || '')}</span><span>⏱ ${esc(info.time || '')}</span><span>👥 ${def.minPlayers}–${def.maxPlayers}</span></div>
+          <div class="gl-meta"><span>${esc(GENRES[info.genre] || def.tag || '')}</span><span>${esc(info.time || '')}</span><span>${def.minPlayers}–${def.maxPlayers} joueurs</span></div>
           <h2 class="gl-title">${esc(def.title)}</h2>
           <p class="gl-desc">${esc(def.desc || '')}</p>
           ${info.keys ? keysHTML(info.keys, 'gl-h') : ''}
@@ -56,7 +56,7 @@
     const onPad = () => {
       if (L !== el) return;
       const hs = el.querySelectorAll('.gl-body > .gl-h, .gl-body > .gl-keys');
-      if (![...hs].some((n) => n.classList.contains('alt') && n.textContent.startsWith('🎮'))) return;
+      if (![...hs].some((n) => n.classList.contains('alt') && n.dataset.pad)) return;
       hs.forEach((n) => n.classList.toggle('alt'));
       fit();
     };

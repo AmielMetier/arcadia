@@ -9,6 +9,7 @@
    API (window.HubAccount) :
      normUser(texte)                       identifiant valide (minuscules, chiffres, . _ -, 3 à 20) ou ''
      status() → Promise<bool>              le relais sait-il gérer les comptes ?
+     passwd(ancien, nouveau, data) → Promise    change le mot de passe (erreur 'old' si l'ancien est faux)
      create(user, pass, data) → Promise    crée le compte (erreur 'taken' si l'identifiant est pris)
      login(user, pass) → Promise<data>     se connecte et renvoie le profil déchiffré (erreur 'auth', 'wait', 'off'…)
      save(data) → Promise                  envoie le profil chiffré (compte connecté)
@@ -20,9 +21,12 @@
      logout()                            oublie la session (le compte en ligne reste) */
 (function () {
   const QS = new URLSearchParams(location.search);
-  const WS = QS.get('ws') || 'wss://duo-drift-relay.onrender.com';
+  // ?ws= (un autre relais) ne sert qu'aux tests, sur sa machine ou son réseau local. Sur le site public il est ignoré :
+  // un lien piégé enverrait sinon la clé du compte et celle des amis au serveur de son choix
+  const WS_TEST = /^(localhost|127\.0\.0\.1|\[::1\]|10\.[\d.]+|192\.168\.[\d.]+|172\.(1[6-9]|2\d|3[01])\.[\d.]+)$/.test(location.hostname || '') ? QS.get('ws') : null;
+  const WS = WS_TEST || 'wss://duo-drift-relay.onrender.com';
   const HTTP = WS.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:').replace(/\/$/, '');
-  const OFF = QS.has('local') && !QS.has('ws');   // tests entre onglets : pas de serveur
+  const OFF = QS.has('local') && !WS_TEST;   // tests entre onglets : pas de serveur
   const AS = (QS.get('as') || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
   const SESS_K = 'hub_login' + (AS ? '_' + AS : '');
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -89,6 +93,18 @@
     async save(data) {
       const s = getSess(); if (!s) throw fail('nosession');
       await call('/account/put', { user: s.user, auth: s.auth, blob: await seal(s.ek, data) });
+    },
+    // change le mot de passe : le profil est chiffré de nouveau avec la nouvelle clé ; les autres appareils devront se reconnecter
+    async passwd(oldPass, newPass, data) {
+      const s = getSess(); if (!s) throw fail('nosession');
+      if ((await derive(s.user, oldPass)).auth !== s.auth) throw fail('old');
+      const k = await derive(s.user, newPass);
+      try { await call('/account/passwd', { user: s.user, auth: s.auth, auth2: k.auth, blob: await seal(k.ek, data) }); } catch (e) {
+        // réponse perdue en route : le changement a peut-être eu lieu quand même, le relais tranche
+        const fait = e.code === 'net' && await call('/account/check', { user: s.user, auth: k.auth }).then(() => true, () => false);
+        if (!fait) throw e;
+      }
+      setSess({ user: s.user, ...k });
     },
     session() { const s = getSess(); return s ? { user: s.user } : null; },
     async verify() {

@@ -978,3 +978,11 @@ button.mchoice:disabled{cursor:default;opacity:.7}
 .sprint-res div{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:12px;background:#0d111a;border:2px solid var(--edge,#2a3142);font-size:17px}
 .sprint-res div.win{border-color:var(--up,#2fbf71);background:#0f2a1b}
 .sprint-res b{flex:1;text-align:left}.sprint-res .ok{color:var(--up,#2fbf71)}.sprint-res .ko{color:var(--down,#ff5a3c)}.sprint-res em{font-style:normal;font-weight:800;min-width:42px;text-align:right}
+
+/* téléphone couché : la carte prend toute la hauteur, le bouton de départ reste en vue */
+@media (max-height:560px){
+  .stage{top:58px;bottom:6px}
+  .card{padding:14px 18px}
+  .game.noroster .stage{left:64px;right:12px;top:58px}
+}
+@media (max-height:560px),(max-width:820px){ .card.setup .btn.block{position:sticky;bottom:6px;z-index:3} }

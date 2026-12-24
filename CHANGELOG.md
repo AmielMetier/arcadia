@@ -1,18 +1,53 @@
 # Journal des versions — Arcadia
 
-## 5.187 — 22 décembre 2026
-- **Arcadia Casino** — Un nouveau jeu : un grand casino en 3D où l'on se promène entre les machines et les tables, avec de l'argent fictif.
-  - Une salle comme dans les vrais casinos : hall de marbre et tapis rouge, murs qui ondulent, allées qui serpentent entre les îlots de machines, bar rond, restaurant et tables de cartes en cercle.
-  - La salle est vivante : des croupiers, un barman et une trentaine de clients réalistes jouent, discutent, boivent un verre ou se promènent. Au blackjack et au Hold'em, ils reçoivent leurs cartes à côté de toi.
-  - 5 € fictifs offerts chaque jour à minuit, et une grande roue gratuite toutes les 3 h, de 3 € (le plus souvent) à 20 € (le plus rare).
-  - 43 machines à sous. Sur les Fruit Royal, tu choisis tes lignes (10, 20, 30 ou 50) et ta mise par ligne ; le taux de retour est affiché. Trois grandes bornes ajoutent une roue bonus, un garde et relance et des jackpots qui suivent ta mise.
-  - Bouton **Auto** (touche A) pour enchaîner les lancers. Les rouleaux tournent sur la borne elle-même : tout le salon voit tes lancers en direct.
-  - La roulette européenne sur écran géant : tout le salon joue la même manche, avec 20 secondes pour miser sur le tapis.
-  - Le blackjack (3 pour 2, doubler, séparer, assurance) et le Casino Hold'em contre la banque : les cartes sortent du sabot et se posent sur le tapis vert.
-  - Trois caisses à ouvrir, à 0,50 €, 2 € et 10 €, avec la chance de chaque lot affichée.
-  - Le classement du salon, au mur et dans le menu, et tes comptes : mises, gains, bonus reçus et dernières opérations.
-  - Une machine ou une table est réservée à celui qui y est assis. Une partie des machines est déjà prise par des clients.
-  - Les ombres de la salle apparaissent quelques secondes après l'entrée. Si l'ordinateur peine, le halo des lumières se coupe dans les Réglages.
+## 5.193 — 24 décembre 2026
+- **CRS vs Manifs** — le jeu est entièrement refait.
+  - Nouvelle façon de jouer : assomme un casseur, attrape-le et lance-le dans le panier du fourgon. De loin, ça rapporte plus ; dans la foule, ça fait un strike.
+  - La percée traverse tout le monde, et une série sans trou multiplie tes points jusqu'à cinq.
+  - Une vraie campagne de neuf missions dans trois quartiers : l'avenue au soleil, la place du marché le soir, les quais sous la pluie. Boulangerie à protéger, ministre à escorter…
+  - Trois boss : le tracteur, la sono et le canard gonflable géant.
+  - De nouveaux manifestants : rugbymen qui chargent, meneurs au mégaphone, trottinettes, voleurs de croissants. Et Mamie, qu'il ne faut surtout pas toucher.
+  - Entre deux missions, choisis une amélioration parmi trois : chien policier, tartes à la crème, peaux de banane, rollers…
+  - Des graphismes tout neufs : une foule de vrais personnages animés, des immeubles parisiens avec balcons et boutiques, un vrai chien policier, trois ambiances de lumière.
+  - Nouvelle interface, nouvelle musique. Le préfet te téléphone quand il s'énerve.
+  - Deux modes (campagne, sans fin), trois difficultés, et ton record est gardé.
+
+## 5.192 — 24 décembre 2026
+- **Odyssée** — la description du talent Cœur Vaillant de Narvi est corrigée : il monte l'Attaque et empêche de la baisser, mais ne protège pas de la peur.
+
+## 5.191 — 24 décembre 2026
+- **Arcadia** — l'accueil se charge plus vite : images plus légères, et la bande-annonce attend que la page soit prête.
+- **Outbreak, Tête de Calcul** — sur téléphone, les textes gardent une taille lisible : la fiche de départ défile et son bouton reste visible.
+
+## 5.190 — 24 décembre 2026
+- **Comptes** — tu peux changer ton mot de passe : sur l'accueil, « Modifier », puis « Changer mon mot de passe ». Tes autres appareils devront se reconnecter.
+
+## 5.189 — 23 décembre 2026
+- **Comptes** — un nouveau mot de passe doit faire 10 caractères au moins. Les comptes existants gardent le leur.
+- **Confidentialité** — la page « À propos » précise que les sauvegardes en ligne d'Odyssée sont publiques, et ce qu'elles contiennent.
+
+## 5.188 — 23 décembre 2026
+- **Comptes** — connexion mieux protégée : un lien piégé ne peut plus détourner ton compte, et les essais de mot de passe à la chaîne sont bloqués même depuis plusieurs adresses.
+- **Salon** — un joueur qui trafique son jeu ne peut plus se faire passer pour un autre ni le faire sortir de la partie.
+- **DavidSimulator, Bastion Clash, Mini-Golf Party, Poké Duel** — les informations envoyées par l'hôte sont vérifiées avant d'être affichées.
+- **Birdie Party, CRS vs Manifs, Crue, Mystère Mystère, Site Noir** — le bouton pour lancer la partie reste visible, sur petit écran comme sur téléphone.
+- **Odyssée** — la sauvegarde en ligne profite des mêmes protections.
+
+## 5.187 — 23 décembre 2026
+- **Arcadia** — nouvelle page d'accueil, plus nette et plus rapide à lire.
+  - La vitrine montre les vingt-deux jeux ; les miniatures dessous mènent directement à celui qu'on veut.
+  - Un clic sur un jeu ouvre sa fiche : bande-annonce, commandes, astuces, et les boutons pour jouer seul ou avec ses potes.
+  - Sur téléphone, les jeux s'affichent sur deux colonnes.
+- **Salon** — les réglages et le bouton « Lancer la partie » restent à l'écran à côté de la liste : plus besoin de descendre sous tous les jeux.
+- **Écran de chargement et menu en jeu** — nouveau style sombre, commandes plus lisibles.
+- **Odyssée** — les menus partagent enfin tous le même style.
+  - Options rangées par rubrique (Jeu, Son, Affichage), avec une explication pour chaque réglage et le rappel des touches.
+  - Boutique, choix, quantités, messages, liste des commandes et code de sauvegarde passent au bleu nuit des dialogues.
+  - Une icône pour chaque entrée du menu.
+- **Mollo !, Convoy Storm, Island Rush, Mini-Golf Party, Fief Maudit, Dogfight 3D** — le bouton pour lancer la partie est toujours visible, même sur un petit écran.
+- **Birdie Party** — une photo du parcours s'affiche pendant que le premier trou se charge, à la place d'un décor à moitié construit.
+- **Duo Drift** — à la première visite, on arrive directement sur le menu.
+- **Confidentialité** — les polices viennent maintenant du site lui-même : plus aucun appel à Google Fonts.
 
 ## 5.186 — 18 décembre 2026
 - **Crue** — le jeu change du tout au tout : la crue envoie maintenant ses créatures vers le village.

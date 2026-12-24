@@ -124,3 +124,9 @@ h3 { margin: 0 0 8px; font: 400 15px Bungee, sans-serif; color: var(--accent); }
   .feed { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .banner, .chip, .fi { transition: none; } .gust.warn { animation: none; } }
+/* le bouton de départ reste à l'écran, même quand la fiche est plus haute que la fenêtre */
+.brief { width: min(1040px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding-bottom: 0; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+.brief > .btns { position: sticky; bottom: 0; z-index: 2; margin: 14px -26px 0; padding: 14px 26px 16px; background: linear-gradient(rgba(42, 33, 41, 0), rgb(42, 33, 41) 26%); }
+.brief .cols { grid-template-columns: 5fr 7fr; gap: 30px; }
+@media (max-width: 680px) { .brief .cols { grid-template-columns: 1fr; } }
+@media (max-height: 760px) { .brief { padding-top: 14px; } .brief .logo { font-size: 50px; } .brief .sub { margin: 6px auto 10px; max-width: none; } .brief .ctrl p { margin-bottom: 5px; font-size: 14px; } }

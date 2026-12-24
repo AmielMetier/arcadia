@@ -1,0 +1,20 @@
+Polices d'Arcadia, servies par le site lui-même.
+
+Sous-ensembles latins pris dans les paquets npm @fontsource/<nom>, tous sous licence SIL Open Font License 1.1
+(https://openfontlicense.org) sauf Special Elite (licence Apache 2.0). Mentions des auteurs :
+
+  alegreya-sans    OFL        Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
+  bowlby-one       OFL        Copyright 2011 Vernon Adams
+  bungee           OFL        Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)
+  chakra-petch     OFL        Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
+  cinzel           OFL        Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+  creepster        OFL        Copyright 2011 Font Diner, Inc DBA Sideshow
+  fredoka          OFL        Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+  jetbrains-mono   OFL        Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+  kalam            OFL        Copyright 2014 Indian Type Foundry
+  league-spartan   OFL        Copyright 2020 The League Spartan Project Authors (https://github.com/theleagueof/league-spartan)
+  lilita-one       OFL        Copyright 2011 Juan Montoreano
+  nunito           OFL        Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+  poppins          OFL        Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+  special-elite    Apache 2.0 Copyright 2010 Astigmatic (Brian J. Bonislawsky), https://www.apache.org/licenses/LICENSE-2.0
+  vt323            OFL        Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)

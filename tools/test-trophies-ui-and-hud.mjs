@@ -36,7 +36,7 @@ console.log('✔ CSS rules for pointer-events and 6-column HUD validated');
 
 // 2. Check input.js
 const inputJs = fs.readFileSync(path.join(ROOT, 'odyssee/js/input.js'), 'utf8');
-assert(inputJs.includes("KeyT: 'trophies'"), 'input.js must map KeyT to trophies');
+assert(/\bt: 'trophies'/.test(inputJs), 'input.js : la lettre T ouvre les médailles');
 console.log('✔ KeyT mapped to trophies in input.js');
 
 // 3. Check game.js

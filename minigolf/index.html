@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini-Golf Party</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/fonts/fonts.css">
 <style>
   /* Identité : la carte de score d'un mini-golf — carton vert d'eau, encre marine, chiffres au crayon,
      fanion rouge. Bowlby One pour les titres, Kalam (écriture manuscrite) pour les noms et les scores. */
@@ -191,6 +189,10 @@
   @keyframes roll { from { transform: translateX(-60px); } to { transform: translateX(60px); } }
   #loading b { font-family: 'Bowlby One', sans-serif; font-weight: 400; }
 
+  /* le bouton « Lancer la partie » reste à l'écran, même quand les parcours prennent toute la hauteur */
+  #lobby { padding-bottom: 0; }
+  #lobby .actions { position: sticky; bottom: 0; z-index: 3; align-self: stretch; justify-content: center; margin: auto -18px 0; padding: 14px 0 20px; background: linear-gradient(rgba(13,20,36,0), rgba(13,20,36,.78) 45%); }
+  @media (max-height: 760px) and (min-height: 501px) { #lobby .logo .f span { font-size: 26px; } #lobby .logo .p { height: 74px; } #lobby .logo .sub { top: 74px; font-size: 16px; } #lobby #cards { margin-top: 16px; grid-template-columns: repeat(5, minmax(0, 158px)); gap: 11px; } #lobby .card .txt { padding-top: 5px; } #lobby .card .txt > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
   @media (max-width: 980px) { #cards { grid-template-columns: repeat(3, minmax(0, 200px)); } .lbrow { grid-template-columns: 1fr; } }
   @media (max-width: 1000px) { #spec { top: auto; bottom: 86px; } }
   /* téléphone : tout tient à l'écran, en paysage comme en portrait */

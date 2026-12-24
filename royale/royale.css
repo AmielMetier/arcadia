@@ -323,4 +323,6 @@ table.res tr.me td{background:#ffe9a8}
 #pings .ping.edge{transform:translate(-50%,-50%)}
 #pings .ping.edge i{width:11px;height:11px}
 @keyframes pingpop{from{transform:rotate(45deg) scale(2.2);opacity:0}to{transform:rotate(45deg) scale(1);opacity:1}}
-
+/* le bouton de départ reste à l'écran, même quand la fiche est plus haute que la fenêtre */
+.panel{scrollbar-width:thin;scrollbar-color:rgba(22,24,29,.3) transparent}
+.panel>.row.end{position:sticky;bottom:-20px;z-index:2;margin:14px -24px 0;padding:14px 24px 20px;background:linear-gradient(color-mix(in srgb,var(--paper) 0%,transparent),var(--paper) 24%)}

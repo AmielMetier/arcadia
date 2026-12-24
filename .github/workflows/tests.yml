@@ -1,0 +1,32 @@
+# Tous les tests sans navigateur, à chaque push sur main et sur chaque pull request.
+# Une croix rouge n'empêche pas la mise en ligne : elle prévient.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: server
+      - run: node tools/test-suite-runner.mjs ${{ matrix.part }}/4

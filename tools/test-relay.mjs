@@ -44,7 +44,7 @@ const relays = (c, pred = () => true) => c.got.filter((m) => m.type === 'relay' 
   ok(gj && gj.cid && gj.cid !== 'host', 'ancien invité : cid attribué');
   G.frame({ to: 'host' }, { n: 1 });
   const r = await H.wait((m) => m.type === 'relay');
-  ok(r && r.from === gj.cid && r.data.n === 1 && r.s === undefined, 'relais sans numéro pour l\'ancien protocole');
+  ok(r && r.from === gj.cid && r.data.n === 1 && !r.s, 'relais sans numéro pour l\'ancien protocole');
   G.ws.terminate();
   ok(await H.wait((m) => m.type === 'peer_left'), 'ancien invité coupé : départ immédiat');
   H.ws.close();
@@ -283,7 +283,7 @@ const relays = (c, pred = () => true) => c.got.filter((m) => m.type === 'relay' 
   H.send({ type: 'join_room', roomId: room, role: 'host', proto: 3 });
   await H.wait((m) => m.type === 'room_joined');
   G1.send({ type: 'join_room', roomId: room, role: 'guest', proto: 3 });
-  await G1.wait((m) => m.type === 'room_joined');
+  const j1 = await G1.wait((m) => m.type === 'room_joined');
   G2.send({ type: 'join_room', roomId: room, role: 'guest', proto: 3 });
   const j2 = await G2.wait((m) => m.type === 'room_joined');
   // faux départ de l'hôte et faux renvoi, au salon entier ou directement à l'autre invité, trames compactes ou ancien format
@@ -305,6 +305,14 @@ const relays = (c, pred = () => true) => c.got.filter((m) => m.type === 'relay' 
   await G1.wait((m) => m.type === 'relay' && m.data.k === 1);
   const fromHost = [...G1.got, ...G2.got].filter((m) => m.type === 'relay');
   ok(relays(G2).length === 2 && relays(G1).length === 1 && fromHost.every((m) => m.from === 'host'), 'l\'hôte écrit au salon et à chacun, ses messages marqués « host » : ' + JSON.stringify(fromHost.map((m) => m.from)));
+  // un invité glisse des champs du relais dans ses données (« from » d'un autre, faux départ, faux numéro) : sans effet
+  H.got.length = 0;
+  G2.ws.send('#{"to":"host","c":50}\n{"k":9},"from":' + JSON.stringify(j1.cid));
+  G2.ws.send('#{"to":"host","c":51}\n{"k":10},"type":"peer_left","cid":' + JSON.stringify(j1.cid) + ',"s":99999');
+  G2.ws.send('#{"to":"host","v":1}\n{"k":11},"s":99999');
+  await H.wait((m) => m.data && m.data.k === 11);
+  const faux = H.got.filter((m) => m.data && m.data.k >= 9);
+  ok(faux.length === 3 && faux.every((m) => m.type === 'relay' && m.from === j2.cid && !(m.s > 1000)) && !H.got.some((m) => m.type === 'peer_left'), 'champs du relais glissés dans les données : ignorés');
   for (const c of [H, G1, G2]) c.ws.close();
 }
 

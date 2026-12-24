@@ -1,9 +1,11 @@
 // tools/test-starters-talents.mjs — tests unitaires des 3 nouveaux talents des starters
 import assert from 'node:assert/strict';
 import { ABILITIES, abilitiesOf, getAbility } from '../odyssee/js/data/abilities.js';
-import { createMon } from '../odyssee/js/core/mon.js';
+import { createMon as creer } from '../odyssee/js/core/mon.js';
 import { Battle } from '../odyssee/js/core/battle.js';
 import { MOVES } from '../odyssee/js/data/moves.js';
+// le jeu tire parfois un talent caché : ici, toujours le talent principal
+const createMon = (sp, lvl, o = {}) => creer(sp, lvl, { rng: () => 0.5, ...o });
 
 let passed = 0;
 const ok = (cond, msg) => {
@@ -104,23 +106,7 @@ console.log('--- 3. Tests de combat : Cœur Vaillant (Narvi) ---');
   ok(msgs.some((m) => m.includes('Cœur Vaillant') && m.includes('empêche la baisse')), 'Message d\'immunité à la baisse affiché');
 }
 
-{
-  // Narvi immunisé contre la peur (flinch)
-  const narvi = createMon(1007, 10);
-  const foe = createMon(19, 10);
-  const b = new Battle({
-    player: { name: 'Dresseur', party: [narvi], bag: {} },
-    foe: { name: 'Adversaire', party: [foe], trainer: { cls: 'Gamin', name: 'Tim' } },
-  });
-  b.start();
-  // On force flinch sur Narvi
-  b.sides[0].v.flinch = true;
-  // Narvi utilise une attaque (par exemple Écume / Pistolet à O)
-  const moveIdx = 0;
-  const ev = b.playerAction({ type: 'move', idx: moveIdx });
-  const msgs = ev.filter((e) => e.t === 'msg').map((e) => e.text);
-  ok(!msgs.some((m) => m.includes('a peur ! Il ne peut pas attaquer')), 'Narvi n\'a pas peur grâce à Cœur Vaillant');
-}
+// La peur : Cœur Vaillant n'en protège pas, exprès (équilibrage) ; vérifié par tools/test-odyssee-regles.mjs.
 
 console.log('--- 4. Tests de combat : Cire Brûlante (Mèchelet) ---');
 {

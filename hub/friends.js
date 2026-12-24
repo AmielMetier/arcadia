@@ -16,7 +16,7 @@
   const KEY_K = storeKey('hub_fkey'), LIST_K = storeKey('hub_friends');
   const FID_RE = /^[A-Z2-9]{8}$/;
   // en mode test entre onglets (?local), pas de serveur : les amis ne sont disponibles qu'avec ?ws=
-  const OFFLINE = DDNet.LOCAL_TEST && !QS.has('ws');
+  const OFFLINE = DDNet.LOCAL_TEST && !DDNet.WS_TEST;
 
   let key = DDProfile.get(KEY_K, null);
   if (typeof key !== 'string' || key.length < 16) {

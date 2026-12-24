@@ -1,201 +1,155 @@
-// CRS vs Manifs — tests du moteur (sans DOM) : node tools/test-cordon.mjs
-import { Sim, DT, MAP, VAN, CK, CS, INTRO_T, formSlots, waveMix, shopCost, SHOP_KEYS } from '../cordon/engine/sim.js';
+// CRS vs Manifs — tests du moteur (sans DOM) : node tools/test-cordon.mjs [graines par config]
+import { Sim, DT, CS, PF, INTRO_T, TITLE_T, landing, comboMult } from '../cordon/engine/sim.js';
+import { MAP, VAN, CK, KINDS, MISSIONS, QUARTIERS, PERKS, PERK_KEYS, formSlots, mixOf } from '../cordon/engine/missions.js';
+import { decode } from '../cordon/engine/etat.js';
 import { makeBot, botInput } from '../cordon/engine/bots.js';
 
 let fails = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fails++; console.log('  ✗ ' + msg); } };
 const section = (t) => console.log('— ' + t);
-const run = (sim, sec, bots = []) => { for (let i = 0; i < Math.round(sec / DT); i++) { for (const b of bots) sim.setInput(b.p.id, botInput(sim, b, DT)); sim.step(DT); } };
-const calm = (sim) => { sim.ph = 'wave'; sim.pt = 0; sim.toSpawn = { pac: 0, cas: 0, dur: 1, t: 0, total: 0, done: 0 }; };
-const IN = { mx: 0, mz: 0, ay: Math.PI, sc: 0, bc: 0, ec: 0, gc: 0, cc: 0 };
+const run = (s, sec, bots = []) => { for (let i = 0; i < Math.round(sec / DT); i++) { for (const b of bots) s.setInput(b.p.id, botInput(s, b, DT)); s.step(DT); } };
+// une vague vide : le terrain est à nous
+const arena = (np = 1, seed = 5) => {
+  const s = new Sim({ seed }); for (let i = 1; i <= np; i++) s.addPlayer({ id: i, name: 'J' + i, color: '#f00' });
+  s.start(); s.startWave(); s.queue = []; s.crowd = []; s.wt = 0; s.drainEvents();
+  s.judge = () => {}; s.agents = []; const p = s.players.get(1); p.x = 0; p.z = 0; return { s, p };
+};
+const IN = { mx: 0, mz: 0, ay: Math.PI, ad: 9, sc: 0, dc: 0, ec: 0, gc: 0, cc: 0, form: 0, hold: false };
+const press = (s, o) => { s.setInput(1, { ...IN, ...s.last, ...o }); s.last = { ...s.last, ...o }; s.step(DT); };
+const first = (s) => { s.last = {}; s.setInput(1, IN); s.step(DT); };
+const still = (c) => Object.assign(c, { sp: 0, cd: 99, mt: 99, pat: 99 });
 
-section('formations');
-for (let f = 0; f < 4; f++) for (const k of [1, 4, 8]) { const s = formSlots(f, k); ok(s.length === k && s.every(([a, b]) => Number.isFinite(a) && Number.isFinite(b)), `formation ${f} × ${k}`); }
-ok(waveMix(1, 1).cas >= 1 && waveMix(5, 4).pac > waveMix(1, 1).pac, 'les vagues grossissent');
+section('données');
+ok(MISSIONS.length === 9 && [2, 5, 8].every((i) => MISSIONS[i].boss), 'neuf missions, un boss toutes les trois');
+ok(MISSIONS.every((m) => QUARTIERS[m.q] && m.titre && m.but && m.astuce), 'chaque mission a son quartier et ses textes');
+for (let f = 0; f < 3; f++) for (const k of [1, 4, 9]) ok(formSlots(f, k).length === k && formSlots(f, k).flat().every(Number.isFinite), `formation ${f} × ${k}`);
+ok(mixOf(5, 4).length > mixOf(5, 1).length && mixOf(14, 1).length > mixOf(5, 1).length, 'plus de monde à plusieurs, et au deuxième tour');
+ok(QUARTIERS.every((q) => q.obs.every((o) => Math.hypot(o.x - VAN.x, o.z - VAN.z) > o.r + VAN.r + 1.5)), 'rien ne bouche le fourgon');
 
-section('départ et vague 1');
+section('coup de bouclier');
 {
-  const sim = new Sim({ seed: 7 });
-  const p = sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
-  ok(sim.agents.length === 4, '4 agents au départ');
-  sim.start(); run(sim, 3.2);
-  ok(sim.ph === 'wave' && sim.wave === 1, 'la vague 1 démarre');
-  run(sim, 5);
-  ok(sim.crowd.length > 0, 'la foule arrive');
-  ok(sim.agents.every((a) => Math.hypot(a.x - p.x, a.z - p.z) < 4), 'les agents suivent leur chef');
+  const { s, p } = arena(); first(s);
+  const c = still(s.addCrowd(CK.PAC, 0, -1.6)); press(s, { sc: 1 }); run(s, 0.5);
+  ok(c.z < -2.6 && s.pat === 100 && p.combo === 1, 'le pacifiste recule, le préfet ne dit rien, la série commence');
+  s.crowd = []; const b = still(s.addCrowd(CK.CAS, 0, -1.5)); let k = 1;
+  for (let i = 0; i < 3; i++) { b.x = p.x; b.z = p.z - 1.5; b.y = 0; press(s, { sc: ++k }); run(s, 0.5); }
+  ok(b.st === CS.DOWN && p.kos === 1, 'trois coups et le casseur est par terre');
 }
-
-section('cinématique');
+section('attraper et lancer');
 {
-  const sim = new Sim({ seed: 7 });
-  sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
-  sim.start({ intro: true });
-  ok(sim.ph === 'intro' && sim.pt === INTRO_T, 'la partie commence par la cinématique');
-  run(sim, INTRO_T - 1);
-  ok(sim.ph === 'intro' && sim.crowd.length === 0, 'personne ne bouge pendant la cinématique');
-  run(sim, 1.2);
-  ok(sim.ph === 'count', 'puis le décompte');
-  const s2 = new Sim({ seed: 7 }); s2.addPlayer({ id: 1, name: 'A', color: '#f00' }); s2.start({ intro: true }); run(s2, 2);
-  s2.skipIntro();
-  ok(s2.ph === 'count' && s2.drainEvents().some((e) => e.e === 'skip'), 'on peut la passer');
+  const { s, p } = arena(); p.x = -1; p.z = 1; first(s);
+  const c = s.addCrowd(CK.CAS, -0.5, 0); c.st = CS.DOWN; c.t = 9;
+  press(s, { ec: 1 }); ok(p.carry === c.id && c.st === CS.HELD, 'on attrape le casseur');
+  const yaw = Math.atan2(VAN.x - p.x, VAN.z - p.z), d = Math.hypot(VAN.x - p.x, VAN.z - p.z);
+  ok(landing(p, yaw, d + 1.5).van && !landing(p, 0, 5).van, 'viser à peu près le fourgon suffit');
+  press(s, { ec: 2, ay: yaw, ad: d }); ok(p.carry < 0 && c.thrown, 'on le lance'); run(s, 1.6);
+  ok(p.arrests === 1 && s.stats.far === 1 && !s.crowd.includes(c) && p.score >= 250, 'panier à trois points');
+  const v = s.addCrowd(CK.PAC, p.x, p.z - 1); v.st = CS.DOWN; v.t = 9; press(s, { ec: 3 }); press(s, { ec: 4 }); run(s, 1.6);
+  ok(p.bavures === 1 && s.pat < 100 && p.arrests === 1, 'un pacifiste au fourgon : bavure');
+  s.crowd = []; const h = s.addCrowd(CK.CAS, p.x, p.z - 1); h.st = CS.DOWN; h.t = 9; const q = [-1, 0, 1, 2].map((i) => still(s.addCrowd(CK.PAC, i * 0.9, -9)));
+  p.x = 0; p.z = 0; h.x = 0; h.z = -1; press(s, { ec: 5, ay: Math.PI, ad: 9 }); press(s, { ec: 6 }); run(s, 1.2);
+  ok(q.filter((o) => o.st === CS.DOWN || o.y > 0).length >= 3, 'lancé dans le tas, il fait un strike');
 }
-
-section('poussée, matraque, interpellation');
+section('percée');
 {
-  const sim = new Sim({ seed: 3 });
-  const p = sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
-  calm(sim); sim.agents = [];
-  p.x = 0; p.z = 0; p.yaw = Math.PI;
-  const pac = sim.addCrowd(CK.PAC, 0, -1.2);
-  sim.setInput(1, IN); sim.step(DT);
-  sim.setInput(1, { ...IN, sc: 1 }); sim.step(DT);
-  run(sim, 0.3);
-  ok(pac.z < -1.8, 'la poussée fait reculer');
-  ok(sim.tension === 0, 'pousser un pacifique ne fâche personne');
-  pac.x = 0; pac.z = -1; pac.st = CS.WALK; p.batonCd = 0;
-  sim.setInput(1, { ...IN, sc: 1, bc: 1 }); sim.step(DT);
-  ok(p.bavures === 1 && sim.tension >= 6, 'matraquer un pacifique est une bavure');
-  sim.crowd = []; sim.tension = 0;
-  const cas = sim.addCrowd(CK.CAS, 0, -1.1);
-  let bc = 1; run(sim, 0.6);
-  for (let k = 0; k < 3; k++) { cas.x = 0; cas.z = -1.1; if (cas.st !== CS.DOWN) cas.st = CS.WALK; sim.setInput(1, { ...IN, sc: 1, bc: ++bc }); sim.step(DT); run(sim, 0.6); }
-  ok(cas.st === CS.DOWN, 'trois coups mettent un casseur à terre');
-  p.x = cas.x; p.z = cas.z + 0.8;
-  sim.setInput(1, { ...IN, sc: 1, bc, ec: 1 }); sim.step(DT);
-  ok(p.carry === cas.id && cas.st === CS.CARRIED, 'E interpelle');
-  p.x = VAN.x + VAN.w / 2 + 0.8; p.z = VAN.z;
-  const cr = sim.credits;
-  sim.setInput(1, { ...IN, sc: 1, bc, ec: 2 }); sim.step(DT);
-  ok(p.arrests === 1 && sim.credits === cr + 30 && !sim.crowd.includes(cas), 'E au fourgon : interpellation comptée');
+  const { s, p } = arena(); first(s);
+  const l = [0, 1, 2, 3, 4].map((i) => still(s.addCrowd(CK.PAC, (i % 2) * 0.5, -1.5 - i * 0.6)));
+  press(s, { dc: 1, mz: -1 }); run(s, 0.12);
+  ok(p.z < -1 && p.inv > 0, 'on fonce, et rien ne nous arrête');
+  let air = false; for (let i = 0; i < 30; i++) { s.step(DT); if (l.some((c) => c.y > 0.4)) air = true; }
+  ok(air && s.drainEvents().some((e) => e.e === 'pts' && e.label === 'STRIKE'), 'les manifestants décollent, strike à cinq');
+  const z = p.z; press(s, { dc: 2, mz: -1 }); ok(p.dashT <= 0 && Math.abs(p.z - z) < 0.3, 'pas deux percées de suite');
 }
-
-section('camion à eau');
+section('Mamie, costaud, meneur, trottinette');
 {
-  const sim = new Sim({ seed: 4 });
-  const p = sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
-  calm(sim);
-  p.x = sim.truck.x - 2.5; p.z = sim.truck.z;
-  const inp = { ...IN, ay: undefined };
-  sim.setInput(1, inp); sim.step(DT);
-  sim.setInput(1, { ...inp, ec: 1 }); sim.step(DT);
-  ok(sim.truck.driver === 1, 'on monte dans le camion');
-  const z0 = sim.truck.z;
-  sim.setInput(1, { ...inp, ec: 1, mz: -1 }); run(sim, 2);
-  ok(sim.truck.z < z0 - 2, 'le camion avance');
-  const c = sim.addCrowd(CK.PAC, sim.truck.x, sim.truck.z - 7);
-  const cz = c.z;
-  sim.setInput(1, { ...inp, ec: 1, fire: true, ay: Math.PI }); run(sim, 0.8);
-  ok(c.z < cz - 0.8 && sim.truck.water < sim.waterCap(), 'la lance repousse et vide la citerne');
-  sim.setInput(1, { ...inp, ec: 2 }); sim.step(DT);
-  ok(sim.truck.driver == null, 'on redescend');
+  let { s, p } = arena(); first(s);
+  s.addCrowd(CK.MAMIE, 0, -1.4); press(s, { sc: 1 }); ok(p.stun > 0 && p.bavures === 1 && s.pat < 100, 'on ne touche pas à Mamie : coup de sac');
+  ({ s, p } = arena()); first(s);
+  const b = s.addCrowd(CK.BRUTE, 0, -7); b.cd = 0; let tell = false, rush = false, dizzy = false; p.x = 0;
+  for (let i = 0; i < 60 * 5; i++) { if (rush) p.x = 6; s.step(DT); tell ||= b.st === CS.TELL; rush ||= b.st === CS.RUSH; dizzy ||= b.st === CS.DIZZY; }
+  ok(tell && rush && dizzy, 'le costaud prévient, fonce, et finit sonné');
+  ({ s, p } = arena()); first(s);
+  const m = still(s.addCrowd(CK.MEGA, 0, -1.4)); m.hp = 1; const f = [2, 3, 4].map((x) => still(s.addCrowd(CK.PAC, x, -3))); press(s, { sc: 1 });
+  ok(f.every((c) => c.st === CS.LEAVE), 'sans meneur, les autres rentrent chez eux');
 }
-
-section('grenade, cailloux, percée');
+section('fumigène, bananes, foin, tarte, chien');
 {
-  const sim = new Sim({ seed: 5 });
-  const p = sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
-  calm(sim);
-  p.x = 0; p.z = 0;
-  const cs = [0, 1, 2].map((k) => sim.addCrowd(CK.PAC, k - 1, -7));
-  sim.setInput(1, IN); sim.step(DT);
-  sim.setInput(1, { ...IN, gc: 1, ad: 7 }); run(sim, 1.2);
-  ok(p.gasN === 1 && sim.gas.length === 1, 'la grenade part');
-  ok(cs.some((c) => c.st === CS.FLEE || c.st === CS.LEAVE), 'la fumée fait reculer');
-  sim.crowd = [];
-  const a = sim.agents[0];
-  const cas = sim.addCrowd(CK.CAS, 0, -10);
-  a.x = 0; a.z = -2; a.vx = a.vz = 0; a.yaw = 0; // dos tourné à la foule
-  sim.throwStone(cas, a);
-  let downEv = false;
-  for (let i = 0; i < 120; i++) { sim.agents.forEach((q) => { q.yaw = 0; }); if (a.stun <= 0) { a.x = 0; a.z = -2; } cas.x = 0; cas.z = -10; cas.vx = cas.vz = 0; sim.step(DT); if (sim.drainEvents().some((e) => e.e === 'agentDown')) downEv = true; }
-  ok(downEv, 'un caillou dans le dos fait tomber un agent');
-  sim.crowd = []; sim.tension = 0;
-  Object.assign(sim.addCrowd(CK.CAS, 3, MAP.GATE_Z - 0.2), { vz: 3, mode: 1, modeT: 9 });
-  run(sim, 0.3);
-  ok(sim.tension >= 7 && sim.stats.breaches >= 1, `une percée fait monter la tension (${sim.tension}, ${sim.stats.breaches})`);
+  let { s, p } = arena(); first(s);
+  const c = still(s.addCrowd(CK.PAC, 0, -7)); c.sp = 2; press(s, { gc: 1, ad: 7 }); run(s, 1.4); ok(p.gasN === 1 && c.z < -7.4, 'la fumée fait reculer');
+  ({ s, p } = arena()); p.perks.banane = 1; first(s); press(s, { dc: 1, mz: -1 }); run(s, 0.4); ok(s.bananas.length >= 2, 'la percée sème des peaux');
+  const g = s.addCrowd(CK.PAC, s.bananas[0].x, s.bananas[0].z); s.step(DT); ok(g.y > 0, 'et ça glisse');
+  ({ s, p } = arena()); first(s); s.bales.push({ id: 900, x: 0, z: -2, vx: 0, vz: 0, roll: 0, by: null, life: 20 }); const h = still(s.addCrowd(CK.CAS, 0, -7)); press(s, { sc: 1 }); run(s, 0.8); ok(h.hp < 3, 'la botte de foin roule sur le casseur');
+  ({ s, p } = arena()); p.perks.tarte = 2; first(s); const t = still(s.addCrowd(CK.CAS, 0, -7)); press(s, { sc: 1 }); run(s, 0.5); press(s, { sc: 2 }); run(s, 0.8); ok(t.hp < 3, 'la tarte arrive à destination');
+  ({ s, p } = arena()); p.perks.chien = 1; s.fitAgents(); s.agents = []; first(s); const k = s.addCrowd(CK.CAS, 3, -4); k.st = CS.DOWN; k.t = 20; run(s, 9); ok(p.arrests === 1, 'Rex rapporte le casseur');
 }
-
-section('chef IA (numéro négatif)');
+section('camion');
 {
-  const sim = new Sim({ seed: 2 });
-  sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
-  const b = makeBot(sim, sim.addPlayer({ id: -1, name: 'IA', color: '#0f0' }));
-  sim.start(); run(sim, 4, [b]);
-  ok(sim.truck.driver == null && Math.hypot(b.p.x - sim.truck.x, b.p.z - sim.truck.z) > 2, 'le chef IA ne se confond pas avec le conducteur du camion');
+  const { s, p } = arena(); first(s); p.x = s.truck.x - 2.8; p.z = s.truck.z; press(s, { ec: 1 }); ok(s.truck.driver === 1, 'on monte');
+  const z = s.truck.z; press(s, { mz: -1 }); run(s, 1.5); ok(s.truck.z < z - 3, 'il avance');
+  const c = still(s.addCrowd(CK.PAC, s.truck.x, s.truck.z - 6)), cz = c.z; press(s, { mz: 0, fire: true }); run(s, 0.8); ok(c.z < cz - 1 && s.truck.water < 100, 'la lance repousse');
+  press(s, { ec: 2, fire: false }); ok(s.truck.driver == null && Math.hypot(p.x - s.truck.x, p.z - s.truck.z) > 1.5, 'on descend à côté');
 }
-
-section('vols planés et slogans');
+section('boss');
+for (const [w, k] of [[3, 'tracteur'], [6, 'sono'], [9, 'canard']]) {
+  const s = new Sim({ seed: 3 }); const p = s.addPlayer({ id: 1, name: 'A', color: '#f00' }); s.start({ at: w }); s.startWave(); s.queue = [];
+  const seen = new Set(); p.inv = 1e9;
+  for (let i = 0; i < 60 * 30; i++) { s.pat = 100; s.step(DT); if (s.boss) seen.add(s.boss.st); }
+  ok(s.boss.k === k && seen.has('tell') && seen.has('stuck') && Number.isFinite(s.boss.x + s.boss.z), `${k} : il prévient avant, il est vulnérable après (${[...seen].join(', ')})`);
+  while (s.boss && s.boss.hp > 0) s.hurtBoss(5, p); for (let i = 0; i < 60 && s.ph === 'wave'; i++) run(s, 1);
+  ok(s.ph !== 'wave', `${k} vaincu, la mission se termine`);
+}
+section('objectifs');
 {
-  const sim = new Sim({ seed: 12 });
-  const p = sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
-  calm(sim);
-  p.x = 0; p.z = 0;
-  const c = sim.addCrowd(CK.PAC, 0, -1.5);
-  const a = sim.agents[0]; a.x = 0; a.z = -0.6; a.rush = 0.5; a.rx = 0; a.rz = -1; a.yaw = Math.PI;
-  sim.agents = [a];
-  let flew = false, landed = false;
-  for (let i = 0; i < 120; i++) { sim.step(DT); if (c.y > 0.5) flew = true; for (const e of sim.drainEvents()) if (e.e === 'plop') landed = true; }
-  ok(flew && landed && c.y === 0, 'une charge fait voler le manifestant, qui retombe');
-  const s2 = new Sim({ seed: 13 });
-  s2.addPlayer({ id: 1, name: 'A', color: '#f00' });
-  calm(s2);
-  for (let k = 0; k < 6; k++) s2.addCrowd(CK.PAC, k - 3, 0);
-  s2.addCrowd(CK.CAS, 5, -2);
-  const evs = [];
-  for (let i = 0; i < 60 * 12; i++) { s2.step(DT); evs.push(...s2.drainEvents()); }
-  ok(evs.some((e) => e.e === 'chant' && Number.isInteger(e.s)), 'la foule scande');
-  ok(evs.some((e) => e.e === 'taunt'), 'les casseurs provoquent');
-  ok(JSON.stringify(s2.snapshot()).length > 0 && s2.snapshot().C.length % 4 === 0, 'la hauteur part dans l\'instantané');
+  let s = new Sim({ seed: 4 }); s.addPlayer({ id: 1, name: 'A', color: '#f00' }); s.start({ at: 4 }); s.startWave(); s.players.get(1).x = -14; s.agents = []; run(s, 45);
+  ok(s.obj.k === 'vol' && s.obj.stock < 10 && s.stats.breaches >= 0, 'sans personne, les croissants partent');
+  s = new Sim({ seed: 4 }); s.addPlayer({ id: 1, name: 'A', color: '#f00' }); s.start({ at: 8 }); s.startWave(); s.queue = []; s.spawn = () => {}; run(s, 32);
+  ok(s.obj.done, 'la voie est libre : le ministre passe');
 }
-
-section('boutique');
+section('déroulé, améliorations');
 {
-  const sim = new Sim({ seed: 6 });
-  sim.addPlayer({ id: 1, name: 'A', color: '#f00' }); sim.addPlayer({ id: 2, name: 'B', color: '#00f' });
-  sim.ph = 'break'; sim.credits = 1000;
-  ok(sim.buy(1, 'agent') && sim.agents.length === 10, 'un agent de plus par section');
-  ok(sim.buy(2, 'casque') && sim.lv.casque === 1, 'casques');
-  sim.tension = 50; ok(sim.buy(1, 'renfort') && sim.tension === 25, 'médiateurs');
-  sim.credits = 0; ok(!sim.buy(1, 'lacry'), 'pas de crédit, pas d\'achat');
-  ok(SHOP_KEYS.every((k) => shopCost(sim, k) != null), 'chaque article a un prix');
-  sim.ph = 'wave'; sim.credits = 999; ok(!sim.buy(1, 'lacry'), 'pas d\'achat pendant la vague');
+  const s = new Sim({ seed: 9 }); s.addPlayer({ id: 1, name: 'A', color: '#f00' }); s.addPlayer({ id: 2, name: 'B', color: '#00f' });
+  s.start({ intro: true }); run(s, INTRO_T - 1); ok(s.ph === 'intro', 'cinématique'); s.skipIntro(); ok(s.ph === 'title' && s.wave === 1, 'on peut la passer');
+  run(s, TITLE_T + 0.1); ok(s.ph === 'wave', 'la mission commence'); s.endWave(); ok(s.ph === 'break', 'puis le choix');
+  const p = s.players.get(1); ok(p.offer.length === 3 && new Set(p.offer).size === 3 && !s.choose(1, 'nimporte'), 'trois améliorations différentes, et pas une autre');
+  ok(s.choose(1, p.offer[0]) && !s.choose(1, p.offer[1]), 'une seule par pause'); s.choose(2, s.players.get(2).offer[0]); run(s, 2); ok(s.ph === 'title' && s.wave === 2, 'tout le monde a choisi : on enchaîne');
+  for (const k of PERK_KEYS) { p.perks[k] = PERKS[k].max; } ok(s.makeOffer(p).length <= 1, 'une amélioration au maximum ne revient plus');
+  s.start({ at: 9 }); s.wave = 9; s.endWave(); ok(s.ph === 'over' && s.win, 'neuf missions : victoire');
+  ok(comboMult(0) === 1 && comboMult(999) === 5, 'multiplicateur de 1 à 5');
 }
-
 section('instantané et reprise');
 {
-  const sim = new Sim({ seed: 8 });
-  const p = sim.addPlayer({ id: 1, name: 'A', color: '#f00' });
-  const bots = [makeBot(sim, p)];
-  sim.start(); run(sim, 15, bots);
-  const json = JSON.stringify(sim.snapshot());
-  ok(json.length < 8000, `instantané compact (${json.length} octets, ${sim.crowd.length} manifestants)`);
-  const copy = Sim.restore(JSON.parse(JSON.stringify(sim.dump())));
-  ok(copy.crowd.length === sim.crowd.length && copy.agents.length === sim.agents.length && copy.wave === sim.wave, 'dump / restore');
-  run(copy, 2);
-  ok(copy.t > sim.t, 'la copie repart');
-}
-
-section('parties entre bots');
-for (const np of [1, 2, 4]) {
-  const sim = new Sim({ seed: 100 + np });
-  const bots = [];
-  for (let i = 0; i < np; i++) bots.push(makeBot(sim, sim.addPlayer({ id: i + 1, name: 'B' + i, color: '#888' }), 'expert'));
-  sim.start();
-  let t = 0, maxCrowd = 0, cost = 0;
-  while (sim.ph !== 'over' && t < 900) {
-    if (sim.ph === 'break') { for (const k of ['agent', 'bouclier', 'casque', 'lacry', 'renfort']) sim.buy(1, k); for (const b of bots) sim.setReady(b.p.id, true); }
-    const t0 = performance.now();
-    run(sim, 1, bots);
-    cost = Math.max(cost, (performance.now() - t0) / 60);
-    maxCrowd = Math.max(maxCrowd, sim.crowd.length);
-    t++;
-    if (sim.crowd.concat(sim.agents).some((o) => !Number.isFinite(o.x) || !Number.isFinite(o.z))) { ok(false, 'position non finie'); break; }
+  const s = new Sim({ seed: 8 }); const bots = [1, 2, 3].map((i) => makeBot(s, s.addPlayer({ id: i === 3 ? -1 : i, name: 'B' + i, color: '#888888' })));
+  s.start({ at: 5 }); let big = 0, bad = 0;
+  for (let i = 0; i < 40; i++) {
+    run(s, 1, bots); const a = JSON.stringify(s.snapshot()); big = Math.max(big, a.length); const v = decode(JSON.parse(a), JSON.parse(a), 0, 1);
+    for (const c of v.crowd) { const o = s.crowd.find((q) => q.id === c.id); if (!o || o.k !== c.k || o.st !== c.st || Math.abs(o.x - c.x) > 0.06 || Math.abs(Math.max(0, o.y) - c.y) > 0.06) bad++; }
+    if (v.me.id !== 1 || v.agents.length !== s.agents.length) bad++;
   }
-  const s = sim.stats;
-  console.log(`  ${np} bot(s) : vague ${sim.wave} en ${t} s, ${s.arrests} interpellations, ${s.breaches} percées, ${s.dispersed} dispersés, ${s.bavures} bavures, foule max ${maxCrowd}, pas max ${cost.toFixed(2)} ms`);
-  ok(sim.wave >= 2, `${np} bot(s) passent la première vague`);
-  ok(cost < 8, 'un pas de simulation reste léger');
+  ok(!bad, 'ce qui est décodé est ce qui a été envoyé'); ok(big < 7000, `instantané compact (${big} octets au plus)`);
+  const c = Sim.restore(JSON.parse(JSON.stringify(s.dump()))); ok(c.crowd.length === s.crowd.length && c.wave === s.wave && c.players.size === 3, 'reprise par un nouvel hôte');
+  const nb = [...c.players.values()].map((p) => makeBot(c, p)); run(c, 20, nb); ok(c.t > s.t + 19, 'et la partie continue');
+  c.removePlayer(1); run(c, 2, nb.slice(1)); ok(c.players.size === 2 && c.agents.every((a) => a.owner !== 1), 'un joueur part, sa section aussi');
 }
 
+section('campagnes entières entre bots');
+const SEEDS = +process.argv[2] || 2;
+for (const [np, level] of [[1, 'normal'], [2, 'normal'], [4, 'normal'], [1, 'facile'], [2, 'expert']]) {
+  const res = []; let cost = 0, steps = 0, stuck = 0;
+  for (let q = 0; q < SEEDS; q++) {
+    const s = new Sim({ seed: 100 + q * 31 + np, level }); const bots = [];
+    for (let i = 0; i < np; i++) bots.push(makeBot(s, s.addPlayer({ id: i + 1, name: 'B', color: '#888888' }), 'normal'));
+    s.start(); let t = 0; const dur = []; let w = 0, t0 = 0;
+    while (s.ph !== 'over' && t < 1500) {
+      if (s.ph === 'break') for (const b of bots) s.choose(b.p.id, b.p.offer[0]);
+      const a = performance.now(); run(s, 1, bots); cost += performance.now() - a; steps += 60; t++;
+      if (s.wave !== w) { if (w) dur.push(t - t0); t0 = t; w = s.wave; }
+      if (t - t0 > 220) { stuck++; console.log('    bloqué', s.wave, s.ph, s.queue.length, s.crowd.slice(0, 4).map((c) => [c.k, c.st, c.x | 0, c.z | 0, c.pat | 0]), s.boss && [s.boss.st, s.boss.hp], s.obj); break; }
+      if (s.crowd.concat(s.agents, [...s.players.values()]).some((o) => !Number.isFinite(o.x + o.z))) { ok(false, 'position impossible'); break; }
+    }
+    res.push(`${s.win ? 'gagné' : 'mission ' + s.wave} en ${Math.round(t / 60)} min (${s.score} pts, ${s.stats.arrests} embarqués dont ${s.stats.far} de loin, ${s.stats.breaches} percées ; ${dur.join('/')} s)`);
+  }
+  console.log(`  ${np} chef(s), ${level} : ${res.join(' · ')} · pas moyen ${(cost / steps).toFixed(3)} ms`);
+  ok(!stuck, 'aucune mission ne reste bloquée'); ok(cost / steps < 3, 'un pas reste léger');
+}
 console.log(fails ? `${fails} échec(s) sur ${n}` : `ok : ${n} vérifications`);
 process.exit(fails ? 1 : 0);

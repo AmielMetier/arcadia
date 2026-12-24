@@ -1,220 +1,103 @@
-// CRS vs Manifs — interface par-dessus la 3D : jauge de tension, vague et crédits, barre de section (formations, ordre, charge, grenades),
-// noms des chefs, annonces, fil des événements, armurerie entre les vagues ; et les écrans (accueil, pause, fin) en HTML.
-import { FORMS, SHOP, SHOP_KEYS, PF, shopCost } from '../engine/sim.js';
+// CRS vs Manifs — l'interface : patience du préfet (il téléphone), mission et boss, points et série, capacités, équipiers,
+// bulles et onomatopées posées dans le décor, carton de mission, choix d'une amélioration ; et les écrans en HTML.
+import { PF, comboMult } from '../engine/sim.js';
+import { PERKS, QUARTIERS, MISSIONS, BOSSES, missionOf } from '../engine/missions.js';
+import { ICON, KEYMOUSE, prefet } from './icones.js';
+import { CONSEILS } from './textes.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const $ = (s) => document.querySelector(s);
-const FORM_ICON = ['▬', '▲', '●', '┃'];
-const FORM_NAME = ['Ligne', 'Coin', 'Cercle', 'Colonne'];
-const SHOP_ICON = { agent: '👮', casque: '⛑️', bouclier: '🛡️', lacry: '💨', citerne: '🚒', renfort: '🕊️' };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), $ = (s) => document.querySelector(s);
+const nb = (n) => Math.round(n).toLocaleString('fr-FR').replace(/\u202f/g, ' ');
+const el = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
+// n'écrit dans la page que ce qui a changé
+const put = (n, html) => { if (n._h !== html) { n._h = html; n.innerHTML = html; } };
 
 export class HUD {
   constructor(h) {
-    this.h = h; // { form(f), hold(b), buy(k), ready(b) }
-    this.root = $('#hud'); this.top = $('#top'); this.labels = $('#labels'); this.squad = $('#squadbar');
-    this.bannerEl = $('#banner'); this.feedEl = $('#feed'); this.promptEl = $('#prompt'); this.toastEl = $('#toast'); this.shopEl = $('#shop'); this.stickEl = $('#stick');
-    this.bubbleEl = $('#bubbles'); this.bubbles = new Map();
-    this.cineEl = $('#cine'); this.capEl = $('#cineCap'); this.capT = 0;
-    this.tags = new Map(); this.bannerT = 0; this.toastT = 0; this.sigTop = ''; this.sigSq = ''; this.sigShop = '';
-    this.squad.addEventListener('pointerdown', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      e.preventDefault(); e.stopPropagation();
-      if (b.dataset.f !== undefined) this.h.form(+b.dataset.f);
-      else if (b.dataset.o === 'hold') this.h.hold();
-    });
-    this.shopEl.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b || b.disabled) return;
-      if (b.dataset.k) this.h.buy(b.dataset.k); else if (b.id === 'btnReady') this.h.ready();
-    });
+    this.h = h; this.root = $('#hud'); this.world = $('#world'); this.tags = new Map(); this.bubbles = new Map(); this.pops = []; this.capT = this.toastT = this.sayT = 0; this.shown = 0; this.bump = 0;
+    $('#abil').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-o]'); if (b) { e.preventDefault(); e.stopPropagation(); this.h.hold(); } });
+    $('#perks').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) this.h.choose(b.dataset.k); });
   }
   show(on) { this.root.hidden = !on; }
-  banner(html, dur = 1.8, cls = '') {
-    const b = this.bannerEl; b.innerHTML = html; b.className = 'banner ' + cls; b.hidden = false;
-    void b.offsetWidth; b.classList.add('in'); this.bannerT = dur;
+  toast(msg, dur = 2.4) { const t = $('#toast'); t.textContent = msg; t.hidden = false; this.toastT = dur; }
+  // le préfet parle dans sa bulle
+  prefet(text, dur = 2.8) { const b = $('#phone'); b.textContent = text; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); this.sayT = dur; }
+  hurt() { const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+  // carton de mission ; moved : on change de quartier (volet noir)
+  title(n, q, moved) {
+    const m = missionOf(n), Q = QUARTIERS[q], c = $('#card');
+    c.className = 'card' + (moved ? ' wipe' : '') + (m.boss ? ' boss' : '');
+    c.innerHTML = `<div class="cw"><p class="where">${esc(Q.nom)}<i></i>${esc(Q.heure)}</p><h2>${esc(m.titre)}</h2><p class="goal">${esc(m.but)}</p><p class="tip">${esc(m.astuce)}</p><span class="num">${m.lap ? `Tour ${m.lap + 1}, ` : ''}mission ${m.i + 1} sur ${MISSIONS.length}</span></div>`;
+    c.hidden = false; void c.offsetWidth; c.classList.add('in'); clearTimeout(this.cT); this.cT = setTimeout(() => { c.classList.remove('in'); this.cT = setTimeout(() => { c.hidden = true; }, 350); }, 3000);
   }
-  toast(msg, dur = 2.5) { this.toastEl.textContent = msg; this.toastEl.hidden = false; this.toastT = dur; }
-  feed(html) {
-    const d = document.createElement('div'); d.className = 'fi'; d.innerHTML = html;
-    this.feedEl.prepend(d);
-    while (this.feedEl.children.length > 5) this.feedEl.lastChild.remove();
-    setTimeout(() => d.classList.add('out'), 4200); setTimeout(() => d.remove(), 5000);
-  }
+  bossCard(k) { const B = BOSSES[k], c = $('#card'); c.className = 'card boss name'; c.innerHTML = `<div class="cw"><h2>${esc(B.nom)}</h2><p class="goal">${esc(B.sous)}</p></div>`; c.hidden = false; void c.offsetWidth; c.classList.add('in'); clearTimeout(this.cT); this.cT = setTimeout(() => { c.classList.remove('in'); this.cT = setTimeout(() => { c.hidden = true; }, 350); }, 2100); }
+  big(text, cls = '', dur = 1.3) { const b = $('#big'); b.className = 'big ' + cls; b.textContent = text; b.hidden = false; void b.offsetWidth; b.classList.add('in'); clearTimeout(this.bT); this.bT = setTimeout(() => { b.hidden = true; }, dur * 1000); }
 
-  // bulle au-dessus d'un manifestant (key 'c<id>') ou d'un chef (key 'p<id>')
-  say(key, text, kind = '', dur = 2.2) {
+  // bulle au-dessus de quelqu'un : 'c<n°>' dans la foule, 'p<n°>' un chef, 'b' le boss
+  say(key, text, kind = '', dur = 2) {
     let b = this.bubbles.get(key);
-    if (!b) {
-      if (this.bubbles.size >= 9) { const [k0, b0] = this.bubbles.entries().next().value; b0.el.remove(); this.bubbles.delete(k0); }
-      b = { el: document.createElement('div') }; this.bubbleEl.appendChild(b.el); this.bubbles.set(key, b);
-    }
-    b.el.className = 'bub ' + kind; b.el.textContent = text; b.t = dur; b.el.style.opacity = '';
+    if (!b) { if (this.bubbles.size >= 6) { const [k, o] = this.bubbles.entries().next().value; o.el.remove(); this.bubbles.delete(k); } b = { el: el('') }; this.world.append(b.el); this.bubbles.set(key, b); }
+    b.el.className = 'bub ' + kind; b.el.textContent = text; b.t = dur; b.a = 0;
   }
-  // onomatopée de bande dessinée posée dans le décor (x, y, z), qui grossit puis s'envole
-  pop(x, y, z, text, cls = '') {
-    if (!this.pops) this.pops = [];
-    if (this.pops.length > 14) { const o = this.pops.shift(); o.el.remove(); }
-    const el = document.createElement('div'); el.className = 'pow ' + cls; el.textContent = text;
-    el.style.setProperty('--r', ((Math.random() - 0.5) * 24).toFixed(0) + 'deg');
-    this.bubbleEl.appendChild(el);
-    this.pops.push({ el, x, y, z, t: 0 });
-  }
-  drawBubbles(v, dt, toScreen) {
-    if (this.pops) this.pops = this.pops.filter((o) => {
-      o.t += dt; if (o.t > 0.9) { o.el.remove(); return false; }
-      const s = toScreen(o.x, o.y + o.t * 1.2, o.z), k = o.t < 0.12 ? 0.4 + o.t / 0.12 * 0.8 : 1.2 - (o.t - 0.12) * 0.25;
-      o.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -50%) rotate(var(--r)) scale(${k.toFixed(2)})`;
-      o.el.style.opacity = o.t > 0.6 ? String(1 - (o.t - 0.6) / 0.3) : '1';
-      return true;
-    });
-    for (const [key, b] of this.bubbles) {
-      b.t -= dt;
-      const id = +key.slice(1), o = key[0] === 'c' ? v.crowd.find((c) => c.id === id) : v.players.find((p) => p.id === id);
-      if (b.t <= 0 || !o) { b.el.remove(); this.bubbles.delete(key); continue; }
-      const s = toScreen(o.x, (o.y || 0) + (key[0] === 'p' && o.fl & PF.TRUCK ? 5 : 2.9), o.z);
-      b.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%) scale(${b.t < 0.25 ? b.t / 0.25 : 1})`;
-      b.el.hidden = s.behind;
-    }
+  pop(x, y, z, text, cls = '') { if (this.pops.length > 16) this.pops.shift().el.remove(); const n = el('pow ' + cls); n.textContent = text; this.world.append(n); this.pops.push({ el: n, x, y, z, t: 0, r: (Math.random() - 0.5) * 16, d: /pts/.test(cls) ? 1.1 : 0.7 }); }
+  drawWorld(v, dt, at) {
+    this.pops = this.pops.filter((o) => { o.t += dt; if (o.t > o.d) { o.el.remove(); return false; } const s = at(o.x, o.y + o.t * 1.4, o.z), k = o.t < 0.09 ? 0.5 + o.t / 0.09 * 0.75 : Math.max(1, 1.25 - (o.t - 0.09) * 2.4); o.el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-50%) rotate(${o.r.toFixed(1)}deg) scale(${k.toFixed(2)})`; o.el.style.opacity = Math.min(1, (o.d - o.t) * 5).toFixed(2); return true; });
+    for (const [key, b] of this.bubbles) { b.t -= dt; b.a += dt; const id = +key.slice(1), o = key === 'b' ? v.boss : key[0] === 'c' ? v.crowd.find((c) => c.id === id) : v.players.find((p) => p.id === id); if (b.t <= 0 || !o) { b.el.remove(); this.bubbles.delete(key); continue; } const s = at(o.x, (o.y || 0) + (key === 'b' ? 6.6 : key[0] === 'p' && o.fl & PF.TRUCK ? 4.8 : 2.75), o.z), k = Math.min(1, b.a * 9, b.t * 7); b.el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%) scale(${k.toFixed(2)})`; }
+    const seen = new Set(); for (const p of v.players) { if (p.me) continue; seen.add(p.id); let t = this.tags.get(p.id); if (!t) { t = el('tag'); this.world.append(t); this.tags.set(p.id, t); } put(t, esc(p.name)); t.style.setProperty('--c', p.color); const s = at(p.x, p.fl & PF.TRUCK ? 4.4 : 2.5, p.z); t.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`; } for (const [id, t] of this.tags) if (!seen.has(id)) { t.remove(); this.tags.delete(id); }
   }
 
-  // cinématique : bandes noires, sous-titres (who : qui parle ; radio : grésille)
-  cine(on) { this.cineEl.hidden = !on; document.body.classList.toggle('intro', !!on); if (!on) { this.capEl.innerHTML = ''; this.capT = 0; } }
-  caption(who, text, radio = false, dur = 2.2) { this.capEl.className = 'cap' + (radio ? ' radio' : ''); this.capEl.innerHTML = `<b>${esc(who)}</b>${esc(text)}`; this.capT = dur; }
+  cine(on) { $('#cine').hidden = !on; document.body.classList.toggle('intro', !!on); if (!on) $('#cineCap').innerHTML = ''; }
+  caption(who, text, radio = false, dur = 2.2) { const c = $('#cineCap'); c.className = 'cap' + (radio ? ' radio' : ''); c.innerHTML = `<b>${esc(who)}</b>${esc(text)}`; this.capT = dur; }
 
-  update(v, dt, { toScreen, input, myId, mine }) {
-    if ((this.capT -= dt) <= 0 && this.capEl.innerHTML) this.capEl.innerHTML = '';
-    this.drawBubbles(v, dt, toScreen);
-    if ((this.bannerT -= dt) <= 0 && !this.bannerEl.hidden) { this.bannerEl.classList.remove('in'); if (this.bannerT < -0.4) this.bannerEl.hidden = true; }
-    if ((this.toastT -= dt) <= 0) this.toastEl.hidden = true;
-    const me = v.me;
-    // haut : tension, vague, crédits
-    const ten = Math.round(v.ten), hot = ten >= 75 ? 'hot' : ten >= 45 ? 'warm' : '';
-    const ph = v.ph === 'break' ? `<span class="ph">Armurerie · ${Math.ceil(v.pt)} s</span>` : v.ph === 'wave' ? `<span class="ph">${v.left} manifestant${v.left > 1 ? 's' : ''}</span>` : '';
-    const sigTop = `${ten}|${v.w}|${v.cr}|${ph}`;
-    if (sigTop !== this.sigTop) {
-      this.sigTop = sigTop;
-      this.top.innerHTML = `<div class="ten ${hot}"><b>Tension</b><span class="bar"><i style="width:${ten}%"></i></span><em>${ten}%</em></div>
-        <div class="wv"><b>Vague ${Math.max(1, v.w)}</b>${ph}</div><div class="cr" title="Crédits de l'armurerie">💶 <b>${v.cr}</b></div>`;
-    }
-    // barre de section
+  update(v, dt, { at, input, hints }) {
+    if ((this.capT -= dt) <= 0 && this.capT > -1) $('#cineCap').innerHTML = ''; if ((this.toastT -= dt) <= 0) $('#toast').hidden = true; if ((this.sayT -= dt) <= 0) $('#phone').classList.remove('in');
+    this.drawWorld(v, dt, at); const me = v.me, pat = Math.round(v.pat), mood = pat > 60 ? 0 : pat > 28 ? 1 : 2, m = missionOf(Math.max(1, v.w));
+    put($('#face'), prefet(mood)); $('#pref').className = 'pref m' + mood; $('#patBar').style.width = pat + '%'; put($('#patTxt'), String(pat));
+    // mission : but, avancement ; ou la vie du boss
+    const boss = v.boss && v.ph === 'wave' ? v.boss : null, obj = v.obj && v.obj.k === 'vol' && v.ph === 'wave' ? `${v.obj.stock} croissant${v.obj.stock > 1 ? 's' : ''} sur ${v.obj.max}` : v.obj && v.obj.k === 'vip' && v.obj.block && v.ph === 'wave' ? 'La voiture est bloquée !' : '';
+    $('#mis').className = 'mis' + (boss ? ' boss' : ''); put($('#misT'), boss ? esc(BOSSES[boss.k].nom) : esc(m.but)); put($('#misS'), boss ? '' : obj || `Mission ${m.i + 1} sur ${MISSIONS.length}`); $('#misB').style.width = (boss ? boss.hp / boss.max * 100 : v.pg * 100).toFixed(1) + '%';
+    // points (le compteur rattrape), série
     if (me) {
-      const truck = me.fl & PF.TRUCK, hold = me.fl & PF.HOLD;
-      const sig = `${me.form}|${hold}|${me.ccd}|${me.gas}|${truck}|${input.mode}`;
-      if (sig !== this.sigSq) {
-        this.sigSq = sig;
-        const kb = (k) => (input.mode === 'touch' ? '' : `<kbd>${k}</kbd>`);
-        this.squad.innerHTML = `<div class="forms">${FORMS.map((f, i) => `<button data-f="${i}" class="${me.form === i ? 'sel' : ''}" title="${FORM_NAME[i]} (${i + 1})">${kb(i + 1)}<span>${FORM_ICON[i]}</span><small>${FORM_NAME[i]}</small></button>`).join('')}</div>
-          <button data-o="hold" class="ord ${hold ? 'sel' : ''}" title="Tenir la position / suivre (R)">${kb('R')}<span>${hold ? '⚓' : '👣'}</span><small>${hold ? 'Tenir' : 'Suivre'}</small></button>
-          <div class="cd ${me.ccd > 0 ? 'off' : ''}" title="Charger (C)">${kb('C')}<span>⚡</span><small>${me.ccd > 0 ? me.ccd + ' s' : 'Charge'}</small></div>
-          <div class="cd ${me.gas > 0 ? '' : 'off'}" title="Grenade fumigène (G)">${kb('G')}<span>💨</span><small>× ${me.gas}</small></div>`;
-      }
-      this.squad.hidden = false;
-    } else this.squad.hidden = true;
-    // noms des chefs
-    const seen = new Set();
-    for (const p of v.players) {
-      seen.add(p.id);
-      let t = this.tags.get(p.id);
-      if (!t) { t = document.createElement('div'); t.className = 'tag'; this.labels.appendChild(t); this.tags.set(p.id, t); }
-      const s = toScreen(p.x, p.fl & PF.TRUCK ? 4.8 : 2.35, p.z);
-      const html = `${p.id === myId ? '▼ ' : ''}${esc(p.name)}${p.fl & PF.CARRY ? ' 🔗' : ''}${p.fl & PF.STUN ? ' 💫' : ''}`;
-      if (t._h !== html) { t.innerHTML = html; t._h = html; }
-      t.style.setProperty('--c', p.color);
-      t.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
-      t.classList.toggle('me', p.id === myId);
-      t.hidden = s.behind;
+      this.shown += (me.score - this.shown) * Math.min(1, dt * 9); if (Math.abs(me.score - this.shown) < 1) this.shown = me.score; put($('#pts'), nb(this.shown)); const mu = comboMult(me.combo), c = $('#combo');
+      c.hidden = mu < 2; put(c, `<b>×${mu}</b><span>${me.combo} d'affilée</span><i style="width:${Math.min(100, me.comboT / 4.5 * 100).toFixed(0)}%"></i>`); c.className = 'combo x' + mu; if (me.combo > this.lastC) { c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; } this.lastC = me.combo;
     }
-    for (const [id, t] of this.tags) if (!seen.has(id)) { t.remove(); this.tags.delete(id); }
-    // armurerie
-    if (v.ph === 'break') this.drawShop(v, myId); else if (!this.shopEl.hidden) { this.shopEl.hidden = true; this.sigShop = ''; }
-    this.promptEl.innerHTML = v.ph === 'break' ? '' : promptFor(v, me, input.mode, mine);
-    this.promptEl.hidden = !this.promptEl.innerHTML;
-    const st = input.stick();
-    if (st) {
-      this.stickEl.hidden = false;
-      const dx = st.x - st.ox, dy = st.y - st.oy, d = Math.hypot(dx, dy), k = d > 55 ? 55 / d : 1;
-      this.stickEl.style.left = st.ox + 'px'; this.stickEl.style.top = st.oy + 'px';
-      this.stickEl.firstElementChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-    } else this.stickEl.hidden = true;
+    put($('#team'), v.players.length > 1 ? [...v.players].sort((a, b) => b.score - a.score).map((p) => `<li style="--c:${esc(p.color)}"${p.me ? ' class="me"' : ''}><i></i><span>${esc(p.name)}</span><b>${nb(p.score)}</b></li>`).join('') : '');
+    // capacités
+    const ab = $('#abil'); ab.hidden = !me || v.ph === 'break' || v.ph === 'over';
+    if (me && !ab.hidden) {
+      const tr = me.fl & PF.TRUCK, ca = me.fl & PF.CARRY, pad = input.mode === 'pad', key = (k, p) => (input.mode === 'touch' ? '' : `<kbd>${pad ? p : k}</kbd>`), one = (id, ic, name, k, p, cd = 0, o = {}) => `<div class="ab ${cd > 0.01 ? 'cool' : ''} ${o.cls || ''}" ${o.attr || ''} style="--p:${(cd * 100).toFixed(0)}%">${ICON[ic]}${o.n !== undefined ? `<em>${o.n}</em>` : ''}${key(k, p)}<small>${name}</small></div>`;
+      put(ab, tr ? one('w', 'truck', 'Arroser', KEYMOUSE.l, 'RT', 0, { n: v.tr.water }) + one('e', 'follow', 'Descendre', 'E', 'A') : one('b', ca ? 'throw' : 'bash', ca ? 'Lancer' : 'Bouclier', KEYMOUSE.l, 'RT', 0, { cls: ca ? 'hot' : '' }) + one('d', 'dash', 'Percée', 'Espace', 'B', me.dashCd) + one('g', 'grab', 'Attraper', KEYMOUSE.r, 'A', 0, { cls: hints.grab ? 'hot' : ca ? 'off' : '' }) + one('c', 'charge', 'Charge', 'C', 'Y', me.chargeCd) + one('f', 'gas', 'Fumigène', 'F', 'LB', 0, { n: me.gas, cls: me.gas ? '' : 'off' }) + one('h', me.fl & PF.HOLD ? 'hold' : 'follow', me.fl & PF.HOLD ? 'Tenir' : 'Suivre', 'R', 'RB', 0, { attr: 'data-o="1"', cls: me.fl & PF.HOLD ? 'on' : '' }));
+    }
+    put($('#hint'), v.ph === 'wave' && hints.text ? hints.text : ''); this.drawPerks(v, me, input);
+    const st = input.stick(), S = $('#stick'); S.hidden = !st; if (st) { const dx = st.x - st.ox, dy = st.y - st.oy, d = Math.hypot(dx, dy), k = d > 55 ? 55 / d : 1; S.style.left = st.ox + 'px'; S.style.top = st.oy + 'px'; S.firstElementChild.style.transform = `translate(${dx * k}px,${dy * k}px)`; }
   }
-
-  drawShop(v, myId) {
-    const me = v.players.find((p) => p.id === myId), ready = me && me.fl & PF.READY;
-    const nReady = v.players.filter((p) => p.fl & PF.READY).length;
-    const sim = { lv: v.lv, renforts: v.rf };
-    const sig = `${v.cr}|${JSON.stringify(v.lv)}|${v.rf}|${ready}|${nReady}|${Math.ceil(v.pt)}`;
-    if (sig === this.sigShop) return;
-    this.sigShop = sig;
-    this.shopEl.hidden = false;
-    this.shopEl.innerHTML = `<div class="sh"><h2>Armurerie</h2><span>Crédits de toute l'équipe : <b>💶 ${v.cr}</b></span><span class="t">Vague ${v.w + 1} dans <b>${Math.ceil(v.pt)} s</b></span></div>
-      <div class="cards">${SHOP_KEYS.map((k) => {
-        const c = shopCost(sim, k), lv = k === 'renfort' ? 0 : v.lv[k] || 0, max = SHOP[k].cost ? SHOP[k].cost.length : 0;
-        const dots = max ? `<span class="lv">${Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
-        return `<button data-k="${k}" ${c == null || c > v.cr ? 'disabled' : ''}><span class="ic">${SHOP_ICON[k]}</span><b>${SHOP[k].name}</b><small>${SHOP[k].desc}</small>${dots}<em>${c == null ? 'Au maximum' : `💶 ${c}`}</em></button>`;
-      }).join('')}</div>
-      <div class="sf"><button id="btnReady" class="btn ${ready ? 'ghost' : 'go'}">${ready ? 'Pas encore' : 'Prêts !'}</button><span>${nReady} / ${v.players.length} prêt${nReady > 1 ? 's' : ''} · la vague part quand tout le monde l'est</span></div>`;
+  drawPerks(v, me, input) {
+    const P = $('#perks'); if (v.ph !== 'break' || !me) { P.hidden = true; P._k = ''; return; } P.hidden = false;
+    const ready = me.fl & PF.READY, next = missionOf(v.w + 1), sig = v.w + me.offer.join() + ready + v.players.map((p) => p.fl & PF.READY).join() + (P._pick || '');
+    if (P._k !== sig) {
+      P._k = sig; P.innerHTML = `<div class="ph"><h2>Mission accomplie</h2><p>Choisis une amélioration</p></div><div class="cards">${me.offer.map((k, i) => { const p = PERKS[k], lv = me.perks[k] || 0; return `<button data-k="${k}" ${ready ? 'disabled' : ''} class="${P._pick === k && ready ? 'got' : ''}" style="--i:${i}"><span class="pi">${ICON[k]}</span><b>${esc(p.nom)}</b><p>${esc(p.desc)}</p>${p.max > 1 && p.max < 9 ? `<span class="lv">${Array.from({ length: p.max }, (_, j) => `<i class="${j < lv ? 'on' : ''}"></i>`).join('')}</span>` : ''}${input.mode === 'touch' ? '' : `<kbd>${i + 1}</kbd>`}</button>`; }).join('')}</div>
+        <div class="pf"><span class="who">${v.players.map((p) => `<i style="--c:${esc(p.color)}" class="${p.fl & PF.READY ? 'on' : ''}" title="${esc(p.name)}"></i>`).join('')}</span><span>Ensuite : <b>${esc(next.titre)}</b>, ${esc(QUARTIERS[next.q].nom)}</span><span class="cd"><i></i></span></div>`;
+    }
+    const c = P.querySelector('.cd i'); if (c) c.style.width = Math.min(100, v.pt / 18 * 100) + '%';
   }
-
-  clearTags() { if (this.pops) { for (const o of this.pops) o.el.remove(); this.pops = []; } for (const b of this.bubbles.values()) b.el.remove(); this.bubbles.clear(); for (const t of this.tags.values()) t.remove(); this.tags.clear(); this.sigTop = this.sigSq = this.sigShop = ''; }
-}
-
-const K = (mode, k, pad, touch) => (mode === 'touch' ? `<kbd class="t">${touch}</kbd>` : mode === 'pad' ? `<kbd class="p">${pad}</kbd>` : `<kbd>${k}</kbd>`);
-function promptFor(v, me, mode, mine) {
-  if (!me || v.ph === 'over') return '';
-  const E = K(mode, 'E', 'A', '✋');
-  if (me.fl & PF.TRUCK) return `🚒 ${K(mode, 'ZQSD', 'stick', '🕹️')} conduire · ${K(mode, 'clic maintenu', 'RT', '💦')} arroser où tu vises · ${E} descendre`;
-  if (me.fl & PF.STUN) return '💫 Touché ! Tu reprends tes esprits…';
-  if (me.fl & PF.CARRY) return mine.nearVan ? `${E} <b>embarquer</b> dans le fourgon` : `🔗 Ramène-le au <b>fourgon</b> (à gauche, derrière la ligne) · ${E} pour le lâcher`;
-  if (mine.down) return `${E} <b>interpeller</b> le casseur à terre`;
-  if (mine.truck) return `${E} prendre le <b>camion à eau</b>`;
-  if (v.ph === 'count' || (v.ph === 'wave' && v.w === 1 && v.pt < 14)) {
-    return `${K(mode, 'clic', 'RT', '🛡️')} <b>pousser</b> au bouclier · ${K(mode, 'clic droit', 'X', '🥢')} <b>matraque</b> (les casseurs, en noir) · ${K(mode, '1-4', 'croix', '')} formations · ${K(mode, 'R', 'RB', '')} tenir · ${K(mode, 'C', 'Y', '⚡')} charger · ${K(mode, 'G', 'LB', '💨')} fumigène`;
-  }
-  return '';
+  pick(k) { $('#perks')._pick = k; }
+  clear() { for (const o of this.pops) o.el.remove(); this.pops = []; for (const b of this.bubbles.values()) b.el.remove(); this.bubbles.clear(); for (const t of this.tags.values()) t.remove(); this.tags.clear(); this.shown = 0; $('#card').hidden = true; }
 }
 
 // ------------------------------------------------------------------ écrans
-const LEVEL = { facile: 'Facile', normal: 'Moyen', expert: 'Difficile' };
-const SEGS = [['bots', 'Chefs IA', [[0, '0'], [1, '1'], [2, '2'], [3, '3']]], ['level', 'Niveau des chefs IA', [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'Difficile']]]];
-export function briefingHtml({ role, squad, cfg, embedded, bots }) {
+const LEVEL = { facile: 'Facile', normal: 'Normal', expert: 'Difficile' }, SEGS = [['mode', 'Partie', [['campagne', 'Campagne'], ['infini', 'Sans fin']]], ['level', 'Difficulté', [['facile', 'Facile'], ['normal', 'Normal'], ['expert', 'Difficile']]], ['bots', 'Chefs IA', [[0, '0'], [1, '1'], [2, '2'], [3, '3']]]];
+const GESTES = [['bash', 'Coup de bouclier', 'repousse, et assomme les casseurs', KEYMOUSE.l], ['grab', 'Attraper', 'un casseur assommé', KEYMOUSE.r], ['throw', 'Lancer', 'dans le panier du fourgon', KEYMOUSE.l], ['dash', 'Percée', 'traverse tout le monde', 'Espace'], ['charge', 'Charge', 'ta section fonce', 'C'], ['gas', 'Fumigène', 'disperse un groupe', 'F']];
+export function briefingHtml({ role, squad, cfg, embedded, bots, best }) {
   const host = role !== 'guest';
-  const list = squad.map((p) => `<li style="--c:${esc(p.color)}"><i></i>${esc(p.name)}${p.me ? ' <small>(toi)</small>' : ''}${p.ready ? '' : ' <small>arrive…</small>'}</li>`).join('')
-    + (bots > 0 ? `<li class="bot"><i></i>${bots} chef${bots > 1 ? 's' : ''} IA <small>(${LEVEL[cfg.level] || 'Moyen'})</small></li>` : '');
-  const segs = !embedded && host ? `<div class="segs">${SEGS.map(([k, label, opts]) => `<div class="seg"><span>${label}</span><div>${opts.map(([v, t]) =>
-    `<button data-k="${k}" data-v="${v}" class="${String(cfg[k]) === String(v) ? 'sel' : ''}">${t}</button>`).join('')}</div></div>`).join('')}</div>` : '';
-  return `<div class="brief">
-    <h1 class="logo">CRS <span>VS MANIFS</span></h1>
-    <p class="sub">Ils veulent la sieste pour tous, des croissants gratuits et la fin du lundi. Toi, tu as un bouclier, une section de CRS et une avenue à tenir. Repousse la foule (elle vole très bien), embarque les casseurs, arrose tout le monde… mais pas de bavure : à 100 % de tension, c'est fini.</p>
-    <div class="cols">
-      <div><h3>Les chefs CRS</h3><ul class="squad">${list}</ul>${segs}</div>
-      <div class="ctrl"><h3>Commandes</h3>
-        <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher · la <b>souris</b> vise · tes agents suivent en formation</p>
-        <p><kbd>clic</kbd> ou <kbd>Espace</kbd> <b>pousser au bouclier</b> : la foule recule, sans casse</p>
-        <p><kbd>clic droit</kbd> ou <kbd>F</kbd> <b>matraque</b> : trois coups mettent un casseur (en noir) à terre. Sur un pacifique, c'est une bavure</p>
-        <p><kbd>E</kbd> <b>interpeller</b> un casseur à terre, puis <kbd>E</kbd> au <b>fourgon</b> · <kbd>E</kbd> près du <b>camion à eau</b> pour le conduire</p>
-        <p><kbd>1</kbd>–<kbd>4</kbd> ligne, coin, cercle, colonne · <kbd>R</kbd> tenir la position / suivre · <kbd>C</kbd> charger · <kbd>G</kbd> fumigène</p>
-        <p>🛡️ Un agent qui fait face à la foule arrête les projectiles avec son bouclier : gare aux casseurs qui prennent de côté</p>
-        <p class="alt">Manette : stick gauche bouger, stick droit viser, RT pousser, X matraque, A agir, Y charger, LB fumigène, RB tenir, croix formations · Au doigt : joystick à gauche, boutons à droite</p>
-      </div>
-    </div>
-    <div class="btns">${host ? '<button class="btn go" id="btnGo">En position !</button>' : '<p class="wait">L\'hôte va lancer la partie…</p>'}${embedded ? '<button class="btn ghost" id="btnExit">Retour au salon</button>' : ''}</div>
-  </div>`;
+  return `<div class="brief"><header><h1 class="logo"><span>CRS</span><em>vs</em><span>MANIFS</span></h1><p>Ils veulent la sieste pour tous et la fin du lundi. Toi, tu as un bouclier, une section et un fourgon avec un panier de basket.</p></header>
+    <ul class="gestes">${GESTES.map(([i, n, d, k]) => `<li>${ICON[i]}<b>${n}</b><span>${d}</span><kbd>${k}</kbd></li>`).join('')}</ul>
+    <div class="cols"><div><h3>L'équipe</h3><ul class="squad">${squad.map((p) => `<li style="--c:${esc(p.color)}"><i></i>${esc(p.name)}${p.me ? '<small>toi</small>' : p.ready ? '' : '<small>arrive…</small>'}</li>`).join('')}${bots ? `<li class="bot"><i></i>${bots} chef${bots > 1 ? 's' : ''} IA</li>` : ''}</ul>${best ? `<p class="best">Ton record : <b>${nb(best)}</b> points</p>` : ''}</div>
+    <div>${!embedded && host ? SEGS.map(([k, l, o]) => `<div class="seg"><span>${l}</span><div>${o.map(([v, t]) => `<button data-k="${k}" data-v="${v}" class="${String(cfg[k]) === String(v) ? 'sel' : ''}">${t}</button>`).join('')}</div></div>`).join('') : `<h3>La partie</h3><p class="rules">${cfg.mode === 'infini' ? 'Sans fin : on tient le plus longtemps possible.' : 'Campagne : neuf missions, trois quartiers, trois boss.'} Difficulté : ${LEVEL[cfg.level].toLowerCase()}.</p>`}</div></div>
+    <footer>${host ? '<button class="btn go" id="btnGo">En position</button>' : '<p class="wait">L\'hôte va lancer la partie…</p>'}${embedded ? '<button class="btn ghost" id="btnExit">Retour au salon</button>' : ''}</footer></div>`;
 }
-
-export function endHtml({ wave, stats, ranking, canReplay, embedded, reason }) {
-  const held = Math.max(0, wave - 1);
-  return `<div class="end">
-    <h1 class="logo small">${reason === 'host' ? 'Partie interrompue' : 'La ligne a cédé'}</h1>
-    ${reason === 'host' ? '<p class="sub">La liaison avec l\'hôte a été perdue.</p>' : `<p class="sub">Vous avez tenu <b>${held} vague${held > 1 ? 's' : ''}</b> · ${stats.arrests} interpellation${stats.arrests > 1 ? 's' : ''} · ${stats.dispersed} manifestants rentrés chez eux · ${stats.breaches} percée${stats.breaches > 1 ? 's' : ''} · ${stats.bavures} bavure${stats.bavures > 1 ? 's' : ''}</p>`}
-    <table class="stats"><thead><tr><th></th><th>Chef</th><th>Interpellations</th><th>Bavures</th></tr></thead><tbody>
-      ${ranking.map((p, k) => `<tr class="${p.me ? 'me' : ''}"><td>${k + 1}</td><td><i style="--c:${esc(p.color)}"></i>${esc(p.name)}${p.bot ? ' <small>IA</small>' : ''}</td><td>${p.arrests}</td><td>${p.bav}</td></tr>`).join('')}
-    </tbody></table>
-    <div class="btns">${canReplay ? '<button class="btn go" id="btnAgain">Rejouer</button>' : '<p class="wait">L\'hôte peut relancer une partie.</p>'}${embedded ? '<button class="btn ghost" id="btnExit">Retour au salon</button>' : ''}</div>
-  </div>`;
+export function endHtml({ v, win, canReplay, embedded, reason, record }) {
+  const R = v ? [...v.players].sort((a, b) => b.score - a.score) : [], s = v ? v.st : {}, S = [['Embarqués', s.arrests], ['Paniers de loin', s.far], ['Rentrés chez eux', s.home], ['Percées', s.breaches], ['Bavures', s.bavures]];
+  return `<div class="end ${win ? 'win' : ''}"><h1>${reason === 'host' ? 'Partie interrompue' : win ? 'Ordre rétabli !' : 'Le préfet a craqué'}</h1><p class="sub">${reason === 'host' ? 'La liaison avec l\'hôte est perdue.' : win ? 'Trois quartiers tenus. Le préfet parle d\'une médaille, puis d\'une sieste.' : `Vous avez tenu jusqu'à la mission ${v ? v.w : 1}. ${esc(CONSEILS[((v ? v.score : 0) | 0) % CONSEILS.length])}`}</p>
+    ${v ? `<div class="total"><span>Points de l'équipe</span><b>${nb(v.score)}</b>${record ? '<em>Nouveau record</em>' : ''}</div><ol class="rank">${R.map((p) => `<li class="${p.me ? 'me' : ''}" style="--c:${esc(p.color)}"><i></i><span>${esc(p.name)}</span><small>${p.arrests} embarqué${p.arrests > 1 ? 's' : ''}, série de ${p.best}</small><b>${nb(p.score)}</b></li>`).join('')}</ol><dl class="nums">${S.map(([k, n]) => `<div><dt>${k}</dt><dd>${n || 0}</dd></div>`).join('')}</dl>` : ''}
+    <footer>${canReplay ? '<button class="btn go" id="btnAgain">Rejouer</button>' : '<p class="wait">L\'hôte peut relancer une partie.</p>'}${embedded ? '<button class="btn ghost" id="btnExit">Retour au salon</button>' : ''}</footer></div>`;
 }
-
-export function menuHtml({ solo, embedded }) {
-  return `<div class="menu"><h2>${solo ? 'Pause' : 'Menu'}</h2>
-    <button class="btn go" id="btnResume">Reprendre</button>
-    <button class="btn" id="btnSettings">⚙️ Réglages</button>
-    <button class="btn ghost" id="btnQuit">${embedded ? 'Retour au salon' : 'Quitter la partie'}</button></div>`;
-}
+export const menuHtml = ({ solo, embedded }) => `<div class="menu"><h2>${solo ? 'Pause' : 'Menu'}</h2><button class="btn go" id="btnResume">Reprendre</button><button class="btn" id="btnSettings">Réglages</button><button class="btn ghost" id="btnQuit">${embedded ? 'Retour au salon' : 'Quitter la partie'}</button></div>`;

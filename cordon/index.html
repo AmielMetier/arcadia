@@ -2,38 +2,35 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CRS vs Manifs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Lilita+One&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="cordon.css">
+<script type="importmap">{ "imports": { "three": "../shared/vendor/three/three.module.min.js" } }</script>
 </head>
 <body>
 <div id="stage"></div>
-
 <div id="hud" hidden>
-  <div class="labels" id="labels"></div>
-  <div class="labels" id="bubbles"></div>
-  <div class="cine" id="cine" hidden><i class="bar t"></i><i class="bar b"></i><div class="cap" id="cineCap"></div><button class="skip" id="btnSkip">Passer ›</button></div>
-  <div class="top" id="top"></div>
-  <div class="feed" id="feed"></div>
-  <div class="banner" id="banner" hidden></div>
-  <div class="prompt" id="prompt" hidden></div>
+  <div id="world"></div>
+  <div class="flash" id="flash"></div>
+  <div class="pref" id="pref"><span class="face" id="face"></span><div><small>Patience du préfet</small><span class="bar"><i id="patBar"></i><b id="patTxt"></b></span></div><p id="phone"></p></div>
+  <div class="mis" id="mis"><small id="misS"></small><b id="misT"></b><span class="bar"><i id="misB"></i></span></div>
+  <div class="score"><b id="pts">0</b><small>points</small><div class="combo" id="combo" hidden></div></div>
+  <ul class="team" id="team"></ul>
+  <div class="hint" id="hint"></div>
   <div class="toast" id="toast" hidden></div>
-  <div class="squadbar" id="squadbar" hidden></div>
-  <div class="shop" id="shop" hidden></div>
+  <div class="abil" id="abil"></div>
+  <div class="tr"><button class="icon" id="btnSet" title="Réglages" aria-label="Réglages"></button><button class="icon" id="btnMenu" title="Menu (Échap)" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button></div>
+  <div class="card" id="card" hidden></div>
+  <div class="big" id="big" hidden></div>
+  <div class="perks" id="perks" hidden></div>
+  <div class="cine" id="cine" hidden><i class="bar t"></i><i class="bar b"></i><div class="cap" id="cineCap"></div><button class="skip" id="btnSkip">Passer</button></div>
   <div class="stick" id="stick" hidden><i></i></div>
-  <div class="tr"><button class="icon" id="btnSet" title="Réglages" aria-label="Réglages"></button><button class="icon" id="btnMenu" title="Menu (Échap)" aria-label="Menu">☰</button></div>
-  <div class="tbtns" id="tbtns">
-    <div class="col"><button data-a="gc" aria-label="Fumigène">💨<small>Fumigène</small></button><button data-a="cc" aria-label="Charger">⚡<small>Charger</small></button></div>
-    <div class="col"><button data-a="ec" aria-label="Agir">✋<small>Agir</small></button><button data-a="bc" aria-label="Matraque">🥢<small>Matraque</small></button></div>
-    <button data-a="fire" class="big" aria-label="Pousser">🛡️<small>Pousser</small></button>
-  </div>
+  <div class="tbtns" id="tbtns"><div class="col"><button data-a="gc" aria-label="Fumigène">Fumée</button><button data-a="cc" aria-label="Charge">Charge</button></div><div class="col"><button data-a="ec" aria-label="Attraper ou lancer">Attraper</button><button data-a="dc" aria-label="Percée">Percée</button></div><button data-a="fire" class="bigb" aria-label="Coup de bouclier">Taper</button></div>
 </div>
-
 <div id="screen" class="screen"></div>
-
 <script src="../shared/logger.js"></script>
 <script src="../shared/bridge.js"></script>
 <script src="../shared/volume.js"></script>

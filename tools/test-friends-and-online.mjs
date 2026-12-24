@@ -207,7 +207,7 @@ console.log('--- Testing hub_fkey JSON compat, keyboard nav & joinRoom ---');
 // 6. Test Input shortcut in input.js
 console.log('--- Testing Input mapping in input.js ---');
 const inputSrc = fs.readFileSync('odyssee/js/input.js', 'utf8');
-assert.ok(inputSrc.includes("KeyO: 'friends'"), 'input.js maps KeyO to friends');
+assert.ok(/\bo: 'friends'/.test(inputSrc), 'input.js : la lettre O ouvre les amis');
 
 console.log('\n=======================================');
 console.log('ALL FRIENDS & ONLINE TESTS PASSED (100%)');

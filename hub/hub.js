@@ -1,7 +1,7 @@
 /* Hub : profil, salon commun et lancement des jeux dans une iframe.
    Le salon (DDRoom) vit ici pendant toute la session : changer de jeu ne coupe pas la connexion. */
 (function () {
-  const VERSION = '5.187';
+  const VERSION = '5.193';
   const $ = (s) => document.querySelector(s);
   const ORIGIN = location.origin === 'null' ? '*' : location.origin;
   const GAMES = window.HUB_GAMES;
@@ -99,13 +99,18 @@
 
   /* ------------------------------------------------------------ accueil */
   $('#ver').textContent = 'v' + VERSION;
-  // Vignette d'un jeu, la même à l'accueil et dans le salon : l'affiche porte le titre et le sous-titre
+  // Vignette d'un jeu, la même à l'accueil et dans le salon : l'affiche, le nom, une ligne de repères (catégorie, durée, joueurs), la phrase
+  const INFO = window.HUB_GAME_INFO || {}, GENRE = Object.fromEntries(window.HUB_GENRES || []);
+  function gameMeta(g, tout) {
+    const I = INFO[g.id] || {}, bots = g.bots || (g.settings || []).some((s) => s.key === 'bots');
+    return [GENRE[I.genre], I.time, `${g.minPlayers}–${g.maxPlayers} joueurs`, tout && bots && 'avec des bots pour compléter'].filter(Boolean);
+  }
+  // petite affiche (tools/vignettes.py) pour les cartes ; l'affiche entière sert de repli et dans la vitrine
+  const vignette = (g) => `src="assets/vignettes/${esc(g.id)}.webp?v=${VERSION}" data-cv="${esc(g.cover)}" onerror="if(this.dataset.cv){this.src=this.dataset.cv;this.dataset.cv=''}else this.remove()"`;
   function gameCard(g, { el = 'div', cls = '', attrs = '', extra = '' } = {}) {
-    const bots = g.bots || (g.settings || []).some((s) => s.key === 'bots');
     return `<${el} class="game${cls}" ${attrs}>
-      <span class="cv" style="--acc:${esc(g.accent || '#2b8cff')}"><b class="ph">${esc(g.title)}</b><img src="${esc(g.cover)}" alt="${esc(g.title)}" width="960" height="540" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="this.remove()"></span>
-      <span class="tx"><span class="ds">${esc(g.desc)}</span>
-        <span class="meta"><span class="chip">👥 ${g.minPlayers} à ${g.maxPlayers} joueurs</span>${bots ? '<span class="chip">🤖 Bots</span>' : ''}</span>${extra}</span></${el}>`;
+      <span class="cv" style="--acc:${esc(g.accent || '#2b8cff')}"><b class="ph">${esc(g.title)}</b><img ${vignette(g)} alt="" width="640" height="360" loading="lazy" decoding="async" onload="this.classList.add('in')"></span>
+      <span class="tx"><b class="gt">${esc(g.title)}</b><span class="meta">${gameMeta(g).map((x) => `<span>${esc(x)}</span>`).join('')}</span><span class="ds">${esc(g.pitch || g.desc)}</span>${extra}</span></${el}>`;
   }
   // les « Gros jeux » (big: true dans le registre) ont leur rangée à part, au-dessus (hub/home.js) : la liste garde les autres
   const SMALL = GAMES.filter((g) => !g.big);
@@ -136,9 +141,10 @@
   if (!registered && me.name.trim()) { registered = true; DDProfile.set(ACCT_K, Date.now()); } // joueurs d'avant les comptes
   function renderAccount() {
     $('#acct').hidden = !registered; $('#regHead').hidden = registered; $('#regActions').hidden = registered; $('#playActions').hidden = !registered;
+    $('#friendsHome').hidden = !registered; const how = $('#how'); if (how) how.hidden = registered;   // inutiles tant qu'on n'a pas de compte, ou une fois qu'on en a un
     $('#profileEdit').hidden = registered && !editing; $('#acctTools').hidden = !registered;
     const sess = HubAccount.session();
-    $('#pwBox').hidden = registered; $('#btnCloud').hidden = !!sess;
+    $('#pwBox').hidden = registered; $('#btnCloud').hidden = !!sess; $('#btnPass').hidden = !sess;
     $('#acctSub').textContent = sess ? `Compte en ligne · ${sess.user}${window.HubVIP && window.HubVIP.is() ? ' · ⭐ VIP' : ''}` : 'Compte enregistré sur ce navigateur';
     $('#acctName').textContent = DDRoom.cleanName(me.name); $('#acctDot').style.background = me.color;
     $('#btnProfile').textContent = editing ? 'OK' : 'Modifier'; $('#btnProfile').setAttribute('aria-expanded', String(editing));
@@ -166,14 +172,16 @@
   FR.on('change', scheduleSync);
   const ACCT_ERR = { taken: 'Ce pseudo est déjà pris en ligne : choisis-en un autre, ou connecte-toi.', auth: 'Identifiant ou mot de passe incorrect.',
     wait: 'Trop d\'essais : réessaie dans quelques minutes.', user: 'Identifiant : 3 à 20 lettres ou chiffres.', decrypt: 'Impossible de déchiffrer ce compte.',
+    old: 'Le mot de passe actuel n\'est pas le bon.', route: 'Le serveur n\'est pas encore à jour : réessaie plus tard, ton mot de passe n\'a pas changé.',
     off: 'Les comptes en ligne ne sont pas encore disponibles sur le serveur.', net: 'Serveur injoignable : vérifie ta connexion et réessaie.' };
   const acctErr = (e) => ACCT_ERR[e && e.code] || 'Le serveur n\'a pas répondu, réessaie.';
+  const PASS_MIN = 10; // nouveaux mots de passe seulement : la connexion accepte les anciens, plus courts
   async function register() {
     const n = me.name.trim(), pass = $('#pass').value;
     if (n.length < 2) { $('#regErr').textContent = 'Choisis un pseudo (2 caractères au moins).'; $('#name').focus(); return; }
     const user = HubAccount.normUser(n);
     if (!user) { $('#regErr').textContent = 'Pour le compte en ligne, ton pseudo doit avoir 3 lettres ou chiffres au moins.'; $('#name').focus(); return; }
-    if (pass.length < 6) { $('#regErr').textContent = 'Choisis un mot de passe de 6 caractères au moins.'; $('#pass').focus(); return; }
+    if (pass.length < PASS_MIN) { $('#regErr').textContent = `Choisis un mot de passe de ${PASS_MIN} caractères au moins.`; $('#pass').focus(); return; }
     $('#btnRegister').disabled = true; $('#regErr').textContent = 'Création du compte… (le serveur peut mettre 30 s à se réveiller)';
     DDProfile.save(me);
     try { await HubAccount.create(user, pass, snapshot()); lastSync = JSON.stringify(snapshot()); }
@@ -252,7 +260,7 @@
   $('#btnCloud').onclick = () => {
     const ov = dialog('Protéger mon compte', `<p class="nthint">Ton compte sera sauvegardé en ligne, chiffré avec ton mot de passe. Tu pourras t'y connecter sur n'importe quel appareil. Attention : un mot de passe oublié ne peut pas être récupéré.</p>
       <label class="lbl" for="cuUser">Identifiant</label><input type="text" id="cuUser" maxlength="20" spellcheck="false" autocomplete="username" value="${esc(HubAccount.normUser(me.name))}">
-      <label class="lbl" for="cuPass">Mot de passe</label><input type="password" id="cuPass" maxlength="64" autocomplete="new-password" placeholder="6 caractères au moins">
+      <label class="lbl" for="cuPass">Mot de passe</label><input type="password" id="cuPass" maxlength="64" autocomplete="new-password" placeholder="${PASS_MIN} caractères au moins">
       <label class="lbl" for="cuPass2">Encore une fois</label><input type="password" id="cuPass2" maxlength="64" autocomplete="new-password">
       <div class="err" id="cuErr"></div>
       <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="cuGo">Protéger mon compte</button></div>`);
@@ -260,10 +268,32 @@
     go.onclick = async () => {
       const user = ov.querySelector('#cuUser').value, p1 = ov.querySelector('#cuPass').value, p2 = ov.querySelector('#cuPass2').value;
       if (!HubAccount.normUser(user)) { err.textContent = ACCT_ERR.user; return; }
-      if (p1.length < 6) { err.textContent = 'Choisis un mot de passe de 6 caractères au moins.'; return; }
+      if (p1.length < PASS_MIN) { err.textContent = `Choisis un mot de passe de ${PASS_MIN} caractères au moins.`; return; }
       if (p1 !== p2) { err.textContent = 'Les deux mots de passe ne sont pas pareils.'; return; }
       go.disabled = true; err.textContent = 'Envoi… (le serveur peut mettre 30 s à se réveiller)';
       try { await HubAccount.create(user, p1, snapshot()); lastSync = JSON.stringify(snapshot()); ov.remove(); renderAccount(); toast(`Compte protégé : identifiant « ${HubAccount.session().user} »`, 4000); }
+      catch (e) { go.disabled = false; err.textContent = acctErr(e); }
+    };
+  };
+  $('#btnPass').onclick = () => {
+    const ov = dialog('Changer mon mot de passe', `<p class="nthint">Tes autres appareils devront se reconnecter avec le nouveau. Attention : un mot de passe oublié ne peut pas être récupéré.</p>
+      <label class="lbl" for="cpOld">Mot de passe actuel</label><input type="password" id="cpOld" maxlength="64" autocomplete="current-password">
+      <label class="lbl" for="cpNew">Nouveau mot de passe</label><input type="password" id="cpNew" maxlength="64" autocomplete="new-password" placeholder="${PASS_MIN} caractères au moins">
+      <label class="lbl" for="cpNew2">Encore une fois</label><input type="password" id="cpNew2" maxlength="64" autocomplete="new-password">
+      <div class="err" id="cpErr" role="alert"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="cpGo">Changer</button></div>`);
+    const v = (id) => ov.querySelector(id).value, err = ov.querySelector('#cpErr'), go = ov.querySelector('#cpGo');
+    ov.querySelector('#cpOld').focus();
+    ov.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') go.click(); });
+    go.onclick = async () => {
+      const old = v('#cpOld'), p1 = v('#cpNew');
+      if (!old) { err.textContent = 'Tape ton mot de passe actuel.'; return; }
+      if (p1.length < PASS_MIN) { err.textContent = `Choisis un mot de passe de ${PASS_MIN} caractères au moins.`; return; }
+      if (p1 !== v('#cpNew2')) { err.textContent = 'Les deux nouveaux mots de passe ne sont pas pareils.'; return; }
+      if (p1 === old) { err.textContent = 'Choisis un mot de passe différent de l\'actuel.'; return; }
+      go.disabled = true; err.textContent = 'Envoi… (le serveur peut mettre 30 s à se réveiller)';
+      clearTimeout(syncTimer); // le changement emporte déjà le profil à jour
+      try { const d = snapshot(); await HubAccount.passwd(old, p1, d); lastSync = JSON.stringify(d); ov.remove(); toast('Mot de passe changé. Reconnecte-toi sur tes autres appareils.', 4500); scheduleSync(); }
       catch (e) { go.disabled = false; err.textContent = acctErr(e); }
     };
   };
@@ -337,7 +367,7 @@
   }
   async function openNews() {
     const ov = document.createElement('div'); ov.className = 'ntov';
-    ov.innerHTML = '<div class="nt card news" role="dialog" aria-label="Nouveautés"><button class="ntx" aria-label="Fermer">×</button><h2>✨ Nouveautés</h2><div class="newsbody"><p class="nthint">Chargement…</p></div>'
+    ov.innerHTML = '<div class="nt card news" role="dialog" aria-label="Nouveautés"><button class="ntx" aria-label="Fermer">×</button><h2>Nouveautés</h2><div class="newsbody"><p class="nthint">Chargement…</p></div>'
       + '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="newsOk">Compris !</button></div></div>';
     document.body.appendChild(ov);
     const close = () => { ov.remove(); DDProfile.set('hub_seen_ver', VERSION); };
@@ -399,7 +429,7 @@
   }
   function openBoard() {
     const ov = document.createElement('div'); ov.className = 'ntov lbov';
-    ov.innerHTML = '<div class="nt card lb" role="dialog" aria-label="Classement"><button class="ntx" aria-label="Fermer">×</button><h2>🏆 Classement entre potes</h2><div class="lbbody"></div></div>';
+    ov.innerHTML = '<div class="nt card lb" role="dialog" aria-label="Classement"><button class="ntx" aria-label="Fermer">×</button><h2>Classement entre potes</h2><div class="lbbody"></div></div>';
     document.body.appendChild(ov); lbOpen = true;
     const close = () => { ov.remove(); lbOpen = false; };
     ov.querySelector('.ntx').onclick = close;
@@ -433,7 +463,7 @@
   // Rejoindre un salon par son code, depuis la liste d'amis ou une invitation
 // Pour l'accueil (hub/home.js) : lancer un jeu en un clic, depuis la vitrine ou une carte
   window.HubUI = {
-    gameCard,
+    gameCard, gameMeta, vignette,
     isRegistered: () => registered,
     play(id, solo) {
       if (!registered) { $('#name').focus(); $('#name').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Crée d\'abord ton compte : un pseudo, une couleur et un mot de passe.'); return; }
@@ -533,7 +563,7 @@ renderPlayers(); renderNet(); pubState(); renderFriends(); renderPings();
         extra: tooMany ? `<span class="why">${g.maxPlayers} joueurs maximum</span>` : '' });
     };
     const BIG = GAMES.filter((g) => g.big);
-    setHTML($('#games'), (BIG.length ? `<div class="ggrp"><b>Gros jeux</b><span>Des jeux beaucoup plus complets</span></div>${BIG.map(card).join('')}<div class="ggrp"><b>Les autres jeux</b></div>` : '')
+    setHTML($('#games'), (BIG.length ? `<div class="ggrp"><b>Les grandes aventures</b></div>${BIG.map(card).join('')}<div class="ggrp"><b>Tous les jeux</b></div>` : '')
       + SMALL.map(card).join(''));
     renderLaunch();
   }
@@ -542,7 +572,9 @@ renderPlayers(); renderNet(); pubState(); renderFriends(); renderPings();
     const b = e.target.closest('.game');
     if (!b || !room || !room.isHost || room.game) return;
     const g = gameDef(b.dataset.game); if (room.players.length > g.maxPlayers) return;
-    pick.game = g.id; renderRoom();
+    pick.game = g.id; $('#launchBox').innerHTML = ''; renderRoom();
+    // écran étroit : les réglages sont au-dessus de la liste, on y remonte
+    if (matchMedia('(max-width:1100px)').matches) $('#launchBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   $('#players').addEventListener('click', (e) => {
     const b = e.target.closest('[data-addf]');
@@ -695,9 +727,11 @@ renderPlayers(); renderNet(); pubState(); renderFriends(); renderPings();
     }).join('');
     const max = g.id === 'david' && set.teams === '2v2' ? 4 : g.maxPlayers;
     const ok = n <= max;
-    box.innerHTML = `<h2>${esc(g.title)}</h2>${segs ? `<div class="setrow">${segs}</div>` : ''}
+    const haut = box.querySelector('.setrow') ? box.querySelector('.setrow').scrollTop : 0;   // un réglage changé ne fait pas remonter la liste
+    box.innerHTML = `<img class="lz-cv" src="${esc(g.cover)}" alt=""><h2>${esc(g.title)}</h2>${segs ? `<div class="setrow">${segs}</div>` : ''}
       ${ok ? '' : `<p class="sethint">Ce mode se joue à ${max} au plus.</p>`}
-      <button class="btn big block ${g.id === 'david' ? 'blue' : ''}" id="btnLaunch" ${ok ? '' : 'disabled'}>Lancer ${esc(g.title)}</button>`;
+      <button class="btn big block ${g.id === 'david' ? 'blue' : ''}" id="btnLaunch" ${ok ? '' : 'disabled'}>Lancer la partie</button>`;
+    if (haut && box.querySelector('.setrow')) box.querySelector('.setrow').scrollTop = haut;
     for (const b of box.querySelectorAll('.seg button')) b.onclick = () => {
       const v = isNaN(Number(b.dataset.v)) ? b.dataset.v : Number(b.dataset.v);
       set[b.dataset.k] = v; DDProfile.set('hub_set_' + g.id + '_' + b.dataset.k, v); renderLaunch();

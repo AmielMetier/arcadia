@@ -291,4 +291,4 @@ Amis (`hub/friends.js`, messages `p_*` sur une connexion à part) : la clé secr
 le serveur en tire un code ami public de 8 caractères. Une demande doit être acceptée ; ensuite chacun voit l'autre
 en ligne, son jeu et son salon, peut le rejoindre d'un clic ou l'inviter. Le compte (pseudo, couleur, clé, amis) vit
 dans le navigateur ; un code de transfert l'emporte sur un autre appareil. `?as=<nom>` donne une identité séparée
-pour tester à plusieurs dans le même navigateur, avec `?ws=ws://localhost:8091` et `node server/server.js`.
+pour tester à plusieurs dans le même navigateur, avec `?ws=ws://localhost:8091` (ignoré ailleurs que sur une page servie en local) et `node server/server.js`.

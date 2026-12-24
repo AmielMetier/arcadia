@@ -3,7 +3,7 @@ const WS_SERVER_URL = "wss://duo-drift-relay.onrender.com";
 /* Réseau en étoile entre amis, via serveur relais WebSocket.
    L'hôte ouvre un salon <préfixe><CODE> ; les invités s'y connectent ; le serveur relaie les paquets.
    ?local dans l'adresse : remplace WebSocket par un BroadcastChannel pour tester entre onglets.
-   ?ws=wss://... : surcharge l'URL du serveur relais.
+   ?ws=wss://... : surcharge l'URL du serveur relais (pages servies en local seulement).
    Usage : const net = DDNet.create({ prefix: 'ddhub-v1-', maxPeers: 5 }); net.host(cb) / net.join(code, cb).
 
    Messages « volatils » (to / toHost / bcast avec vol = true) : instantanés d'état envoyés en continu, dont seul le plus
@@ -49,7 +49,10 @@ const WS_SERVER_URL = "wss://duo-drift-relay.onrender.com";
   const genCode = () => Array.from({ length: 4 }, () => CODE_ALPHA[(Math.random() * CODE_ALPHA.length) | 0]).join('');
   const QS = new URLSearchParams(location.search);
   const LOCAL_TEST = QS.has('local');
-  const getWsUrl = () => QS.get('ws') || WS_SERVER_URL;
+  // ?ws= (un autre relais) ne sert qu'aux tests, sur sa machine ou son réseau local. Sur le site public il est ignoré :
+  // un lien piégé enverrait sinon la clé du compte et celle des amis au serveur de son choix
+  const WS_TEST = /^(localhost|127\.0\.0\.1|\[::1\]|10\.[\d.]+|192\.168\.[\d.]+|172\.(1[6-9]|2\d|3[01])\.[\d.]+)$/.test(location.hostname || '') ? QS.get('ws') : null;
+  const getWsUrl = () => WS_TEST || WS_SERVER_URL;
   const getHttpUrl = () => getWsUrl().replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:');
 
   // Réveil automatique du serveur Render dès l'ouverture de la page (évite l'attente de 50s à la création du salon)
@@ -484,5 +487,5 @@ const WS_SERVER_URL = "wss://duo-drift-relay.onrender.com";
 
   window.WS_SERVER_URL = WS_SERVER_URL;
   // timers : les minuteries ci-dessus, pour le salon (relances après une coupure ou une migration)
-  window.DDNet = { create, LOCAL_TEST, BLOCKED, getWsUrl, wakeServer, WS_SERVER_URL, timers: { setTimeout, clearTimeout } };
+  window.DDNet = { create, LOCAL_TEST, WS_TEST, BLOCKED, getWsUrl, wakeServer, WS_SERVER_URL, timers: { setTimeout, clearTimeout } };
 })();

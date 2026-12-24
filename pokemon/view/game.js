@@ -650,7 +650,7 @@ export function mountGame(root, { me, draft, lead, ready, cont, skip, restart, s
             <div class="bw-weather-slot" id="weatherSlot">${weatherTag(b.weather)}</div>
             <!-- Cadre de l'adversaire (Haut-Gauche), cadre Noir & Blanc -->
             <div class="hud-zone hud-top ${s.intro ? 'hud-out' : ''}">
-              <div class="bw-trainer-row"><span class="bw-trainer" style="--tc:${tTop.color}">${esc(tTop.name)}</span><div id="ballsTop" class="bw-balls">${ballsHtml(teamTop)}</div></div>
+              <div class="bw-trainer-row"><span class="bw-trainer" style="--tc:${esc(tTop.color)}">${esc(tTop.name)}</span><div id="ballsTop" class="bw-balls">${ballsHtml(teamTop)}</div></div>
               <div class="bw-box enemy">
                 <b class="bw-name" id="nameTop">${esc(pTop.name)}</b>
                 <span class="bw-lv">N.${pTop.level || 50}</span>
@@ -688,7 +688,7 @@ export function mountGame(root, { me, draft, lead, ready, cont, skip, restart, s
                 <div class="bw-hp"><div class="hp-fill ${hpClassBottom}" id="hpFillBottom" style="width:${hpPctBottom}%"></div></div>
                 <span class="bw-hpnum"><b id="hpNumBottom" class="${hpClassBottom}">${pBottom.hp}</b>/<span id="hpMaxBottom">${pBottom.maxHp}</span></span>
               </div>
-              <div class="bw-trainer-row right"><div id="ballsBottom" class="bw-balls">${ballsHtml(teamBottom)}</div><span class="bw-trainer" style="--tc:${tBottom.color}">${esc(tBottom.name)}</span></div>
+              <div class="bw-trainer-row right"><div id="ballsBottom" class="bw-balls">${ballsHtml(teamBottom)}</div><span class="bw-trainer" style="--tc:${esc(tBottom.color)}">${esc(tBottom.name)}</span></div>
             </div>
           </div>
 
@@ -938,8 +938,8 @@ export function mountGame(root, { me, draft, lead, ready, cont, skip, restart, s
     if (!L || !R) return;
     const sub = m.bestOf > 1 ? `MANCHE ${s.t.gameNo} · ${mine ? `${m.scoreB}-${m.scoreA}` : `${m.scoreA}-${m.scoreB}`}` : 'UNE SEULE MANCHE';
     el.innerHTML = `
-      <div class="sp-half left" style="--pc:${L.color}">${trainerAvatar(L, 'splash')}<b>${esc(L.name)}</b></div>
-      <div class="sp-half right" style="--pc:${R.color}">${trainerAvatar(R, 'splash')}<b>${esc(R.name)}</b></div>
+      <div class="sp-half left" style="--pc:${esc(L.color)}">${trainerAvatar(L, 'splash')}<b>${esc(L.name)}</b></div>
+      <div class="sp-half right" style="--pc:${esc(R.color)}">${trainerAvatar(R, 'splash')}<b>${esc(R.name)}</b></div>
       <div class="sp-center"><span class="sp-round">${esc(m.name.toUpperCase())}</span><span class="sp-vs">VS</span><span class="sp-sub">${sub}</span></div>`;
     el.hidden = false;
     el.classList.remove('out');

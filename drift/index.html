@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Duo Drift</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/fonts/fonts.css">
 <style>
 :root{
   --ink:#16181d; --paper:#fff8ea; --cream:#f3e9d2; --muted:#6d675c; --line2:#d9cdb3;
@@ -4405,7 +4403,8 @@ function closeNews(){ store.set('dd_seen_ver', VERSION); showMenu(); }
 $('#btnNews').textContent = 'v'+VERSION+' · Nouveautés';
 $('#btnNews').onclick = openNews;
 $('#btnNewsOk').onclick = closeNews;
-function maybeShowNews(){ if(store.get('dd_seen_ver',null)!==VERSION) openNews(); }
+// première visite : pas de journal à lire avant d'avoir joué
+function maybeShowNews(){ const vu=store.get('dd_seen_ver',null); if(vu===null) store.set('dd_seen_ver',VERSION); else if(vu!==VERSION) openNews(); }
 
 /* =====================================================================
    BOUCLE PRINCIPALE

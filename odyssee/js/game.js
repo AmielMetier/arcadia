@@ -645,7 +645,7 @@ export class Game {
     this._jT = (this._jT || 0) + dt;
     if (this._jT > 1.2) {
       this._jT = 0;
-      for (const q of syncJournal(this)) if (!q.done) this.ui.toast(`📖 Journal : « ${q.name} »`, 2200);
+      for (const q of syncJournal(this)) if (!q.done) this.ui.toast(`Nouvelle quête : ${q.name}`, 2200);
     }
     // PNJ et autres joueurs
     for (const n of this.npcs) this.npcTick(n, dt);
@@ -1554,7 +1554,7 @@ export class Game {
       opts.push([others ? `Amis (${others} en ligne)` : 'Amis', 'friends']);
       opts.push(['Carte de Dresseur', 'card'], ['Carte', 'map'], ['Code de sauvegarde', 'code'], ['Options', 'opt'], ['Fermer', 'close']);
       // une petite icône devant chaque entrée (celles du HUD et du sac)
-      const ICO = { dex: ASSETS.item('dex'), party: 'img/hud/team.png', pc: 'img/hud/save.png', bag: 'img/hud/bag.png', quests: 'img/hud/quest.png', trophies: 'img/hud/trophy.png', friends: 'img/hud/friends.png', card: ASSETS.item('wallet'), map: 'img/hud/map.png', code: ASSETS.item('notebook'), domaine: ASSETS.item('gift'), fly: ASSETS.item('sifflet-celeste'), chat: 'img/hud/chat.png' };
+      const ICO = { dex: ASSETS.item('dex'), party: 'img/hud/team.png', pc: 'img/hud/pc.png', bag: 'img/hud/bag.png', quests: 'img/hud/quest.png', trophies: 'img/hud/trophy.png', friends: 'img/hud/friends.png', card: ASSETS.item('wallet'), map: 'img/hud/map.png', code: 'img/hud/save.png', opt: 'img/hud/options.png', close: 'img/hud/sortie.png', donjon: 'img/hud/sortie.png', journalDonjon: 'img/hud/quest.png', domaine: ASSETS.item('gift'), fly: ASSETS.item('sifflet-celeste'), chat: 'img/hud/chat.png' };
       const itemHtml = ([l, k]) => `<i class="sm-ico">${ICO[k] ? `<img src="${ICO[k]}" alt="">` : ''}</i>${esc(l)}`;
       let idx = Math.min(this._menuIdx || 0, opts.length - 1);
       for (;;) {

@@ -3,6 +3,7 @@ window.HUB_GAMES = [
   {
     id: 'dogfight',
     title: 'Dogfight 3D',
+    pitch: 'Combats aériens au ras des îles, six chasseurs au choix.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Bataille aérienne',
     desc: 'Choisis ton chasseur parmi six, vise au canon et au missile, et combats au ras de vrais reliefs (îles Éoliennes, Tenerife, Kauai, Lofoten) : chacun pour soi, en équipes, en tenant des zones, en duel ou autour d\'un gros transport.',
     url: 'dogfight/',
@@ -22,6 +23,7 @@ window.HUB_GAMES = [
   {
     id: 'drift',
     title: 'Duo Drift',
+    pitch: 'Courses vues du ciel, batailles et foot en voiture.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Course & bataille',
     desc: 'Courses vues du ciel, batailles et foot en voiture : drifte, percute et décroche le Grand Prix.',
     url: 'drift/',
@@ -33,6 +35,7 @@ window.HUB_GAMES = [
   {
     id: 'david',
     title: 'DavidSimulator',
+    pitch: "Le Monopoly de Nice : achète la Prom' et ruine tes potes.", // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Édition Nice',
     desc: 'Le Monopoly de Nice : achète la Prom\', construis à Saint-Roch et ruine tes potes.',
     url: 'david/',
@@ -54,6 +57,7 @@ window.HUB_GAMES = [
   {
     id: 'calcul',
     title: 'Tête de Calcul',
+    pitch: "Le duel de calcul mental où l'on peut saboter les autres.", // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Duel de calcul mental',
     desc: 'Le duel de calcul mental où le plus rapide gagne… et peut saboter les autres.',
     url: 'calcul/',
@@ -85,6 +89,7 @@ window.HUB_GAMES = [
   {
     id: 'bastion',
     title: 'Bastion Clash',
+    pitch: 'Récolte, bâtis ta base et lance ton armée sur celle des autres.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Stratégie en temps réel',
     desc: 'Récolte, bâtis ta base et lance ton armée à l\'assaut des bastions adverses.',
     url: 'bastion/',
@@ -111,6 +116,7 @@ window.HUB_GAMES = [
   {
     id: 'outbreak',
     title: 'Outbreak : Secteur Zéro',
+    pitch: "Survie zombie en équipe : choisis ta classe et tenez jusqu'au boss.", // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Secteur Zéro',
     desc: 'Survie zombie en équipe : choisis ta classe et tenez jusqu\'au boss, jusque dans les rues de Nice.',
     url: 'outbreak/',
@@ -129,6 +135,7 @@ window.HUB_GAMES = [
   {
     id: 'filrouge',
     title: 'Fil Rouge',
+    pitch: "L'un voit la bombe, l'autre a le manuel. Parlez-vous vite.", // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Désamorçage à deux',
     desc: 'L\'un voit la bombe, l\'autre a le manuel : parlez-vous pour couper le bon fil à temps.',
     url: 'filrouge/',
@@ -146,6 +153,7 @@ window.HUB_GAMES = [
   {
     id: 'kart',
     title: 'Cyber Kart GP',
+    pitch: 'Du kart en 3D : drifts, mini-turbos et objets sur sept circuits.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Grand Prix',
     desc: 'Du kart en 3D avec drifts, mini-turbos et objets sur sept circuits déjantés.',
     url: 'kart/',
@@ -157,6 +165,7 @@ window.HUB_GAMES = [
   {
     id: 'convoy',
     title: 'Convoy Storm',
+    pitch: 'Garde la chaudière du train en vie et traverse le blizzard.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Survie dans le blizzard',
     desc: 'Gardez la chaudière du train en vie et traversez le blizzard jusqu\'à Fort-Givre.',
     url: 'convoy/',
@@ -172,6 +181,7 @@ window.HUB_GAMES = [
   {
     id: 'fief',
     title: 'Fief Maudit',
+    pitch: 'Bûcherons le jour, survivants la nuit : tenez dix nuits.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Survie médiévale en coop, jusqu\'à 6',
     desc: 'Les derniers habitants d\'un village en ruine. Le jour, abats les arbres et rentre le bois ; la nuit, garde les braseros allumés pendant que les morts sortent de la brume. Relevez les maisons, la forge, le moulin et la chapelle, gardez des vivres, tenez dix nuits, dont deux sièges du chevalier noir, puis descendez dans la crypte abattre le Roi-Squelette.',
     url: 'fief/',
@@ -188,6 +198,7 @@ window.HUB_GAMES = [
   {
     id: 'golf',
     title: 'Birdie Party',
+    pitch: 'Du golf en 3D sur 48 trous, du parcours de campagne au désert.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Golf 3D entre potes',
     desc: 'Du golf en 3D sur 48 trous, de la campagne au désert, dont 18 géants de plus d\'un demi-kilomètre : joue avec le vent, seul ou en équipes.',
     url: 'golf/',
@@ -201,6 +212,7 @@ window.HUB_GAMES = [
   {
     id: 'pokemon',
     title: 'Poké Duel',
+    pitch: 'Compose ton équipe et bats tes potes en tournoi.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Tournoi 3v3',
     desc: "Draft tes Pokémon parmi des centaines (générations 1 à 6, Méga-Évolutions comprises), donne-leur un objet et affronte tes potes en tournoi jusqu'à la finale : en 3 contre 3, en double façon VGC ou à 2 joueurs contre 2.",
     url: 'pokemon/',
@@ -220,6 +232,7 @@ window.HUB_GAMES = [
   {
     id: 'odyssee',
     title: 'Odyssée',
+    pitch: 'Une vraie aventure Pokémon façon DS, à croiser avec tes potes.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Aventure façon DS',
     desc: 'Une grande aventure Pokémon en fausse 3D, comme sur DS : 8 arènes, la Team Éclipse, Lugia Obscur, le Conseil 4 et la Ligue. Chacun mène son aventure, sauvegardée en ligne sur son compte, et on se croise dans la région pour échanger et se défier.',
     url: 'odyssee/',
@@ -231,6 +244,7 @@ window.HUB_GAMES = [
   {
     id: 'minigolf',
     title: 'Mini-Golf Party',
+    pitch: '72 trous délirants : loopings, lave, glace et plafonds aimantés.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Parcours déjantés',
     desc: 'Du mini-golf en 3D à la souris ou au doigt : 72 trous sur dix parcours, dont le Marathon et ses 18 trous géants, avec loopings, plafonds aimantés, glace, boue et lave.',
     url: 'minigolf/',
@@ -242,6 +256,7 @@ window.HUB_GAMES = [
   {
     id: 'royale',
     title: 'Island Rush',
+    pitch: 'Battle royale sur une île : saute, fouille, construis, survis.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Battle royale sur une île',
     desc: 'Saute de la montgolfière sur une île d\'un kilomètre carré, fouille maisons et coffres, casse et construis, et sois le dernier debout quand la tempête se referme. Les places libres sont prises par des bots. Au clavier et à la souris, ou à la manette.',
     url: 'royale/',
@@ -260,6 +275,7 @@ window.HUB_GAMES = [
   {
     id: 'mollo',
     title: 'Mollo !',
+    pitch: 'Des pantins tout mous se bagarrent au-dessus du vide.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Le dernier debout gagne',
     desc: 'Bagarre de pantins tout mous au-dessus du vide : cogne, assomme, attrape, soulève et jette tes potes depuis six arènes, des toits à l\'incinérateur. Ramasse une poêle ou un pétard, rattrape-toi au rebord, hisse-toi, et méfie-toi des rouleaux à pointes.',
     url: 'mollo/',
@@ -278,6 +294,7 @@ window.HUB_GAMES = [
   {
     id: 'sitenoir',
     title: 'Site Noir',
+    pitch: "Des enquêteurs, une lampe, et l'un de vous peut jouer le monstre.", // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Un monstre contre l\'équipe',
     desc: 'Horreur à la première personne : trois ou quatre enquêteurs entrent dans un complexe abandonné avec une lampe et une batterie. Trouvez le badge, la clé, les fusibles, relancez le générateur et remontez avec une preuve. L\'un de vous peut jouer le monstre : il voit dans le noir, coupe les lumières et bloque les portes.',
     url: 'sitenoir/',
@@ -295,6 +312,7 @@ window.HUB_GAMES = [
   {
     id: 'mystery',
     title: 'Mystère Mystère',
+    pitch: 'Un manoir, un meurtrier caché parmi les invités, un shérif armé.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Un meurtrier parmi les invités',
     desc: 'Murder mystery à la première personne dans un manoir à trois étages : un meurtrier caché au couteau, un shérif au revolver, et des innocents qui ramassent l\'or. Passages secrets, coupures de courant, revolver qui tombe : trouve qui c\'est avant qu\'il ne soit trop tard.',
     url: 'mystery/',
@@ -312,6 +330,7 @@ window.HUB_GAMES = [
   {
     id: 'backrooms',
     title: 'The Backrooms',
+    pitch: 'Perds-toi dans un endroit étrange et immense, et trouve la sortie.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Survie & Horreur',
     // volontairement vague : ce qu'on y trouve se découvre en jouant
     desc: 'Seul ou à plusieurs, perds-toi dans un endroit étrange et immense… et trouve comment en sortir.',
@@ -345,8 +364,9 @@ window.HUB_GAMES = [
   {
     id: 'synapse',
     title: 'Synapse',
+    pitch: 'Six épreuves de réflexes et de rythme, cinq minutes par jour.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Réflexes & rythme',
-    desc: 'Quatre épreuves de réflexes et de rythme et une session de 5 minutes par jour : la difficulté suit ton niveau, et un tableau de bord garde tes progrès.',
+    desc: 'Six épreuves de réflexes et de rythme et une session de 5 minutes par jour : la difficulté suit ton niveau, et un tableau de bord garde tes progrès.',
     url: 'synapse/',
     minPlayers: 1, maxPlayers: 6, // chacun joue de son côté ; les résultats restent dans le navigateur (pas de classement)
     accent: '#38bdf8',
@@ -355,21 +375,24 @@ window.HUB_GAMES = [
   {
     id: 'cordon',
     title: 'CRS vs Manifs',
-    tag: 'Tenez la ligne, à 4',
-    desc: 'Chacun commande sa section de CRS face à une manif qui grossit à chaque vague : repousse la foule au bouclier (elle vole très bien), embarque les casseurs au fourgon, arrose tout le monde au camion à eau, et tiens la ligne sans bavure.',
+    pitch: 'Assomme les casseurs et lance-les dans le fourgon, façon basket.', // une phrase courte : vignette et vitrine (la fiche montre desc)
+    tag: 'Baston burlesque, à 4',
+    desc: 'Tu mènes une section de CRS face à une manif de clowns : fonce dans le tas, attrape les casseurs et marque des paniers dans le fourgon. Neuf missions, trois quartiers, trois boss (dont un canard géant) et des améliorations à choisir.',
     url: 'cordon/',
     minPlayers: 1, maxPlayers: 4,
-    accent: '#f3c623',
-    icon: '🛡️', score: 'Vagues tenues',
+    accent: '#ffcf33',
+    icon: '🛡️', score: 'Meilleur score',
     settings: [
+      { key: 'mode', label: 'Partie', options: [['campagne', 'Campagne (9 missions)'], ['infini', 'Sans fin']], def: 'campagne' },
+      { key: 'level', label: 'Difficulté', options: [['facile', 'Facile'], ['normal', 'Normale'], ['expert', 'Difficile']], def: 'normal' },
       { key: 'bots', label: 'Chefs IA (Bots)', options: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']], def: 1 },
-      { key: 'level', label: 'Niveau des chefs IA', options: [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'Difficile']], def: 'normal' },
     ],
     cover: 'cordon/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
   },
   {
     id: 'crue',
     title: 'Crue',
+    pitch: 'Tower defense : la rivière lâche ses créatures sur le village.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Tower defense contre la crue',
     desc: 'La crue lâche ses créatures vers le village : sept tours, dix niveaux à étoiles, en coop jusqu\'à quatre, ou en duel, un camp défend pendant que l\'autre attaque.',
     url: 'crue/',
@@ -427,7 +450,7 @@ window.HUB_GAME_INFO = {
   pokemon: { genre: 'strategie', time: '15–40 min',
     keys: [['Clic', 'Choisir un Pokémon, une attaque, une cible'], ['Survol', 'Détails d\'une attaque, d\'un talent, d\'un objet'], ['🎮 Manette', 'Croix : choisir · A : valider · B : retour']],
     tips: ['Les types comptent : l\'eau bat le feu, le feu bat la plante.', 'Pense à soigner ton équipe avant le tournoi.'] },
-  odyssee: { genre: 'aventure', time: 'Longue aventure',
+  odyssee: { genre: 'aventure', time: 'des heures de jeu',
     keys: [['Flèches / ZQSD', 'Marcher'], ['Maj', 'Courir'], ['Espace', 'Parler, valider'], ['U', 'Afficher / replier le HUD'], ['Échap', 'Menu'], ['🎮 Manette', 'Croix : marcher · A : parler · B : annuler · X : courir · Y : menu']],
     tips: ['Ta partie est sauvegardée en ligne avec ton compte.', 'Parle aux autres joueurs pour échanger ou combattre.', 'Les CS ouvrent des recoins cachés le long des routes.'] },
   minigolf: { genre: 'sport', time: '10–20 min',
@@ -445,12 +468,9 @@ window.HUB_GAME_INFO = {
   mollo: { genre: 'party', time: '5–10 min',
     keys: [['ZQSD', 'Marcher'], ['Espace', 'Sauter · se hisser · soulever'], ['F / clic gauche', 'Frapper · maintiens : gros coup'], ['Maj / C', 'Se protéger'], ['E / clic droit', 'Saisir (maintenu) · lâcher : jeter · ramasser ou lancer un objet'], ['Échap', 'Menu'], ['🎮 Manette', 'A : sauter · X / RT : frapper · B / LT : saisir · Y, LB, RB : se protéger']],
     tips: ['La garde arrête les poings, le gros coup la brise, la saisie passe à travers.', 'Attrape celui qui arme un gros coup : son coup part en fumée.', 'Trois poings d\'affilée éjectent.', 'La barre sous un nom vire au rouge : il est assez sonné pour être soulevé. Saisis-le, saute, lâche au bord.', 'En tenant quelqu\'un, F donne un coup de tête.', 'En tombant, garde E : tes mains attrapent le rebord.', 'Accroché, maintiens Espace pour te hisser. Tes bras lâchent au bout de 7 secondes.', 'En pleine course, saute et frappe : coup de pied sauté.', 'Marteler réveille plus vite.', 'Un pétard ramassé s\'allume aussitôt : lance-le vite.', 'Avec le parapluie, on plane au-dessus du vide.', 'Quand l\'alarme sonne à l\'incinérateur, quitte les trappes.'] },
-  casino: { genre: 'party', time: '5–20 min',
-    keys: [['ZQSD + souris', 'Marcher, regarder (clic dans la salle)'], ['E / clic', 'S\'asseoir à une machine, une table, la roulette ou les caisses'], ['Blackjack', 'Espace tirer · Entrée rester · D doubler · S séparer'], ['Hold\'em', 'Espace suivre · F se coucher'], ['Espace', 'Lancer les rouleaux'], ['← →', 'Changer la mise'], ['Tab', 'Aller directement à un jeu'], ['L · C', 'Classement · mes comptes'], ['Échap', 'Se lever']],
-    tips: ["5 € fictifs tombent chaque jour à minuit, et la grande roue t'offre de 3 à 20 € toutes les 3 h.", "Le gain net compare ton solde à tout ce que tu as reçu : c'est lui qui classe les meilleurs.", 'Chaque machine affiche son taux de retour : sur la durée, la maison garde un peu de chaque mise.', "Le ⭐ remplace n'importe quel symbole."] },
-  cordon: { genre: 'strategie', time: '10–25 min',
-    keys: [['ZQSD + souris', 'Marcher, viser'], ['Clic · Espace', 'Pousser au bouclier · arroser (camion)'], ['Clic droit · F', 'Matraque'], ['E', 'Interpeller, déposer au fourgon, monter dans le camion'], ['1 à 4', 'Ligne, coin, cercle, colonne'], ['R · C · G', 'Tenir / suivre · charger · fumigène'], ['🎮 Manette', 'Stick gauche : bouger · stick droit : viser · RT : pousser · X : matraque · A : agir']],
-    tips: ['La matraque, c\'est pour les casseurs en noir : sur un pacifique, c\'est une bavure et la tension grimpe.', 'Un agent tourné vers la foule arrête les projectiles avec son bouclier : gare aux casseurs qui prennent de côté.', 'Trois coups mettent un casseur à terre : E pour l\'interpeller, puis E au fourgon pour 30 crédits.', 'R fige ta section là où elle est : pratique pour boucher un trou pendant que tu vas interpeller.', 'Le camion à eau repousse tout un pan de foule, mais sa citerne se vide vite.', 'Les pacifiques finissent par rentrer chez eux : pas besoin de tous les repousser.', 'Entre deux vagues, l\'armurerie partage les crédits de toute l\'équipe.'] },
+  cordon: { genre: 'action', time: '10 min',
+    keys: [['ZQSD + souris', 'Marcher, viser'], ['Clic gauche', 'Coup de bouclier · lancer · arroser'], ['Clic droit · E', 'Attraper un casseur assommé · monter dans le camion'], ['Espace', 'Percée'], ['C', 'Charge de ta section'], ['F', 'Fumigène'], ['R · 1 2 3', 'Tenir ou suivre · ligne, coin, cercle'], ['🎮 Manette', 'Sticks : bouger, viser · RT : taper · A : attraper · B : percée · Y : charge · LB : fumigène']],
+    tips: ['Un casseur assommé se relève au bout de quelques secondes : attrape-le vite.', 'De loin, un panier dans le fourgon rapporte plus.', 'Lance un casseur dans la foule : strike.', 'La percée traverse tout, même les cailloux.', 'Le rugbyman gratte le sol avant de foncer : écarte-toi, il finit sonné. Ou tape-le en face au bon moment.', 'Le meneur au mégaphone excite les autres : lui d\'abord.', 'Ne touche jamais à Mamie.', 'Les bottes de foin du tracteur roulent quand on tape dedans.', 'Un coup de bouclier au bon moment arrête l\'onde de la sono.', 'Une série sans trou multiplie tes points jusqu\'à cinq.'] },
   synapse: { genre: 'reflexion', time: '5 min',
     keys: [['Espace', 'Frapper sur le temps'], ['← →', 'Trier'], ['Souris ou doigt', 'Toucher les cibles, suivre les formes'], ['1 à 9', 'Choisir une pastille'], ['Micro', 'Épreuve Voix'], ['Échap', 'Pause']],
     tips: ['La Session du jour enchaîne les six épreuves en 5 minutes.', 'Sur une tablette, tout se joue au doigt.', 'Besoin de plus de temps ? Active « Temps large » dans les réglages.', 'La difficulté monte quand tu réussis plus de 85 % des essais, et redescend sous 75 %.', 'Avec un casque sans fil, fais le « Calage du son » dans les réglages.'] },

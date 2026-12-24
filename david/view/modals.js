@@ -82,7 +82,7 @@ export function auctionHtml(board, S, me, name) {
   const p = S.players.find((q) => q.id === me.id);
   const left = a.active.filter((id) => !a.passed.includes(id));
   const chips = a.active.map((id) => { const q = S.players.find((x) => x.id === id);
-    return `<span class="bidder${a.passed.includes(id) ? ' out' : ''}${a.bidder === id ? ' lead' : ''}"><i style="background:${q.color}"></i>${esc(q.name)}</span>`; }).join('');
+    return `<span class="bidder${a.passed.includes(id) ? ' out' : ''}${a.bidder === id ? ' lead' : ''}"><i style="background:${esc(q.color)}"></i>${esc(q.name)}</span>`; }).join('');
   let ctl = '';
   if (mine) {
     ctl = a.bidder === me.id ? '<p class="lead-msg">Tu as la meilleure offre. Attends que les autres passent…</p>'
@@ -185,7 +185,7 @@ export function tradeTimerHtml(S, t, name) {
 
 // Échange entre deux autres joueurs, vu en spectateur (lecture seule)
 export function watchHtml(board, S, t, name) {
-  const dot = (id) => { const p = S.players.find((q) => q.id === id); return `<i class="dot" style="background:${p ? p.color : '#888'}"></i>`; };
+  const dot = (id) => { const p = S.players.find((q) => q.id === id); return `<i class="dot" style="background:${esc(p ? p.color : '#888')}"></i>`; };
   return `<h2>Échange en cours</h2>
     <p class="watchwho">${dot(t.from)}<b>${esc(name(t.from))}</b> propose à ${dot(t.to)}<b>${esc(name(t.to))}</b></p>
     ${tradeTimerHtml(S, t, name)}
@@ -221,7 +221,7 @@ export function tradeComposeHtml(board, S, me, partner) {
   const col = (pid, key) => tradable(pid).map((i) => `<label class="ck"><input type="checkbox" data-${key}="${i}"><i style="background:${board.spaces[i].color}"></i>${esc(board.spaces[i].name)}${S.props[i].mortgaged ? ' <small>(hyp.)</small>' : ''}</label>`).join('') || '<p class="hint">Rien d\'échangeable.</p>';
   const out = S.trades.filter((t) => t.from === me.id);
   return `<h2>Proposer un échange</h2>
-    <div class="seg">${others.map((p) => `<button data-partner="${p.id}" class="${p.id === partner ? 'sel' : ''}"><i style="background:${p.color}"></i>${esc(p.name)}${sameTeam(S, me.id, p.id) ? ' <small>coéquipier</small>' : ''}</button>`).join('')}</div>
+    <div class="seg">${others.map((p) => `<button data-partner="${p.id}" class="${p.id === partner ? 'sel' : ''}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}${sameTeam(S, me.id, p.id) ? ' <small>coéquipier</small>' : ''}</button>`).join('')}</div>
     <div class="cols"><div><h3>Tu donnes</h3>${col(me.id, 'g')}<label class="lbl">Argent (tu as ${money(mine.cash)})</label><div class="cashrow"><input type="number" id="gCash" min="0" max="${mine.cash}" step="10" value="0">${billHtml(0, ' empty')}</div>
       ${mine.jailCards.length ? '<label class="ck"><input type="checkbox" id="gCard"> Ta carte « Libéré de prison »</label>' : ''}</div>
     <div><h3>Tu demandes</h3>${col(partner, 'w')}<label class="lbl">Argent (${esc(them.name)} a ${money(them.cash)})</label><div class="cashrow"><input type="number" id="wCash" min="0" max="${them.cash}" step="10" value="0">${billHtml(0, ' empty')}</div>
@@ -236,7 +236,7 @@ export function overHtml(board, S, name) {
   const why = { bankruptcy: 'Première faillite : la partie Express s\'arrête au patrimoine.', time: 'Fin du chrono de 40 minutes : victoire au patrimoine.', lastStanding: 'Il ne reste qu\'un joueur solvable.', lastTeam: 'L\'équipe adverse a fait faillite.' }[S.endReason] || '';
   if (S.cfg.teams) {
     const ts = teamStandings(S, board);
-    const teamRows = ts.map((t, k) => `<div class="teamres${k === 0 ? ' win' : ''}"><b>${k === 0 ? '🏆 ' : ''}${esc(t.name)}</b><span>${t.members.map((id) => { const p = S.players.find((q) => q.id === id); return `<i class="dot" style="background:${p.color}"></i>${esc(p.name)}`; }).join(' · ')}</span><em>${t.alive ? money(t.total) : 'faillite'}</em></div>`).join('');
+    const teamRows = ts.map((t, k) => `<div class="teamres${k === 0 ? ' win' : ''}"><b>${k === 0 ? '🏆 ' : ''}${esc(t.name)}</b><span>${t.members.map((id) => { const p = S.players.find((q) => q.id === id); return `<i class="dot" style="background:${esc(p.color)}"></i>${esc(p.name)}`; }).join(' · ')}</span><em>${t.alive ? money(t.total) : 'faillite'}</em></div>`).join('');
     return overBody(board, S, name, rows, `${esc(TEAM_NAMES[S.winnerTeam ?? ts[0].team])} l'emporte !`, why + (S.endReason === 'lastTeam' ? '' : ' Patrimoine cumulé des deux coéquipiers.'), `<div class="teamsres">${teamRows}</div>`);
   }
   return overBody(board, S, name, rows, `${esc(name(S.winner))} l'emporte !`, why, '');
@@ -249,6 +249,6 @@ function overBody(board, S, name, rows, title, why, extra) {
     ${extra || `<div class="podium">${podium}</div>`}
     <table class="rank"><tr><th>#</th><th>Joueur</th><th>Patrimoine</th><th>Loyers perçus</th><th>Loyers payés</th><th>Distance</th><th>Prison</th></tr>
     ${rows.map((r, k) => { const p = S.players.find((q) => q.id === r.id), st = S.stats.players[p.id];
-      return `<tr class="${p.bankrupt ? 'out' : ''}"><td>${k + 1}</td><td><i class="dot" style="background:${p.color}"></i>${esc(p.name)}</td><td>${p.bankrupt ? 'faillite' : money(r.total)}</td><td>${money(st.rentIn)}</td><td>${money(st.rentOut)}</td><td>${st.dist} cases</td><td>${st.jailTurns} tour${st.jailTurns > 1 ? 's' : ''}</td></tr>`; }).join('')}</table>
+      return `<tr class="${p.bankrupt ? 'out' : ''}"><td>${k + 1}</td><td><i class="dot" style="background:${esc(p.color)}"></i>${esc(p.name)}</td><td>${p.bankrupt ? 'faillite' : money(r.total)}</td><td>${money(st.rentIn)}</td><td>${money(st.rentOut)}</td><td>${st.dist} cases</td><td>${st.jailTurns} tour${st.jailTurns > 1 ? 's' : ''}</td></tr>`; }).join('')}</table>
     <div class="row end"><button class="btn big yellow" id="overStats">📊 Statistiques détaillées</button><button class="btn big" id="backHub">Retour au salon</button></div></div>`;
 }

@@ -58,7 +58,7 @@ console.log(`✓ Initial open on '${initialItem}': pocket '${targetPId}' (index 
 import fs from 'fs';
 const resolvePath = (p) => fs.existsSync(p) ? p : 'arcadia/' + p;
 const gameCode = fs.readFileSync(resolvePath('odyssee/js/game.js'), 'utf8');
-assert(gameCode.includes("if (o.leader != null || o.champion || h % 3 === 0) o.trainer = { ...o.trainer, megaSp: 'auto', megaSeed: h };"), "game.js doit autoriser les dresseurs aléatoires à méga-évoluer à 5+ badges");
+assert(gameCode.includes("if (o.leader != null || o.champion || (!isGrunt && h % 3 === 0)) o.trainer = { ...o.trainer, megaSp: 'auto', megaSeed: h };"), "game.js doit autoriser les dresseurs aléatoires à méga-évoluer à 5+ badges");
 
 // 4. Verify battleView.js code passes initialItem
 const bvCode = fs.readFileSync(resolvePath('odyssee/js/ui/battleView.js'), 'utf8');

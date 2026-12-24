@@ -83,7 +83,7 @@ function browser(port, env = {}) {
   const L = {};
   const w = {
     console, setTimeout, clearTimeout, setInterval, clearInterval, performance, URLSearchParams, BroadcastChannel, MessageChannel, crypto: globalThis.crypto,
-    location: { search: `?ws=ws://127.0.0.1:${port}`, origin: 'http://localhost', pathname: '/' },
+    location: { search: `?ws=ws://127.0.0.1:${port}`, origin: 'http://localhost', hostname: 'localhost', pathname: '/' },
     fetch: () => Promise.resolve(), WebSocket,
     document: { hidden: false, addEventListener: () => {} },
     addEventListener: (k, fn) => { (L[k] = L[k] || []).push(fn); },

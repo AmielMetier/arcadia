@@ -180,10 +180,12 @@ export function briefingHtml({ role, squad, cfg, embedded, canStart, solo, myCla
 // Fait tenir un panneau dans la fenêtre : on réduit l'échelle plutôt que de faire défiler
 export function fitPanel(el) {
   if (!el) return;
-  el.style.transform = '';
+  el.style.transform = ''; el.classList.remove('defile');
   const pad = 20;
   const sx = (innerWidth - pad) / el.offsetWidth, sy = (innerHeight - pad) / el.offsetHeight;
   const k = Math.min(1, sx, sy);
+  // petit écran : la fiche garde sa taille et défile, plutôt que de devenir illisible
+  if (k < 0.85 && (innerHeight < 600 || innerWidth < 700)) { el.classList.add('defile'); return; }
   if (k < 1) el.style.transform = `scale(${Math.max(0.45, k)})`;
 }
 

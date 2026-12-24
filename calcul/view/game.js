@@ -167,7 +167,8 @@ export function mountGame(root, { me, answer, emote, sabotage = () => {}, joker 
     c.style.zoom = '';
     const availH = stage.clientHeight - 14, availW = stage.clientWidth - 14, h = c.offsetHeight, w = c.offsetWidth;
     if (!h || !w) return;
-    const min = innerWidth < 820 ? 0.72 : 0.5, max = innerWidth < 820 ? 1 : 1.5;
+    const petit = innerWidth < 820 || innerHeight < 560;   // téléphone, debout ou couché : lisible d'abord, quitte à faire défiler
+    const min = !petit ? 0.5 : c.classList.contains('setup') ? 1 : 0.72, max = petit ? 1 : 1.5;
     const k = Math.max(min, Math.min(max, availH / h, availW / w));
     c.style.zoom = Math.abs(k - 1) < 0.02 ? '' : String(Math.floor(k * 1000) / 1000);
   }

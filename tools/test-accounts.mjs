@@ -67,7 +67,7 @@ const post = async (port, path, o) => { const r = await fetch(`http://127.0.0.1:
 import fs from 'node:fs';
 const ls = new Map();
 globalThis.window = globalThis;
-globalThis.location = { search: '?ws=ws://127.0.0.1:8141' };
+globalThis.location = { hostname: '127.0.0.1', search: '?ws=ws://127.0.0.1:8141' };
 globalThis.localStorage = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) };
 globalThis.atob ??= (s) => Buffer.from(s, 'base64').toString('binary');
 globalThis.btoa ??= (s) => Buffer.from(s, 'binary').toString('base64');
@@ -196,6 +196,35 @@ try {
   // le serveur refuse une clé d'accès fausse même en écrivant directement
   const r = await post(8141, '/account/put', { user: 'zz_test', auth: '0'.repeat(64), blob: { iv: 'a', ct: 'b' } });
   ok(r.status === 403, 'écriture sans le bon mot de passe refusée');
+  // essais répartis sur des adresses différentes : bloqués aussi, sauf pour une adresse d'où le compte s'est déjà connecté
+  const de = async (ip, path, o) => (await fetch('http://127.0.0.1:8141' + path, { method: 'POST', headers: { 'cf-connecting-ip': ip }, body: JSON.stringify(o) })).status;
+  const blob = { iv: 'a', ct: 'b' }, bon = 'a'.repeat(64), faux = 'b'.repeat(64);
+  ok(await de('9.9.9.9', '/account/create', { user: 'cible', auth: bon, blob }) === 200 && await de('9.9.9.9', '/account/login', { user: 'cible', auth: bon }) === 200, 'compte cible créé et connecté');
+  const essais = []; for (let i = 0; i < 45; i++) essais.push(await de('10.0.0.' + i, '/account/login', { user: 'cible', auth: faux }));
+  ok(essais[0] === 403 && essais.at(-1) === 429, 'essais depuis beaucoup d\'adresses : attente');
+  ok(await de('9.9.9.9', '/account/login', { user: 'cible', auth: bon }) === 200, 'le propriétaire, lui, entre toujours');
+  const crees = await Promise.all(Array.from({ length: 15 }, (_, i) => de('8.8.8.8', '/account/create', { user: 'serie' + i, auth: bon, blob })));
+  ok(crees.filter((s) => s === 200).length === 10 && crees.filter((s) => s === 429).length === 5, 'au plus dix comptes par heure et par adresse');
+  // changer de mot de passe
+  A.logout(); await A.create('Dora', 'court1', { ...profil, n: 'Dora' });
+  const vieux = JSON.parse(ls.get('hub_login')).auth;
+  ok((await A.passwd('pas le bon', 'nouveau-long-1', { n: 'x' }).catch((x) => x)).code === 'old', 'changer sans le bon mot de passe actuel : refusé');
+  ok((await post(8141, '/account/passwd', { user: 'dora', auth: faux, auth2: bon, blob })).status === 403, 'idem en écrivant directement au relais');
+  // un vieil appareil enregistre au même moment : il ne remet pas l'ancien mot de passe
+  const vieil = () => post(8141, '/account/put', { user: 'dora', auth: vieux, blob });
+  await Promise.all([A.passwd('court1', 'nouveau-long-1', { ...profil, n: 'Dora2' }), vieil(), sleep(20).then(vieil), sleep(60).then(vieil), sleep(120).then(vieil)]);
+  await sleep(600);
+  ok((await vieil()).status === 403, 'l\'ancienne session n\'écrit plus');
+  A.logout();
+  ok((await A.login('dora', 'court1').catch((x) => x)).code === 'auth', 'ancien mot de passe refusé');
+  ok((await A.login('dora', 'nouveau-long-1')).n === 'Dora2', 'nouveau mot de passe : le profil se relit');
+  srv.kill(); await sleep(200); srv = start(8141, SRV_ENV); await sleep(700);
+  ok((await A.login('dora', 'nouveau-long-1')).n === 'Dora2', 'toujours bon après un redémarrage du relais');
+  // une page du vrai site n'écoute pas ?ws=
+  const src = fs.readFileSync(new URL('../hub/account.js', import.meta.url), 'utf8'), appels = [];
+  new Function('window', 'location', 'fetch', 'localStorage', src + ';return window.HubAccount.status();')({}, { hostname: 'amielmetier.github.io', search: '?ws=wss://pirate.example' }, async (u) => { appels.push(u); throw new Error('stop'); }, globalThis.localStorage);
+  await sleep(50);
+  ok(appels.length === 1 && appels[0].startsWith('https://duo-drift-relay.onrender.com/'), 'sur le site public, ?ws= est ignoré');
   const r2 = await post(8142, '/account/login', { user: 'amiel', auth: '0'.repeat(64) });
   ok(r2.status === 503, 'sans jeton GitHub : 503');
 } finally {

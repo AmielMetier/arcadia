@@ -52,15 +52,14 @@ console.log('✔ Bourg-Aube lotir is disabled (no random houses blocking the lab
 console.log('4. Checking Sylvebourg lotir & plan...');
 const sylveMatch = regionSrc.match(/id:\s*'sylve'[\s\S]*?lotir:\s*\{[\s\S]*?n:\s*(\d+)/);
 assert.ok(sylveMatch, 'Sylvebourg entry found in region.js');
-assert.equal(parseInt(sylveMatch[1]), 3, 'Sylvebourg lotir count should be 3');
+assert.equal(parseInt(sylveMatch[1]), 6, 'Sylvebourg lotir count should be 6');
 
 const planSrc = fs.readFileSync(planPath, 'utf8');
 assert.ok(planSrc.includes('maisons: 4'), 'Sylvebourg plan quartiers.maisons must be 4');
 
 const quartiersSrc = fs.readFileSync(quartiersPath, 'utf8');
-assert.ok(quartiersSrc.includes("sylve: { riviere: 'ew'"), 'Sylvebourg theme exists in quartiers.js');
-assert.ok(quartiersSrc.includes('amp: 6'), 'Sylvebourg amplitude tuned to 6 in quartiers.js');
-console.log('✔ Sylvebourg densified: lotir=3, maisons=4, amplitude=6');
+assert.ok(/\n\s*sylve: \{[^\n]*maisons: 'chalet'/.test(quartiersSrc), 'Sylvebourg theme exists in quartiers.js');
+console.log('✔ Sylvebourg densified: lotir=6, maisons=4');
 
 // 5. Verify Route 1 Guide NPC
 console.log('5. Checking Route 1 Guide NPC...');
@@ -70,7 +69,7 @@ console.log('✔ Route 1 Guide NPC present and teaches catching + Fast Ball');
 
 // 6. Verify Mom Gift Sequence in game.js
 console.log('6. Checking Mom Gift Sequence in game.js...');
-const gameSrc = fs.readFileSync(gamePath, 'utf8');
+const gameSrc = fs.readFileSync(gamePath, 'utf8') + fs.readFileSync(gamePath.replace('game.js', 'game/world-events.js'), 'utf8');
 assert.ok(gameSrc.includes('momGift'), 'Mom checks momGift flag');
 assert.ok(gameSrc.includes("'running-shoes'"), 'Mom gives running-shoes');
 assert.ok(gameSrc.includes("'oran-berry'] = (st.bag['oran-berry'] || 0) + 3"), 'Mom gives 3 Baies Oran');

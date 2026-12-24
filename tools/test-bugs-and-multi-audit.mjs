@@ -45,8 +45,8 @@ console.log('4. Auditing input.js and overworld shortcuts in game.js...');
 const inputSrc = fs.readFileSync(resolvePath('arcadia/odyssee/js/input.js'), 'utf8');
 const gameSrc = fs.readFileSync(resolvePath('arcadia/odyssee/js/game.js'), 'utf8');
 
-assert.ok(inputSrc.includes("KeyI: 'bag'"), 'input.js must map KeyI to bag');
-assert.ok(inputSrc.includes("KeyP: 'chat'"), 'input.js must map KeyP to chat');
+assert.ok(/\bi: 'bag'/.test(inputSrc), 'input.js : la lettre I ouvre le sac');
+assert.ok(/\bp: 'chat'/.test(inputSrc), 'input.js : la lettre P ouvre le chat');
 assert.ok(inputSrc.includes("KeyY: 'ball'"), 'input.js must map KeyY to ball/registered');
 
 assert.ok(gameSrc.includes("if (k === 'chat')"), 'game.js onKey must handle chat action');

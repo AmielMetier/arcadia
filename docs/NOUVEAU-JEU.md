@@ -113,6 +113,8 @@ reprend le dernier état reçu et relance la question en cours (`restartQuestion
      (les valeurs numériques arrivent en nombres). Un réglage avec la clé `bots` est filtré pour ne pas dépasser `maxPlayers`.
      `group` ajoute un intertitre (ex. « Règles maison »).
    - `maxPlayers` ≤ 6 (capacité du salon, `DDRoom.MAX_PLAYERS`).
+   - `cover` : l'affiche 960 × 540 ; lancer ensuite `python3 tools/vignettes.py` (petite image des cartes, `assets/vignettes/`) ;
+   - `pitch` : une phrase courte (moins de 60 signes) pour la carte du jeu et la vitrine ;
    - `tag` : le sous-titre de l'affiche ; `desc` : **une seule phrase**, écrite pour les joueurs.
    - `big: true` : range le jeu dans les « Gros jeux », les jeux beaucoup plus complets (aujourd'hui The Backrooms et
      Odyssée) : rangée à part en haut de l'accueil, avec ses boutons pour jouer, et en tête du choix du jeu dans le salon.
