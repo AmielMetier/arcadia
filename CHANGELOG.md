@@ -1,5 +1,15 @@
 # Journal des versions — Arcadia
 
+## 5.194 — 24 décembre 2026
+- **Hub** — Nouveau : Arcadia Casino, un grand casino en 3D en argent fictif (TahitoaSenis)
+- **Hub** — Nouveau : grandes bornes « Ruée vers l'or » et casino plus réaliste (TahitoaSenis)
+- **Hub** — Nouveau : grandes bornes Huff N' More Puff, double roue et mode auto (TahitoaSenis)
+- **Hub** — Nouveau : une vraie salle de casino, vivante et réaliste (TahitoaSenis)
+  - Nouveau plan : murs qui ondulent, allées de marbre, îlots de machines, bar rond, tables en cercle, gradins en arc
+  - Croupiers, barman et une trentaine de clients réalistes, qui jouent aux cartes, à la roulette et aux machines
+  - Lumière et ombres précalculées, symboles Fruit Royal en vraie 3D, barres de jeu laquées
+  - Les plantes qui sortaient du sol ont disparu
+
 ## 5.193 — 24 décembre 2026
 - **CRS vs Manifs** — le jeu est entièrement refait.
   - Nouvelle façon de jouer : assomme un casseur, attrape-le et lance-le dans le panier du fourgon. De loin, ça rapporte plus ; dans la foule, ça fait un strike.
