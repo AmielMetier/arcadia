@@ -1,5 +1,9 @@
 # Journal des versions — Arcadia
 
+## 5.191 — 24 décembre 2026
+- **Arcadia** — l'accueil se charge plus vite : images plus légères, et la bande-annonce attend que la page soit prête.
+- **Outbreak, Tête de Calcul** — sur téléphone, les textes gardent une taille lisible : la fiche de départ défile et son bouton reste visible.
+
 ## 5.190 — 24 décembre 2026
 - **Comptes** — tu peux changer ton mot de passe : sur l'accueil, « Modifier », puis « Changer mon mot de passe ». Tes autres appareils devront se reconnecter.
 

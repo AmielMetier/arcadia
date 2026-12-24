@@ -1,7 +1,7 @@
 /* Hub : profil, salon commun et lancement des jeux dans une iframe.
    Le salon (DDRoom) vit ici pendant toute la session : changer de jeu ne coupe pas la connexion. */
 (function () {
-  const VERSION = '5.190';
+  const VERSION = '5.191';
   const $ = (s) => document.querySelector(s);
   const ORIGIN = location.origin === 'null' ? '*' : location.origin;
   const GAMES = window.HUB_GAMES;
@@ -105,9 +105,11 @@
     const I = INFO[g.id] || {}, bots = g.bots || (g.settings || []).some((s) => s.key === 'bots');
     return [GENRE[I.genre], I.time, `${g.minPlayers}–${g.maxPlayers} joueurs`, tout && bots && 'avec des bots pour compléter'].filter(Boolean);
   }
+  // petite affiche (tools/vignettes.py) pour les cartes ; l'affiche entière sert de repli et dans la vitrine
+  const vignette = (g) => `src="assets/vignettes/${esc(g.id)}.webp?v=${VERSION}" data-cv="${esc(g.cover)}" onerror="if(this.dataset.cv){this.src=this.dataset.cv;this.dataset.cv=''}else this.remove()"`;
   function gameCard(g, { el = 'div', cls = '', attrs = '', extra = '' } = {}) {
     return `<${el} class="game${cls}" ${attrs}>
-      <span class="cv" style="--acc:${esc(g.accent || '#2b8cff')}"><b class="ph">${esc(g.title)}</b><img src="${esc(g.cover)}" alt="" width="960" height="540" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="this.remove()"></span>
+      <span class="cv" style="--acc:${esc(g.accent || '#2b8cff')}"><b class="ph">${esc(g.title)}</b><img ${vignette(g)} alt="" width="640" height="360" loading="lazy" decoding="async" onload="this.classList.add('in')"></span>
       <span class="tx"><b class="gt">${esc(g.title)}</b><span class="meta">${gameMeta(g).map((x) => `<span>${esc(x)}</span>`).join('')}</span><span class="ds">${esc(g.pitch || g.desc)}</span>${extra}</span></${el}>`;
   }
   // les « Gros jeux » (big: true dans le registre) ont leur rangée à part, au-dessus (hub/home.js) : la liste garde les autres
@@ -461,7 +463,7 @@
   // Rejoindre un salon par son code, depuis la liste d'amis ou une invitation
 // Pour l'accueil (hub/home.js) : lancer un jeu en un clic, depuis la vitrine ou une carte
   window.HubUI = {
-    gameCard, gameMeta,
+    gameCard, gameMeta, vignette,
     isRegistered: () => registered,
     play(id, solo) {
       if (!registered) { $('#name').focus(); $('#name').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Crée d\'abord ton compte : un pseudo, une couleur et un mot de passe.'); return; }

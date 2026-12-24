@@ -25,11 +25,11 @@
   const cta = (g) => `<button class="btn" data-play="${g.id}" type="button" aria-label="Jouer à ${esc(g.title)} avec mes potes">Jouer avec mes potes</button>${g.minPlayers > 1 ? '' : `<button class="btn ghost" data-solo="${g.id}" type="button" aria-label="Jouer seul à ${esc(g.title)}">Jouer seul</button>`}`;
   // la bande-annonce (ou l'affiche) reste entière ; le nom, la phrase et les boutons sont dessous, jamais par-dessus
   spot.innerHTML = `<div class="sp-slides">${feat.map((g, i) => `<article class="sp-slide${i === 0 ? ' on' : ''}" data-id="${g.id}" style="${accOf(g)}" aria-hidden="${i !== 0}">
-      <div class="sp-media"><img src="${esc(g.cover)}" alt="" ${i < 2 ? '' : 'loading="lazy"'} decoding="async"></div>
+      <div class="sp-media"><img ${i ? 'data-src' : 'src'}="${esc(g.cover)}" alt="" decoding="async"></div>
       <div class="sp-bar"><div class="sp-txt"><h2>${esc(g.title)}</h2>${meta(g)}<p>${esc(g.pitch || g.desc)}</p></div><div class="sp-cta">${cta(g)}</div></div>
     </article>`).join('')}</div>
     <button class="sp-nav prev" type="button" aria-label="Jeu précédent"></button><button class="sp-nav next" type="button" aria-label="Jeu suivant"></button>
-    <div class="sp-dots">${feat.map((g, i) => `<button type="button" aria-label="${esc(g.title)}" title="${esc(g.title)}" data-i="${i}"${i === 0 ? ' class="on"' : ''}><img src="${esc(g.cover)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`;
+    <div class="sp-dots">${feat.map((g, i) => `<button type="button" aria-label="${esc(g.title)}" title="${esc(g.title)}" data-i="${i}"${i === 0 ? ' class="on"' : ''}><img ${UI.vignette(g)} alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`;
   const slides = [...spot.querySelectorAll('.sp-slide')], dots = [...spot.querySelectorAll('.sp-dots button')];
   function go(i, user) {
     idx = (i + slides.length) % slides.length;
@@ -37,7 +37,8 @@
     dots.forEach((d, k) => d.classList.toggle('on', k === idx));
     $('#home').style.setProperty('--amb', feat[idx].accent || '#ffc531');   // la page prend un reflet de la couleur du jeu
     const od = dots[idx]; if (od && od.parentElement.scrollWidth > od.parentElement.clientWidth) od.parentElement.scrollTo({ left: od.offsetLeft - od.parentElement.clientWidth / 2 + od.offsetWidth / 2, behavior: 'smooth' });
-    const nx = slides[(idx + 1) % slides.length].querySelector('img'); if (nx) nx.loading = 'eager';
+    // les affiches se chargent à leur tour : celle qu'on montre et la suivante
+    for (const k of [idx, (idx + 1) % slides.length]) { const im = slides[k].querySelector('img[data-src]'); if (im) { im.src = im.dataset.src; im.removeAttribute('data-src'); } }
     if (user) { sfx('select', 0.35); restart(); }
   }
   function restart() { clearInterval(timer); timer = setInterval(() => { if (!paused && !document.hidden && $('#home').classList.contains('on')) go(idx + 1); }, 9000); }
@@ -121,7 +122,8 @@
   });
 
   /* ------------------------------------------------ « Nouveau » / « Mis à jour » d'après le journal */
-  fetch('CHANGELOG.md').then((r) => r.text()).then((md) => {
+  // le début du journal suffit (le fichier entier pèse un demi-mégaoctet) ; un serveur qui ignore Range envoie tout
+  fetch('CHANGELOG.md', { headers: { Range: 'bytes=0-24000' } }).then((r) => r.text()).then((md) => {
     const vers = md.split(/\n## /).slice(1, 6);   // les cinq dernières versions
     const tag = {};
     for (const v of vers) for (const g of GAMES) {

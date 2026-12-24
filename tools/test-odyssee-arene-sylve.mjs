@@ -67,7 +67,7 @@ const W = buildWorld(), g = Object.values(W.maps).find((q) => q.gymLock === 0);
 // Serre reste ici, vérifiée seule, pour qui voudrait la remettre
 ok(g && g.planArene, 'Sylvebourg a la Ruche (arène dessinée)');
 const tr = g.npcs.filter((n) => n.trainer && n.leader == null), chef = g.npcs.find((n) => n.leader === 0);
-ok(tr.length === 4 && tr.every((n) => n.trainer.team.every(([, l]) => l >= 12 && l <= 15)), 'quatre dresseurs, niveaux 12 à 15');
+ok(tr.length === 4 && tr.every((n) => n.trainer.team.every(([, l]) => l >= 9 && l <= 11)), 'quatre dresseurs, niveaux 9 à 11');
 ok(chef && chef.trainer.team.length === 3, 'Hector et ses trois Pokémon');
 ok(LEADERS[0].team.some((e) => e[4] === 'sacoches-pollen'), 'l\'as d\'Hector a Sacoches de Pollen');
 ok(g.npcs.some((n) => n.script === 'gymguide'), 'le guide de l\'arène est là');

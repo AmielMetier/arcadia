@@ -46,8 +46,11 @@
         if (on) poser(s.querySelector('.sp-media') || s, s.dataset.id); else oter(s);
       }
     };
+    const depart = () => setTimeout(() => {   // la page d'abord, la vidéo (1 Mo) ensuite
     new MutationObserver(maj).observe(spot, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
     document.addEventListener('visibilitychange', maj);
     maj();
+    }, 1500);
+    if (document.readyState === 'complete') depart(); else addEventListener('load', depart, { once: true });
   }
 })();

@@ -56,6 +56,8 @@ Ajouter `[skip changelog]` dans le message d'un commit purement technique pour q
 - Styles du Hub : `hub/hub.css` (boutons, cartes, réglages, salon) puis `hub/accueil.css` (surfaces sombres, accueil, fiche de jeu, salon à trois colonnes, écran de chargement, boîtes), chargé après.
   Dans un jeu, le bouton qui lance la partie doit rester visible en 1280 × 720 (barre `position: sticky` en bas de la fiche).
 - Registre des jeux et de leurs réglages : `hub/games.js` ; fiche de chaque jeu (catégorie, durée, commandes, astuces) dans `HUB_GAME_INFO`, au même endroit : à remplir pour tout nouveau jeu.
+- Tests automatiques : `.github/workflows/tests.yml` lance à chaque push `tools/test-suite-runner.mjs` (tous les `test-*.mjs` et `check-*.mjs`, sauf les deux qui ouvrent un navigateur). Un changement voulu qui rend un test faux met à jour le test dans le même commit.
+- Affiche d'un jeu changée ou ajoutée : relancer `python3 tools/vignettes.py` (`node tools/test-vignettes.mjs` vérifie).
 - Accueil : `hub/home.js` (vitrine, filtres, étiquettes tirées du journal). Autour du jeu : `hub/ingame.js` (écran de chargement commun, menu Arcadia).
   L'écran de chargement s'en va quand le pont envoie « shown » : automatique dès que le jeu est prêt et que `#loading`, `#app.loading` ou `#load`
   ont disparu ; un jeu peut l'annoncer lui-même avec `HubBridge.shown()`. Sons d'interface : `shared/uisfx.js` (Kenney, CC0, `assets/sfx/`). Ajouter un jeu : `docs/NOUVEAU-JEU.md`.

@@ -277,3 +277,8 @@ table.res .mvp-ico { color: var(--amber); }
   .menu-keys { grid-template-columns: 1fr; }
 }
 @media (max-height: 560px) { .offers { bottom: 70px; } .offer p { display: none; } }
+
+/* fiche plus haute qu'un téléphone : elle défile, son bouton reste en vue */
+.panel.defile { max-height: calc(100vh - 16px); overflow: auto; overscroll-behavior: contain; padding-bottom: 0; }
+.panel.defile .foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -24px; padding: 10px 24px 12px; background: #1c2027; }
+.panel.defile .foot .keys { display: none; } .panel.defile .foot .btn, .panel.defile .foot > button { margin-left: auto; }
