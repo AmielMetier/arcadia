@@ -1,9 +1,11 @@
 // tools/test-starters-talents.mjs — tests unitaires des 3 nouveaux talents des starters
 import assert from 'node:assert/strict';
 import { ABILITIES, abilitiesOf, getAbility } from '../odyssee/js/data/abilities.js';
-import { createMon } from '../odyssee/js/core/mon.js';
+import { createMon as creer } from '../odyssee/js/core/mon.js';
 import { Battle } from '../odyssee/js/core/battle.js';
 import { MOVES } from '../odyssee/js/data/moves.js';
+// le jeu tire parfois un talent caché : ici, toujours le talent principal
+const createMon = (sp, lvl, o = {}) => creer(sp, lvl, { rng: () => 0.5, ...o });
 
 let passed = 0;
 const ok = (cond, msg) => {
