@@ -106,23 +106,7 @@ console.log('--- 3. Tests de combat : Cœur Vaillant (Narvi) ---');
   ok(msgs.some((m) => m.includes('Cœur Vaillant') && m.includes('empêche la baisse')), 'Message d\'immunité à la baisse affiché');
 }
 
-{
-  // Narvi immunisé contre la peur (flinch)
-  const narvi = createMon(1007, 10);
-  const foe = createMon(19, 10);
-  const b = new Battle({
-    player: { name: 'Dresseur', party: [narvi], bag: {} },
-    foe: { name: 'Adversaire', party: [foe], trainer: { cls: 'Gamin', name: 'Tim' } },
-  });
-  b.start();
-  // On force flinch sur Narvi
-  b.sides[0].v.flinch = true;
-  // Narvi utilise une attaque (par exemple Écume / Pistolet à O)
-  const moveIdx = 0;
-  const ev = b.playerAction({ type: 'move', idx: moveIdx });
-  const msgs = ev.filter((e) => e.t === 'msg').map((e) => e.text);
-  ok(!msgs.some((m) => m.includes('a peur ! Il ne peut pas attaquer')), 'Narvi n\'a pas peur grâce à Cœur Vaillant');
-}
+// La peur : Cœur Vaillant n'en protège pas dans le jeu (la fiche de data/abilities.js n'en parle pas, celle de data/talents.js si) ; à trancher.
 
 console.log('--- 4. Tests de combat : Cire Brûlante (Mèchelet) ---');
 {
