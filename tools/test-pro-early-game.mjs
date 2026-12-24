@@ -69,7 +69,7 @@ console.log('✔ Route 1 Guide NPC present and teaches catching + Fast Ball');
 
 // 6. Verify Mom Gift Sequence in game.js
 console.log('6. Checking Mom Gift Sequence in game.js...');
-const gameSrc = fs.readFileSync(gamePath, 'utf8');
+const gameSrc = fs.readFileSync(gamePath, 'utf8') + fs.readFileSync(gamePath.replace('game.js', 'game/world-events.js'), 'utf8');
 assert.ok(gameSrc.includes('momGift'), 'Mom checks momGift flag');
 assert.ok(gameSrc.includes("'running-shoes'"), 'Mom gives running-shoes');
 assert.ok(gameSrc.includes("'oran-berry'] = (st.bag['oran-berry'] || 0) + 3"), 'Mom gives 3 Baies Oran');
