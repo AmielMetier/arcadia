@@ -12,6 +12,7 @@
 //   POST /account/create { user, auth, blob }  → { ok } | 409 identifiant pris
 //   POST /account/login  { user, auth }        → { ok, blob, updated } | 403 mauvais mot de passe
 //   POST /account/put    { user, auth, blob }  → { ok, updated }
+//   POST /account/passwd { user, auth, auth2, blob } → { ok } change le mot de passe : auth2 et blob viennent du nouveau
 //   POST /account/check  { user, auth }        → { ok, vip } | 403 mauvais mot de passe (session trafiquée ou périmée)
 //   POST /account/vipkey { user, auth }        → { ok, key } | 403 mauvais mot de passe, pas VIP ou VIP ajouté depuis
 //                                                (« phrase » : il la tape une fois) | 503 pas de clé
@@ -77,13 +78,20 @@ async function check(rec, auth) {
 }
 
 /** renvoie true si la requête concerne les comptes (et y répond) */
+// mots de passe en train de changer (chemin → fiche) : tant que GitHub n'a pas répondu, c'est déjà la nouvelle qui compte
+const CHANGING = new Map();
+async function pack(auth) {
+  const salt = crypto.randomBytes(16), hash = await scrypt(auth, salt);
+  return { salt: salt.toString('base64'), hash: hash.toString('base64') };
+}
+
 function handle(req, res, route) {
   if (!route.startsWith('/account/')) return false;
   if (route === '/account/status') {
     vip.vaultKey().catch(() => '').then((k) => send(res, 200, { ok: true, on: saves.enabled(), vipkey: !!k }));
     return true;
   }
-  const m = /^\/account\/(create|login|put|check|vipkey|vipseed)$/.exec(route);
+  const m = /^\/account\/(create|login|put|passwd|check|vipkey|vipseed)$/.exec(route);
   if (!m || req.method !== 'POST') { send(res, 404, { ok: false, error: 'route' }); return true; }
   if (!saves.enabled()) { req.resume(); send(res, 503, { ok: false, error: 'off' }); return true; }
   let body = '', big = false;
@@ -110,7 +118,7 @@ function handle(req, res, route) {
     const ip = ipOf(req), p = pathOf(user), lim = user + '|' + ip;
     try {
       const f = await saves.readFile(p);
-      const rec = f.data;
+      const rec = CHANGING.get(p) || f.data;
       if (m[1] === 'create') {
         if (rec) { send(res, 409, { ok: false, error: 'taken' }); return; }
         if (!validBlob(q.blob)) { send(res, 400, { ok: false, error: 'blob' }); return; }
@@ -136,6 +144,22 @@ function handle(req, res, route) {
         return;
       }
       if (!validBlob(q.blob)) { send(res, 400, { ok: false, error: 'blob' }); return; }
+      let neuf = null;
+      if (m[1] === 'passwd') {
+        if (!AUTH_RE.test(String(q.auth2 || '')) || q.auth2 === q.auth) { send(res, 400, { ok: false, error: 'input' }); return; }
+        neuf = await pack(q.auth2);
+      }
+      // le mot de passe a pu changer pendant ces calculs : une écriture partie avec l'ancien ne le remet pas
+      const cur = CHANGING.get(p) || (await saves.readFile(p)).data;
+      if ((CHANGING.get(p) || cur || {}).hash !== rec.hash) { send(res, 403, { ok: false, error: 'auth' }); return; }
+      if (neuf) {
+        const data = { ...rec, ...neuf, blob: { iv: q.blob.iv, ct: q.blob.ct }, updated: new Date().toISOString() };
+        CHANGING.set(p, data);
+        for (const k of GOOD.keys()) if (k.startsWith(user + '|') && k !== lim) GOOD.delete(k);
+        try { await saves.queueWrite(p, data, 'Compte Arcadia mis à jour', true); } finally { CHANGING.delete(p); }
+        send(res, 200, { ok: true, updated: data.updated });
+        return;
+      }
       const data = { ...rec, blob: { iv: q.blob.iv, ct: q.blob.ct }, updated: new Date().toISOString() };
       const w = saves.queueWrite(p, data, 'Compte Arcadia mis à jour');
       w.catch((e) => console.error(new Date().toISOString(), 'compte', e.message));

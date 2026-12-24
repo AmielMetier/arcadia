@@ -1,7 +1,7 @@
 /* Hub : profil, salon commun et lancement des jeux dans une iframe.
    Le salon (DDRoom) vit ici pendant toute la session : changer de jeu ne coupe pas la connexion. */
 (function () {
-  const VERSION = '5.189';
+  const VERSION = '5.190';
   const $ = (s) => document.querySelector(s);
   const ORIGIN = location.origin === 'null' ? '*' : location.origin;
   const GAMES = window.HUB_GAMES;
@@ -142,7 +142,7 @@
     $('#friendsHome').hidden = !registered; const how = $('#how'); if (how) how.hidden = registered;   // inutiles tant qu'on n'a pas de compte, ou une fois qu'on en a un
     $('#profileEdit').hidden = registered && !editing; $('#acctTools').hidden = !registered;
     const sess = HubAccount.session();
-    $('#pwBox').hidden = registered; $('#btnCloud').hidden = !!sess;
+    $('#pwBox').hidden = registered; $('#btnCloud').hidden = !!sess; $('#btnPass').hidden = !sess;
     $('#acctSub').textContent = sess ? `Compte en ligne · ${sess.user}${window.HubVIP && window.HubVIP.is() ? ' · ⭐ VIP' : ''}` : 'Compte enregistré sur ce navigateur';
     $('#acctName').textContent = DDRoom.cleanName(me.name); $('#acctDot').style.background = me.color;
     $('#btnProfile').textContent = editing ? 'OK' : 'Modifier'; $('#btnProfile').setAttribute('aria-expanded', String(editing));
@@ -170,6 +170,7 @@
   FR.on('change', scheduleSync);
   const ACCT_ERR = { taken: 'Ce pseudo est déjà pris en ligne : choisis-en un autre, ou connecte-toi.', auth: 'Identifiant ou mot de passe incorrect.',
     wait: 'Trop d\'essais : réessaie dans quelques minutes.', user: 'Identifiant : 3 à 20 lettres ou chiffres.', decrypt: 'Impossible de déchiffrer ce compte.',
+    old: 'Le mot de passe actuel n\'est pas le bon.', route: 'Le serveur n\'est pas encore à jour : réessaie plus tard, ton mot de passe n\'a pas changé.',
     off: 'Les comptes en ligne ne sont pas encore disponibles sur le serveur.', net: 'Serveur injoignable : vérifie ta connexion et réessaie.' };
   const acctErr = (e) => ACCT_ERR[e && e.code] || 'Le serveur n\'a pas répondu, réessaie.';
   const PASS_MIN = 10; // nouveaux mots de passe seulement : la connexion accepte les anciens, plus courts
@@ -269,6 +270,28 @@
       if (p1 !== p2) { err.textContent = 'Les deux mots de passe ne sont pas pareils.'; return; }
       go.disabled = true; err.textContent = 'Envoi… (le serveur peut mettre 30 s à se réveiller)';
       try { await HubAccount.create(user, p1, snapshot()); lastSync = JSON.stringify(snapshot()); ov.remove(); renderAccount(); toast(`Compte protégé : identifiant « ${HubAccount.session().user} »`, 4000); }
+      catch (e) { go.disabled = false; err.textContent = acctErr(e); }
+    };
+  };
+  $('#btnPass').onclick = () => {
+    const ov = dialog('Changer mon mot de passe', `<p class="nthint">Tes autres appareils devront se reconnecter avec le nouveau. Attention : un mot de passe oublié ne peut pas être récupéré.</p>
+      <label class="lbl" for="cpOld">Mot de passe actuel</label><input type="password" id="cpOld" maxlength="64" autocomplete="current-password">
+      <label class="lbl" for="cpNew">Nouveau mot de passe</label><input type="password" id="cpNew" maxlength="64" autocomplete="new-password" placeholder="${PASS_MIN} caractères au moins">
+      <label class="lbl" for="cpNew2">Encore une fois</label><input type="password" id="cpNew2" maxlength="64" autocomplete="new-password">
+      <div class="err" id="cpErr" role="alert"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="cpGo">Changer</button></div>`);
+    const v = (id) => ov.querySelector(id).value, err = ov.querySelector('#cpErr'), go = ov.querySelector('#cpGo');
+    ov.querySelector('#cpOld').focus();
+    ov.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') go.click(); });
+    go.onclick = async () => {
+      const old = v('#cpOld'), p1 = v('#cpNew');
+      if (!old) { err.textContent = 'Tape ton mot de passe actuel.'; return; }
+      if (p1.length < PASS_MIN) { err.textContent = `Choisis un mot de passe de ${PASS_MIN} caractères au moins.`; return; }
+      if (p1 !== v('#cpNew2')) { err.textContent = 'Les deux nouveaux mots de passe ne sont pas pareils.'; return; }
+      if (p1 === old) { err.textContent = 'Choisis un mot de passe différent de l\'actuel.'; return; }
+      go.disabled = true; err.textContent = 'Envoi… (le serveur peut mettre 30 s à se réveiller)';
+      clearTimeout(syncTimer); // le changement emporte déjà le profil à jour
+      try { const d = snapshot(); await HubAccount.passwd(old, p1, d); lastSync = JSON.stringify(d); ov.remove(); toast('Mot de passe changé. Reconnecte-toi sur tes autres appareils.', 4500); scheduleSync(); }
       catch (e) { go.disabled = false; err.textContent = acctErr(e); }
     };
   };

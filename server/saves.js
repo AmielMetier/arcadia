@@ -93,21 +93,22 @@ async function writeFile(p, data, msg) {
   throw new Error('écriture GitHub : conflit');
 }
 
-/** regroupe les écritures d'un même compte : la plus récente part au plus tard WRITE_GAP_MS après la précédente */
-function queueWrite(p, data, msg) {
+/** regroupe les écritures d'un même compte : la plus récente part au plus tard WRITE_GAP_MS après la précédente ; now : sans attendre */
+function queueWrite(p, data, msg, now) {
   return new Promise((resolve, reject) => {
     let q = pending.get(p);
     if (!q) { q = { data, msg, waiters: [], last: (files.get(p) || {}).written || 0 }; pending.set(p, q); }
     q.data = data; q.msg = msg; q.waiters.push({ resolve, reject });
+    if (now) { q.now = true; clearTimeout(q.timer); q.timer = null; }
     if (q.timer || q.running) return;
     const go = async () => {
-      q.timer = null; q.running = true;
+      q.timer = null; q.running = true; q.now = false;
       const { data: d, msg: m } = q, ws = q.waiters.splice(0);
       try { await writeFile(p, d, m); files.get(p).written = Date.now(); ws.forEach((w) => w.resolve()); } catch (e) { ws.forEach((w) => w.reject(e)); }
       q.running = false; q.last = Date.now();
-      if (q.waiters.length) q.timer = setTimeout(go, WRITE_GAP_MS); else pending.delete(p);
+      if (q.waiters.length) q.timer = setTimeout(go, q.now ? 0 : WRITE_GAP_MS); else pending.delete(p);
     };
-    const wait = Math.max(0, q.last + WRITE_GAP_MS - Date.now());
+    const wait = now ? 0 : Math.max(0, q.last + WRITE_GAP_MS - Date.now());
     q.timer = setTimeout(go, wait);
   });
 }

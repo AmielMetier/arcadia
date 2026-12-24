@@ -1,5 +1,8 @@
 # Journal des versions — Arcadia
 
+## 5.190 — 24 décembre 2026
+- **Comptes** — tu peux changer ton mot de passe : sur l'accueil, « Modifier », puis « Changer mon mot de passe ». Tes autres appareils devront se reconnecter.
+
 ## 5.189 — 23 décembre 2026
 - **Comptes** — un nouveau mot de passe doit faire 10 caractères au moins. Les comptes existants gardent le leur.
 - **Confidentialité** — la page « À propos » précise que les sauvegardes en ligne d'Odyssée sont publiques, et ce qu'elles contiennent.
