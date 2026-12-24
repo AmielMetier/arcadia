@@ -1,0 +1,22 @@
+// CRS vs Manifs — les icônes de l'interface, dessinées au trait (24 × 24), et la tête du préfet.
+const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d.split('|').map((p) => `<path d="${p}"/>`).join('')}${extra}</svg>`;
+export const ICON = {
+  bash: I('M12 3l7 2.5V11c0 4.6-2.8 8-7 10-4.2-2-7-5.4-7-10V5.5z|M12 8v7M8.5 11.5h7'),
+  dash: I('M13 5l7 7-7 7|M20 12H9|M3 7h5M2 12h4M3 17h5'),
+  grab: I('M8 12V6.5a1.5 1.5 0 013 0V11|M11 11V5a1.5 1.5 0 013 0v6|M14 11V6.5a1.5 1.5 0 013 0V13|M8 12l-1.7-1.7a1.6 1.6 0 00-2.3 2.2L8 17.5c1.3 2 3 3 5.2 3 3.3 0 5.3-2.2 5.3-5.5V9.5'),
+  throw: I('M4 19c1-9 7-13 13-11|M13.5 4.5L18 8l-4 4|M3 21h6', '<circle cx="5" cy="14" r="0"/>'),
+  gas: I('M9 9h6v11H9z|M10 9V6h4v3|M14 6l3-2|M5 13c-2 0-2-3 0-3M19 16c2 0 2-3 0-3'),
+  charge: I('M4 18l5-6-5-6|M10 18l5-6-5-6|M16 18l5-6-5-6'),
+  hold: I('M12 3v18|M5 13c0 4 3 7 7 8 4-1 7-4 7-8|M8 7h8', '<circle cx="12" cy="4.5" r="1.5"/>'), follow: I('M7 4c2 0 2.5 5 1 7H5.5C4 9 5 4 7 4zM16.5 9c2 0 3 5 1.5 7h-2.5c-1.5-2-1-7 1-7zM5.5 13.5h3V16h-3zM15.5 18.5h3V21h-3z'),
+  truck: I('M2 7h12v9H2z|M14 10h4l4 3v3h-8z', '<circle cx="6.5" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>'),
+  mousse: I('M12 2l8 3v6c0 5.5-3.2 9-8 11-4.8-2-8-5.5-8-11V5z|M8 9h8M8 13h8'), ressort: I('M7 3h10|M7 21h10|M8 5l8 3-8 3 8 3-8 3 8 2'), rollers: I('M7 3h5v8l6 2c1.5.500 2 1.5 2 3v1H5V13c1.5-2 2-6 2-10z', '<circle cx="8" cy="20" r="1.6"/><circle cx="13" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/>'),
+  cafe: I('M4 9h13v5a6 6 0 01-6 6h-1a6 6 0 01-6-6z|M17 10h2a2.5 2.5 0 010 5h-2|M8 3v3M12.5 3v3'), banane: I('M5 4c0 9 5 14 14 14l2-2c-8-1-12-5-13.5-12z|M5 4l1-2h2'), tarte: I('M3 13h18l-2.5 6h-13z|M5 13c0-3 3-3 3.5-5C9 5 15 5 15.5 8c.5 2 3.5 2 3.5 5', '<circle cx="12" cy="4" r="1.3"/>'),
+  chien: I('M5 9l-2 5 3 1M5 9l3-5 3 3h4l3-3 1 7-2 3|M7 14c0 4 2 6 5 6s5-2 5-6|M10 12h.01M14 12h.01M11 16h2'), bras: I('M4 13c0-5 2-9 5-9h2v4H9.5|M9 10c1.5 2 3 2.5 4 2.5 1-2.5 7-2.5 7 3S16 21 11 21c-4 0-7-2-7-8'), gants: I('M6 11V6.5C6 4 9 4 9 6c0-2.5 3.5-2.5 3.5 0 0-2 3.5-2 3.5.500V8c2-1 4 .5 3 3l-2 6v4H8v-4z|M8 17h9'),
+  renfort: I('M3 20c0-4 2.5-6 6-6s6 2 6 6|M18 8v6M15 11h6', '<circle cx="9" cy="8" r="3.5"/>'), sifflet: I('M3 9h11l7-2v4l-5 1|M14 13a5 5 0 11-10-1V9', '<circle cx="9" cy="14" r="1.5"/>'), fumee: I('M7 18a4 4 0 01-1-7.8A5 5 0 0115.5 8 4.5 4.5 0 0117 17.5|M9 21h6M8 14.5c2-1.5 4 1.5 6 0'), medaille: I('M8 3l4 7 4-7|M12 12.5v5M10 14.5l2-2', '<circle cx="12" cy="15.5" r="5.5"/>'),
+};
+export const KEYMOUSE = { l: '<svg class="ms" viewBox="0 0 16 20"><rect x="1.5" y="1.5" width="13" height="17" rx="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2v7H2V8a6 6 0 016-6z" fill="currentColor"/></svg>', r: '<svg class="ms" viewBox="0 0 16 20"><rect x="1.5" y="1.5" width="13" height="17" rx="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2v7h6V8a6 6 0 00-6-6z" fill="currentColor"/></svg>' };
+// le préfet : 0 serein, 1 agacé, 2 au bord de la crise
+export function prefet(m) {
+  const skin = ['#f3c9a5', '#f0a98a', '#ea6f5c'][m], brow = [['M22 30l8-1', 'M42 29l8 1'], ['M22 28l9 3', 'M41 31l9-3'], ['M21 26l11 6', 'M40 32l11-6']][m], mouth = ['M29 48c4 3 10 3 14 0', 'M29 49h14', 'M28 47h16v6H28z'][m];
+  return `<svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="${['#2b4a9b', '#7a5a2a', '#7a2230'][m]}"/><path d="M10 72c2-14 12-18 26-18s24 4 26 18z" fill="#18203a"/><path d="M31 54h10l-5 14z" fill="#fff"/><path d="M34.5 57h3l1 8-2.5 3-2.5-3z" fill="#d3343f"/><rect x="17" y="17" width="38" height="38" rx="17" fill="${skin}"/><path d="M15 23c0-12 9-16 21-16s21 4 21 16l-4 1H19z" fill="#18203a"/><path d="M14 24c7-3 37-3 44 0l-3 4c-7-2-31-2-38 0z" fill="#0d1222"/><path d="M19 19c9-3 25-3 34 0" stroke="#e2b84a" stroke-width="2.5" fill="none"/><g stroke="#2a1a12" stroke-width="2.8" stroke-linecap="round" fill="none"><path d="${brow[0]}"/><path d="${brow[1]}"/></g><circle cx="27" cy="36" r="2.4" fill="#1a1420"/><circle cx="45" cy="36" r="2.4" fill="#1a1420"/><path d="M27 44c4-4 7-1 9 0 2-1 5-4 9 0-3 2-6 2-9 1-3 1-6 1-9-1z" fill="#5a3a22"/><path d="${mouth}" stroke="#5a1f1f" stroke-width="2.2" stroke-linecap="round" fill="${m === 2 ? '#fff' : 'none'}"/>${m === 2 ? '<path d="M9 20l5 3M7 30h6M63 20l-5 3M65 30h-6" stroke="#ffcf33" stroke-width="3" stroke-linecap="round"/>' : ''}</svg>`;
+}

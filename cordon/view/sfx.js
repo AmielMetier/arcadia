@@ -2,7 +2,7 @@
 // boing des boucliers, bonk de la matraque, sifflet à coulisse des vols planés, plof à l'atterrissage, canard en caoutchouc,
 // trombone triste des bavures, corne de brume des vagues, tiroir-caisse des interpellations, pfffrt des fumigènes, oiseaux des sonnés,
 // et des voix qui baragouinent : la foule scande ses slogans (plusieurs voix, des claps), les CRS aboient, les envolés crient.
-// La musique : une fanfare de bras cassés (tuba, caisse claire, kazoo) qui accélère avec la tension.
+// La musique : une java d'accordéon écrite note à note (MELO), basse et contretemps ; elle presse quand le préfet s'énerve, gronde face à un boss.
 // Le contexte audio naît au premier geste du joueur (unlock) et se ferme dans dispose().
 const N = (m) => 440 * 2 ** ((m - 69) / 12);
 // formants (Hz) des voyelles : de quoi faire « parler » une onde en dents de scie
@@ -20,7 +20,14 @@ function syllables(text) {
   }
   return out.length ? out : [{ c: '', v: 'a' }];
 }
-const MAJ = [0, 2, 4, 5, 7, 9, 11, 12];
+// java en la mineur : 16 mesures de six croches. [note, durée] à l'endroit où elle commence.
+const line = (txt) => { const out = []; for (const w of txt.trim().split(/\s+/)) { const [n, d = 1] = w.split(':').map(Number); out.push(n ? [n, d] : null); for (let i = 1; i < d; i++) out.push(null); } return out; };
+const MELO = {
+  java: line(`76:2 75 76:2 81  79:2 77 76:3  74:2 73 74:2 77  76:6  76:2 74 72:2 71  69:2 71 72:3  71:2 72 71:2 68  69:6
+              84:2 83 84:2 81  79:2 81 77:3  81:2 79 77:2 76  74:6  76 77 76 75 76 80  83:2 81 80:3  81:2 76 72:2 76  69:4 0:2`),
+  boss: line(`69 69 72 69 69 75  74:2 72 69:3  69 69 72 69 69 76  75:2 74 72:3  77 76 77 81:3  80 79 80 76:3  75 76 75 74 72 71  69:3 0:3`),
+};
+const CHORDS = [[[45, 1], [45, 1], [50, 1], [45, 1], [41, 0], [45, 1], [40, 0], [45, 1]], [[45, 1], [45, 1], [45, 1], [50, 1], [41, 0], [40, 0], [40, 0], [45, 1]]];
 
 export class Sfx {
   constructor() { this.ctx = null; this.beat = 0; this.next = 0; this.vuvu = 4; }
@@ -190,6 +197,30 @@ export class Sfx {
       case 'engine': this.osc('sawtooth', 55, t, 5.6, 0.12, { to: 38, vib: 6, vibF: 24 }); this.osc('square', 82, t, 5.6, 0.04, { to: 60, vib: 5, vibF: 31 }); break;
       case 'hopBoing': this.osc('sine', 300 + Math.random() * 200, t, 0.22, 0.18 * v, { to: 700, vib: 50, vibF: 25, curve: 'lin' }); break;
       case 'stampHorn': this.airhorn(t, 0.2, 0.6); this.airhorn(t + 0.28, 0.9, 0.6); this.osc('sine', 60, t, 0.4, 0.6, { to: 35 }); break;
+      case 'dash': this.nz(t, 0.28, 0.4 * v, { f: 500, q: 0.7, to: 2600 }); this.osc('sine', 120, t, 0.22, 0.4 * v, { to: 260 }); break;
+      case 'tap': this.nz(t, 0.05, 0.4 * v, { f: 700, q: 1.5 }); break;
+      case 'grab': this.osc('sine', 260, t, 0.1, 0.25, { to: 520 }); this.nz(t, 0.05, 0.3, { f: 1500, q: 2 }); break;
+      case 'throwP': this.osc('sine', 380, t, 0.5, 0.2 * v, { to: 1300, vib: 18 }); this.nz(t, 0.25, 0.25 * v, { f: 700, to: 2600, q: 0.7 }); break;
+      case 'impact': this.osc('sine', 110, t, 0.3, 0.6 * v, { to: 36 }); this.nz(t, 0.2, 0.45 * v, { f: 320, type: 'lowpass' }); break;
+      case 'strike': [0, 1, 2, 3, 4].forEach((i) => this.osc('triangle', 900 + Math.random() * 700, t + i * 0.035, 0.12, 0.2, { to: 500 })); this.nz(t, 0.18, 0.4, { f: 2400, q: 1.5 }); break;
+      case 'swish': this.nz(t, 0.35, 0.4, { f: 5200, to: 1800, q: 0.9 }); this.play('arrest'); [0, 4, 7, 12].forEach((q, i) => this.osc('triangle', N(76 + q), t + 0.12 + i * 0.06, 0.3, 0.14)); this.crowdOh(t + 0.1); break;
+      case 'splat': this.nz(t, 0.16, 0.45 * v, { f: 500, type: 'lowpass' }); this.osc('sine', 300, t, 0.12, 0.25 * v, { to: 80 }); break;
+      case 'growl': this.osc('sawtooth', 85, t, 0.75, 0.16 * v, { to: 130, vib: 12, vibF: 26 }); break;
+      case 'woof': for (const d of [0, 0.17]) { this.osc('sawtooth', 420, t + d, 0.09, 0.16 * v, { to: 190 }); this.nz(t + d, 0.07, 0.25 * v, { f: 900, q: 2 }); } break;
+      case 'klaxon': for (const d of [0, 0.22]) for (const f of [392, 494]) this.osc('square', f, t + d, 0.15, 0.07); break;
+      case 'clang': this.osc('triangle', 520, t, 0.22, 0.3 * v, { to: 480, vib: 30, vibF: 60 }); this.osc('square', 1730, t, 0.07, 0.07 * v); this.nz(t, 0.05, 0.4 * v, { f: 3000, q: 4 }); break;
+      case 'rev': this.osc('sawtooth', 60, t, 1, 0.22, { to: 170, vib: 10, vibF: 28 }); break;
+      case 'engine2': this.osc('sawtooth', 95, t, 1.4, 0.24, { to: 125, vib: 9, vibF: 32 }); this.nz(t, 1.2, 0.2, { f: 300, type: 'lowpass' }); break;
+      case 'stall': [0, 0.14, 0.32].forEach((d, i) => this.osc('sawtooth', 110 - i * 22, t + d, 0.12, 0.22, { to: 50 })); this.nz(t + 0.4, 0.7, 0.2, { f: 3800, to: 1200 }); break;
+      case 'charge2': this.osc('sawtooth', 110, t, 0.95, 0.13, { to: 880 }); this.osc('square', 55, t, 0.95, 0.09, { to: 440 }); break;
+      case 'drop': this.osc('sine', 95, t, 1.1, 0.9, { to: 28 }); this.nz(t, 0.4, 0.5, { f: 180, type: 'lowpass' }); break;
+      case 'squash': this.osc('sine', 330, t, 0.5, 0.25, { to: 150, vib: 20 }); break;
+      case 'boing2': this.osc('sine', 130, t, 0.7, 0.45, { to: 520, vib: 60, vibF: 13, curve: 'lin' }); break;
+      case 'squeakBig': this.osc('square', 520, t, 0.16, 0.13, { to: 880 }); this.osc('square', 760, t + 0.16, 0.2, 0.12, { to: 400 }); break;
+      case 'boom': this.osc('sine', 130, t, 0.9, 0.9, { to: 24 }); this.nz(t, 0.9, 0.7, { f: 900, type: 'lowpass', to: 120 }); break;
+      case 'deflate': this.osc('sawtooth', 900, t, 2.3, 0.13, { to: 170, vib: 130, vibF: 17 }); this.nz(t, 2.3, 0.35, { f: 3200, q: 0.6, to: 700 }); break;
+      case 'airraid': this.osc('sawtooth', 180, t, 1.5, 0.1, { to: 420 }); this.osc('sawtooth', 183, t, 1.5, 0.1, { to: 428 }); this.osc('sine', 60, t, 0.8, 0.6, { to: 30 }); break;
+      case 'win': [0, 4, 7, 12, 16, 19, 24].forEach((q, i) => { this.accordeon(N(60 + q), t + i * 0.13, i === 6 ? 1.4 : 0.2, 0.2, this.fx); }); this.crowdOh(t + 0.8); break;
       case 'vuvu': this.vuvuzela(t, 0.6 + Math.random() * 0.8, 0.05 * v); break;
     }
   }
@@ -213,31 +244,28 @@ export class Sfx {
     os.connect(bp).connect(g).connect(this.fx); os.start(t); os.stop(t + dur + 0.05);
   }
 
-  // ---------------------------------------------------------------- ambiance et fanfare
-  update(dt, { crowd = 0, near = 0, water = 0, gas = 0, siren = 0, tension = 0, wave = false, sirenVol = 0.03 }) {
-    const c = this.ctx; if (!c) return;
-    const t = c.currentTime, set = (p, v, tc = 0.25) => p.setTargetAtTime(v, t, tc);
-    const loud = Math.min(1, crowd / 60) * 0.07 + Math.min(1, near / 20) * 0.12;
-    set(this.crowd.g.gain, loud); set(this.crowd2.g.gain, loud * 0.35 * (0.6 + 0.4 * Math.sin(t * 1.7)));
-    set(this.water.g.gain, water ? 0.16 : 0, 0.05); set(this.hiss.g.gain, Math.min(0.06, gas * 0.025));
-    set(this.sirG.gain, siren ? sirenVol : 0, 0.1); this.sir.frequency.setTargetAtTime(Math.sin(t * 2.6) > 0 ? 660 : 880, t, 0.02);
-    if (wave && crowd > 5 && (this.vuvu -= dt) <= 0) { this.vuvu = 3 + Math.random() * 6; this.play('vuvu', { vol: Math.min(1, crowd / 30) }); }
-    if (!wave) { this.next = t + 0.3; return; }
-    // fanfare : tuba sur 1 et 3, caisse claire sur 2 et 4, kazoo qui improvise ; ça presse quand la tension monte
-    const step = 0.3 - Math.min(0.12, tension / 100 * 0.12);
-    while (this.next < t + 0.12) {
-      const at = Math.max(t, this.next), b = this.beat++ % 16, bar = Math.floor(this.beat / 16) % 4;
-      const root = [43, 43, 38, 41][bar];
-      if (b % 4 === 0) this.osc('sawtooth', N(root), at, step * 1.4, 0.16, { out: this.music, to: N(root) * 0.98 });
-      if (b % 4 === 2) this.osc('sawtooth', N(root + 7), at, step * 1.2, 0.12, { out: this.music });
-      if (b % 4 === 2 || b % 4 === 3 && Math.random() < 0.2) this.nz(at, 0.09, 0.22, { f: 2200, q: 0.6, out: this.music });
-      if (b % 2 === 0 && Math.random() < 0.55) {
-        const deg = MAJ[(Math.random() * MAJ.length) | 0], f = N(root + 24 + deg);
-        const c2 = this.ctx, os = c2.createOscillator(), bp = c2.createBiquadFilter(), g = c2.createGain();
-        os.type = 'sawtooth'; os.frequency.value = f; bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 1.4;
-        this.env(g, at, 0.01, 0.09 + tension / 900, step * 0.9); os.connect(bp).connect(g).connect(this.music); os.start(at); os.stop(at + step + 0.05);
-      }
-      this.next += step;
+  // un « oh ! » de foule
+  crowdOh(t) { for (let i = 0; i < 4; i++) { const f = 190 + i * 47; const c = this.ctx, o = c.createOscillator(), b = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + 0.25); o.frequency.linearRampToValueAtTime(f * 1.05, t + 0.8); b.type = 'bandpass'; b.frequency.value = 520; b.Q.value = 3; this.env(g, t, 0.12, 0.13, 0.75); o.connect(b).connect(g).connect(this.fx); o.start(t); o.stop(t + 1); } }
+  accordeon(f, t, dur, vol, out = this.music) {
+    const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol * 0.8, t + dur * 0.75); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    for (const d of [0.9965, 1.0045]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * d; o.connect(lp); o.start(t); o.stop(t + dur + 0.02); } lp.connect(g).connect(out);
+  }
+
+  // ---------------------------------------------------------------- ambiance et musique
+  update(dt, { crowd = 0, near = 0, water = 0, gas = 0, siren = 0, danger = 0, mode = '', q = 0 }) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime, set = (p, v, k = 0.25) => p.setTargetAtTime(v, t, k), loud = Math.min(1, crowd / 50) * 0.05 + Math.min(1, near / 18) * 0.09;
+    set(this.crowd.g.gain, loud); set(this.crowd2.g.gain, loud * 0.35 * (0.6 + 0.4 * Math.sin(t * 1.7))); set(this.water.g.gain, water ? 0.16 : 0, 0.05); set(this.hiss.g.gain, Math.min(0.06, gas * 0.025) + (q === 2 && mode ? 0.012 : 0));
+    set(this.sirG.gain, siren, 0.1); this.sir.frequency.setTargetAtTime(Math.sin(t * 2.6) > 0 ? 660 : 880, t, 0.02);
+    if (!mode) { this.next = t + 0.25; this.beat = 0; return; }
+    const boss = mode === 'boss', calm = mode === 'calme', st = (boss ? 0.178 : calm ? 0.235 : 0.2) * (1 - 0.13 * Math.max(0, danger - 0.4)); if (this.next < t - 0.3) this.next = t + 0.05;
+    while (this.next < t + 0.14) {
+      const at = this.next, i = this.beat++ % 96, bar = Math.floor(i / 6), s6 = i % 6, [root, min] = CHORDS[boss ? 1 : 0][bar % 8], tr = [0, 3, -2][q] || 0, out = this.music; // une mesure : six croches (java)
+      if (s6 === 0) { this.osc('triangle', N(root + tr), at, st * 1.7, 0.5, { out }); if (!calm) this.osc('sine', 105, at, 0.09, 0.6, { to: 45, out }); }
+      if (s6 === 3 && !calm) this.osc('triangle', N(root + 7 + tr), at, st * 1.1, 0.32, { out });
+      if (s6 === 2 || s6 === 4) { for (const k of [12, min ? 15 : 16, 19]) this.osc('triangle', N(root + k + tr), at, st * 0.7, 0.085, { out }); if (!calm) this.nz(at, 0.05, 0.2, { f: 4200, q: 0.7, out }); }
+      if (boss && s6 % 3 === 0) this.osc('sawtooth', N(root - 12 + tr), at, st * 1.5, 0.12, { out }); if (danger > 0.7 && s6 % 2 === 0) this.nz(at, 0.03, 0.13, { f: 7500, q: 1, out });
+      const m = (boss ? MELO.boss : MELO.java)[i % (boss ? 48 : 96)]; if (m && (!calm || bar % 4 < 2)) this.accordeon(N(m[0] + tr), at, st * m[1] * 0.94, calm ? 0.07 : 0.115);
+      this.next += st;
     }
   }
 

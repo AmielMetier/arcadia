@@ -1,5 +1,17 @@
 # Journal des versions — Arcadia
 
+## 5.193 — 24 décembre 2026
+- **CRS vs Manifs** — le jeu est entièrement refait.
+  - Nouvelle façon de jouer : assomme un casseur, attrape-le et lance-le dans le panier du fourgon. De loin, ça rapporte plus ; dans la foule, ça fait un strike.
+  - La percée traverse tout le monde, et une série sans trou multiplie tes points jusqu'à cinq.
+  - Une vraie campagne de neuf missions dans trois quartiers : l'avenue au soleil, la place du marché le soir, les quais sous la pluie. Boulangerie à protéger, ministre à escorter…
+  - Trois boss : le tracteur, la sono et le canard gonflable géant.
+  - De nouveaux manifestants : rugbymen qui chargent, meneurs au mégaphone, trottinettes, voleurs de croissants. Et Mamie, qu'il ne faut surtout pas toucher.
+  - Entre deux missions, choisis une amélioration parmi trois : chien policier, tartes à la crème, peaux de banane, rollers…
+  - Des graphismes tout neufs : une foule de vrais personnages animés, des immeubles parisiens avec balcons et boutiques, un vrai chien policier, trois ambiances de lumière.
+  - Nouvelle interface, nouvelle musique. Le préfet te téléphone quand il s'énerve.
+  - Deux modes (campagne, sans fin), trois difficultés, et ton record est gardé.
+
 ## 5.192 — 24 décembre 2026
 - **Odyssée** — la description du talent Cœur Vaillant de Narvi est corrigée : il monte l'Attaque et empêche de la baisser, mais ne protège pas de la peur.
 

@@ -1,15 +1,18 @@
-# Modèles 3D de CRS vs Manifs
+# Modèles, textures et ciels de CRS vs Manifs
 
-**Kenney — Car Kit 3.1** (https://kenney.nl/assets/car-kit), licence **CC0** (domaine public : utilisation libre, même
-commerciale ; crédit apprécié, pas obligatoire). Fichiers repris tels quels, avec leur texture commune `Textures/colormap.png`.
+Tout est sous licence **CC0** (domaine public, même pour un usage commercial). Fichiers allégés avec glTF Transform : pièces regroupées,
+textures en WebP, géométrie Draco.
 
-| Fichier | Utilisé pour |
-|---|---|
-| `van` | le fourgon (cinématique et dépôt des interpellés) |
-| `truck-flat` | le camion à eau (la citerne et la lance sont ajoutées dans le code) |
-| `police` | les voitures de police garées devant le grand bâtiment |
-| `cone` | les plots de chantier |
-| `sedan`, `taxi`, `hatchback-sports`, `suv` | les voitures garées au bout de l'avenue |
-| `firetruck` | en réserve |
+- `perso/` : **Quaternius**, Ultimate Modular Men (`m-*`, https://quaternius.com/packs/ultimatemodularcharacters.html) et Ultimate Modular
+  Women (`w-*`, https://quaternius.com/packs/ultimatemodularwomen.html). Têtes un peu agrandies, poings fermés, huit animations gardées.
+- `chien.glb` : **Quaternius**, Ultimate Animated Animals (le husky, recoloré en berger).
+- `ville.glb` : **Quaternius**, Downtown City MegaKit (https://quaternius.com/packs/downtowncitymegakit.html).
+- `arbres.glb` : **Quaternius**, Stylized Nature MegaKit (https://opengameart.org/content/stylized-nature-megakit).
+- `vehicules.glb` : **Rgsdev**, Free Low Poly Vehicles Pack (https://opengameart.org/content/free-low-poly-vehicles-pack), remis à l'échelle et repeints.
+- `rue.glb` : **Poly Haven** (https://polyhaven.com) : street_lamp_01, outdoor_table_chair_set_01, metal_trash_can, concrete_road_barrier,
+  wooden_crate_02, planter_box_02, plastic_crate_02, wine_barrel_01, modular_street_seating, trashbag.
+- `../tex/` : **Poly Haven**. Sols et murs : asphalt_04 (`bitume`), concrete_pavement_02 (`trottoir`), cobblestone_square (`paves`),
+  cobblestone_floor_08 (`quai`), granite_tile_04 (`place`), beige_wall_001 (`enduit`). Ciels : kloofendal_48d_partly_cloudy_puresky (`ciel_jour`),
+  venice_sunset (`ciel_soir`), shanghai_bund (`ciel_nuit`).
 
-Les personnages, les immeubles, les arbres et les barrières sont faits dans le code.
+Le reste (boss, kiosque, étals, préfecture, arc, enseignes, accessoires, icônes, sons, musique) est fait dans le code.
