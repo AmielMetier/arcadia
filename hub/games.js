@@ -350,6 +350,18 @@ window.HUB_GAMES = [
     cover: 'backrooms/img/affiche.jpg?v=3', // affiche 960 × 540 : le Level 0 du jeu, grand titre et bandeau caméscope
   },
   {
+    id: 'casino',
+    title: 'Arcadia Casino',
+    tag: 'Casino 3D, argent fictif',
+    desc: 'Entre dans un grand casino en 3D avec tes 5 € fictifs du jour : machines à sous, roulette sur grand écran avec tout le salon, blackjack, Casino Hold\'em, caisses à ouvrir, grande roue gratuite toutes les 3 h, et un classement du gain net entre potes.',
+    url: 'casino/',
+    minPlayers: 1, maxPlayers: 6,
+    accent: '#ffd34d',
+    icon: '🎰',
+    settings: [],
+    // pas encore d'affiche (casino/img/affiche.jpg) : la carte montre le titre sur la couleur du jeu
+  },
+  {
     id: 'synapse',
     title: 'Synapse',
     pitch: 'Six épreuves de réflexes et de rythme, cinq minutes par jour.', // une phrase courte : vignette et vitrine (la fiche montre desc)
