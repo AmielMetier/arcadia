@@ -1,5 +1,8 @@
 # Journal des versions — Arcadia
 
+## 5.192 — 24 décembre 2026
+- **Odyssée** — la description du talent Cœur Vaillant de Narvi est corrigée : il monte l'Attaque et empêche de la baisser, mais ne protège pas de la peur.
+
 ## 5.191 — 24 décembre 2026
 - **Arcadia** — l'accueil se charge plus vite : images plus légères, et la bande-annonce attend que la page soit prête.
 - **Outbreak, Tête de Calcul** — sur téléphone, les textes gardent une taille lisible : la fiche de départ défile et son bouton reste visible.

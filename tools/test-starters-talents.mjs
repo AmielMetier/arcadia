@@ -106,7 +106,7 @@ console.log('--- 3. Tests de combat : Cœur Vaillant (Narvi) ---');
   ok(msgs.some((m) => m.includes('Cœur Vaillant') && m.includes('empêche la baisse')), 'Message d\'immunité à la baisse affiché');
 }
 
-// La peur : Cœur Vaillant n'en protège pas dans le jeu (la fiche de data/abilities.js n'en parle pas, celle de data/talents.js si) ; à trancher.
+// La peur : Cœur Vaillant n'en protège pas, exprès (équilibrage) ; vérifié par tools/test-odyssee-regles.mjs.
 
 console.log('--- 4. Tests de combat : Cire Brûlante (Mèchelet) ---');
 {
