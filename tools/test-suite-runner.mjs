@@ -18,7 +18,7 @@ else if (arg) files = files.filter((f) => f.includes(arg));
 const rates = [];
 for (const f of files) {
   const t = Date.now();
-  const r = spawnSync(process.execPath, ['--experimental-detect-module', 'tools/' + f], { encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26 });
+  const r = spawnSync(process.execPath, ['--experimental-detect-module', '--import', './tools/hasard-fixe.mjs', 'tools/' + f], { encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26 });
   console.log(`${r.status === 0 ? 'ok   ' : 'ÉCHEC'} ${f} (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   if (r.status !== 0) rates.push([f, ((r.stdout || '') + (r.stderr || '')).trim().split('\n').slice(-25).join('\n')]);
 }
