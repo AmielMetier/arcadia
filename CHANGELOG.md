@@ -1,5 +1,19 @@
 # Journal des versions — Arcadia
 
+## 5.195 — 26 décembre 2026
+- **Arcadia** — le site change de tête : tout est plus sobre et plus lisible, de l'accueil au salon.
+  - Une seule couleur pour les boutons importants, des cartes de jeu sans cadre et des textes plus courts
+  - La vitrine montre six jeux, tous les autres sont juste en dessous
+  - « Lancer la partie » reste toujours à l'écran dans le salon
+  - L'écran de chargement, le menu en jeu et la page À propos suivent le même style
+- **Arcadia** — sur téléphone, les jeux qui ne s'y jouent pas sont grisés : Duo Drift, Bastion Clash, Cyber Kart GP, Island Rush et The Backrooms.
+  - Si l'hôte en lance un, tu restes dans le salon et les autres jouent sans t'attendre
+- **Arcadia** — les nouveautés ne s'ouvrent plus toutes seules : un point jaune te prévient, et les anciennes versions se déplient à la demande.
+- **Arcadia** — Échap ferme toutes les fenêtres, et le classement se filtre avec une simple liste.
+- **Arcadia** — le jeu choisi avant de créer ton compte n'est plus oublié.
+- **Arcadia Casino** — le jeu a enfin son affiche, ses commandes et ses astuces.
+- **The Backrooms** — la page ne se fige plus une dizaine de secondes au lancement.
+
 ## 5.194 — 24 décembre 2026
 - **Hub** — Nouveau : Arcadia Casino, un grand casino en 3D en argent fictif (TahitoaSenis)
 - **Hub** — Nouveau : grandes bornes « Ruée vers l'or » et casino plus réaliste (TahitoaSenis)

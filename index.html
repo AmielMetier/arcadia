@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arcadia — jeux en ligne entre potes</title>
-<meta name="description" content="Arcadia : 22 jeux en ligne entre potes, directement dans le navigateur. Course, battle royale, combat aérien, horreur, murder mystery, bagarre de pantins, stratégie, Pokémon, mini-golf, Monopoly niçois, quiz… Un salon, un code, et c'est parti.">
+<meta name="description" content="Arcadia : 23 jeux en ligne entre potes, directement dans le navigateur. Course, battle royale, combat aérien, horreur, murder mystery, bagarre de pantins, stratégie, Pokémon, mini-golf, Monopoly niçois, quiz… Un salon, un code, et c'est parti.">
 <meta name="theme-color" content="#12141b">
 <link rel="icon" href="assets/brand/icon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/brand/icon-192.png" sizes="192x192" type="image/png">
@@ -13,18 +13,18 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Arcadia">
 <meta property="og:title" content="Arcadia — jeux en ligne entre potes">
-<meta property="og:description" content="22 jeux multijoueurs dans le navigateur, sans rien installer. Crée un salon, partage le code, joue.">
+<meta property="og:description" content="23 jeux multijoueurs dans le navigateur, sans rien installer. Crée un salon, partage le code, joue.">
 <meta property="og:image" content="https://amielmetier.github.io/arcadia/assets/brand/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Arcadia — jeux en ligne entre potes">
-<meta name="twitter:description" content="22 jeux multijoueurs dans le navigateur, sans rien installer.">
+<meta name="twitter:description" content="23 jeux multijoueurs dans le navigateur, sans rien installer.">
 <meta name="twitter:image" content="https://amielmetier.github.io/arcadia/assets/brand/og.jpg">
 <link rel="stylesheet" href="shared/fonts/fonts.css">
-<link rel="stylesheet" href="hub/hub.css?v=5.194">
-<link rel="stylesheet" href="hub/accueil.css?v=5.194">
+<link rel="stylesheet" href="hub/hub.css?v=5.195">
+<link rel="stylesheet" href="hub/accueil.css?v=5.195">
 </head>
 <body>
 
@@ -40,13 +40,13 @@
       <a href="apropos.html">À propos</a>
     </nav>
   </header>
+  <h1 class="sr">Arcadia, jeux en ligne entre potes</h1>
   <div class="home">
     <div class="hero">
       <div class="spot" id="spot" aria-roledescription="carrousel" aria-label="Jeux à la une"></div>
     </div>
     <div class="side">
     <div class="card">
-      <div class="badge">En ligne · jusqu'à 6</div>
       <div class="acct" id="acct" hidden><span class="dot" id="acctDot"></span><div><b id="acctName"></b><small id="acctSub">Compte enregistré sur ce navigateur</small></div>
         <button class="btn small ghost" id="btnProfile" aria-expanded="false" aria-controls="profileEdit">Modifier</button></div>
       <div id="regHead" hidden><h2>Crée ton compte</h2><p class="sethint">Un pseudo, une couleur et un mot de passe : ton compte est sauvegardé en ligne, chiffré, et te suit sur tous tes appareils avec tes amis.</p></div>
@@ -60,24 +60,24 @@
         <div class="acctools" id="acctTools" hidden><button class="linkbtn" id="btnCloud" type="button">Protéger mon compte par mot de passe</button><button class="linkbtn" id="btnPass" type="button" hidden>Changer mon mot de passe</button><button class="linkbtn" id="btnTransfer" type="button">Code de transfert</button><button class="linkbtn" id="btnLogout" type="button">Se déconnecter</button></div>
       </div>
       <div id="regActions" hidden>
-        <div class="err" id="regErr"></div>
+        <div class="err" id="regErr" role="alert"></div>
         <button class="btn block big" id="btnRegister">Créer mon compte</button>
         <button class="linkbtn" id="btnRestore" type="button">J'ai déjà un compte : me connecter</button>
       </div>
       <div id="playActions">
-        <div style="height:18px"></div>
         <button class="btn block big" id="btnHost">Créer un salon</button>
-        <div class="row" style="margin-top:12px">
-          <input type="text" id="joinCode" maxlength="4" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Code du salon"
-            style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-family:Bungee,Impact,sans-serif">
-          <button class="btn yellow" id="btnJoin">Rejoindre</button>
+        <div class="row joinrow">
+          <input type="text" id="joinCode" maxlength="4" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Code du salon">
+          <button class="btn ghost" id="btnJoin">Rejoindre</button>
         </div>
-        <div class="err" id="homeErr"></div>
-        <button class="btn ghost block" id="btnSolo">Jouer seul</button>
+        <div class="err" id="homeErr" role="alert"></div>
+        <button class="btn text block" id="btnSolo">Jouer seul</button>
       </div>
-      <div class="links"><button class="linkbtn" id="btnNews" hidden>Nouveautés</button><button class="linkbtn" id="btnBoard" hidden>Classement</button><button class="linkbtn" id="btnNetTest">Tester ma connexion</button><a class="linkbtn" id="btnLogs" hidden href="logs/" target="_blank" rel="noopener" style="text-decoration:none">Logs et crashs</a></div>
+      <div class="links" hidden><button class="linkbtn" id="btnNews" hidden>Nouveautés</button><button class="linkbtn" id="btnBoard" hidden>Classement</button><button class="linkbtn" id="btnNetTest">Tester ma connexion</button></div>
     </div>
     <div class="card friends" id="friendsHome"></div>
+    </div>
+  </div>
     <div id="how">
       <ol class="steps">
         <li><b>Crée ton compte</b><span>Un pseudo, une couleur, un mot de passe.</span></li>
@@ -85,8 +85,6 @@
         <li><b>Choisis un jeu</b><span>L'hôte lance, et le salon reste ouvert d'un jeu à l'autre.</span></li>
       </ol>
     </div>
-    </div>
-  </div>
   <section class="gallery bigs" id="gros" aria-labelledby="grosTitle">
     <div class="ghead"><h2 id="grosTitle">Les grandes aventures <small>Des heures de jeu, avec sauvegarde</small></h2></div>
     <div class="bigshelf" id="bigShelf"></div>
@@ -99,7 +97,7 @@
   <footer class="foot">
     <div class="fcol"><span class="logo small">ARCA<span>DIA</span></span><p>Des jeux entre potes, directement dans le navigateur. Gratuit, sans pub, rien à installer.</p></div>
     <div class="fcol"><b>Arcadia</b><a href="apropos.html">À propos</a><a href="apropos.html#credits">Crédits</a><a href="apropos.html#confidentialite">Confidentialité</a></div>
-    <div class="fcol"><b>Aide</b><button class="linkbtn" id="footNet" type="button">Tester ma connexion</button><button class="linkbtn" id="footNews" type="button">Nouveautés</button><a href="https://github.com/AmielMetier" rel="noopener" target="_blank">GitHub</a></div>
+    <div class="fcol"><b>Aide</b><button class="linkbtn" id="footNet" type="button">Tester ma connexion</button><button class="linkbtn" id="footNews" type="button">Nouveautés</button><a id="btnLogs" hidden href="logs/" target="_blank" rel="noopener">Logs et crashs</a><a href="https://github.com/AmielMetier" rel="noopener" target="_blank">GitHub</a></div>
     <div class="credit">Fait par <b>Amiel</b>, <b>Nicolas</b>, <b>Gabriel</b> et <b>Claude</b> · <button class="verlink" id="ver" title="Voir les nouveautés"></button></div>
   </footer>
 </section>
@@ -108,11 +106,11 @@
 <section class="screen" id="room">
   <div class="topbar">
     <div class="logo">ARCA<span>DIA</span></div>
-    <div class="code" id="codeBox"><div><small>Code du salon</small><br><b id="code">----</b></div>
-      <button class="btn small yellow" id="btnCopy">Copier le lien</button></div>
+    <div class="code" id="codeBox"><small>Code du salon</small><b id="code">----</b>
+      <button class="btn small ghost" id="btnCopy">Copier le lien</button></div>
     <div class="spacer"></div>
     <a class="btn small ghost" id="btnLogsRoom" hidden href="logs/" target="_blank" rel="noopener" style="text-decoration:none">Logs</a>
-    <button class="btn small yellow" id="btnBoardRoom">Classement</button>
+    <button class="btn small ghost" id="btnBoardRoom">Classement</button>
     <button class="btn small ghost" id="btnLeave">Quitter</button>
   </div>
   <div class="room">
@@ -122,11 +120,11 @@
       <div class="invite" id="friendsRoom"></div>
       <div class="chat" id="chatBox">
         <div class="log" id="chatLog" aria-live="polite"></div>
-        <form id="chatForm"><input type="text" id="chatIn" maxlength="140" placeholder="Message…" autocomplete="off"><button class="btn small">OK</button></form>
+        <form id="chatForm"><input type="text" id="chatIn" maxlength="140" placeholder="Message…" aria-label="Message" autocomplete="off"><button class="btn small ghost">Envoyer</button></form>
       </div>
     </div>
     <div>
-      <div class="banner" id="runBanner" hidden><span id="runText"></span><button class="btn small yellow" id="btnRejoin">Revenir dans la partie</button></div>
+      <div class="banner" id="runBanner" hidden><span id="runText"></span><button class="btn small" id="btnRejoin">Revenir dans la partie</button></div>
       <div class="games" id="games"></div>
       <div class="card launch" id="launchBox"></div>
     </div>
@@ -136,23 +134,23 @@
 <!-- JEU -->
 <section class="screen" id="play"></section>
 
-<script src="shared/logger.js?v=5.194"></script>
-<script src="shared/net.js?v=5.194"></script>
-<script src="shared/room.js?v=5.194"></script>
-<script src="shared/profile.js?v=5.194"></script>
-<script src="shared/results.js?v=5.194"></script>
-<script src="shared/volume.js?v=5.194"></script>
-<script src="shared/uisfx.js?v=5.194"></script>
-<script src="hub/nettest.js?v=5.194"></script>
-<script src="hub/games.js?v=5.194"></script>
-<script src="hub/account.js?v=5.194"></script>
-<script src="hub/vip.js?v=5.194"></script>
-<script src="hub/friends.js?v=5.194"></script>
-<script src="hub/hub.js?v=5.194"></script>
-<script src="hub/home.js?v=5.194"></script>
-<script src="hub/trailers.js?v=5.194"></script>
-<script src="shared/padnav.js?v=5.194"></script>
-<script src="hub/ingame.js?v=5.194"></script>
-<script type="module" src="hub/music.js?v=5.194"></script>
+<script src="shared/logger.js?v=5.195"></script>
+<script src="shared/net.js?v=5.195"></script>
+<script src="shared/room.js?v=5.195"></script>
+<script src="shared/profile.js?v=5.195"></script>
+<script src="shared/results.js?v=5.195"></script>
+<script src="shared/volume.js?v=5.195"></script>
+<script src="shared/uisfx.js?v=5.195"></script>
+<script src="hub/nettest.js?v=5.195"></script>
+<script src="hub/games.js?v=5.195"></script>
+<script src="hub/account.js?v=5.195"></script>
+<script src="hub/vip.js?v=5.195"></script>
+<script src="hub/friends.js?v=5.195"></script>
+<script src="hub/hub.js?v=5.195"></script>
+<script src="hub/home.js?v=5.195"></script>
+<script src="hub/trailers.js?v=5.195"></script>
+<script src="shared/padnav.js?v=5.195"></script>
+<script src="hub/ingame.js?v=5.195"></script>
+<script type="module" src="hub/music.js?v=5.195"></script>
 </body>
 </html>

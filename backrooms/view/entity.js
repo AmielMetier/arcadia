@@ -141,14 +141,24 @@ function canvas(w, h) {
   return cv;
 }
 
-let cached = null;
+let cached = null, sheetUrl = '';
 /** { img, anim } : image fixe (Level 0) et planche animée (Level 1), en adresses data: utilisables partout */
 export function classicEntity() {
   if (cached) return cached;
   if (typeof document === 'undefined') return (cached = { img: '', anim: { url: '', frames: 1, cols: 1, rows: 1, fps: 12, aspect: FW / FH, tint: '#ffffff' } });
+  // dessinées seulement quand on les demande : c'est long (plusieurs secondes de calcul)
+  return (cached = {
+    get img() { return classicImage(); },
+    anim: { get url() { return sheetUrl || (sheetUrl = classicSheet()); }, frames: FRAMES, cols: COLS, rows: ROWS, fps: 12, aspect: FW / FH, tint: '#ffffff' },
+  });
+}
+function classicImage() {
   const one = canvas(FW * 2, FH * 2);
   drawEntity(one.getContext('2d'), one.width, one.height, 0.3);
   texturize(one, 3);
+  return one.toDataURL('image/png');
+}
+function classicSheet() {
   const sheet = canvas(FW * COLS, FH * ROWS), g = sheet.getContext('2d');
   for (let f = 0; f < FRAMES; f++) {
     g.save(); g.translate((f % COLS) * FW, Math.floor(f / COLS) * FH);
@@ -163,11 +173,7 @@ export function classicEntity() {
     g.clearRect((f % COLS) * FW, Math.floor(f / COLS) * FH, FW, FH);
     g.drawImage(cell, (f % COLS) * FW, Math.floor(f / COLS) * FH);
   }
-  cached = {
-    img: one.toDataURL('image/png'),
-    anim: { url: sheet.toDataURL('image/png'), frames: FRAMES, cols: COLS, rows: ROWS, fps: 12, aspect: FW / FH, tint: '#ffffff' },
-  };
-  return cached;
+  return sheet.toDataURL('image/png');
 }
 
 /** grognement grave en boucle (≈ 3 s) : deux souffles bruités sous un râle basse fréquence */

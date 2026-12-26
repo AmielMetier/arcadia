@@ -18,7 +18,7 @@
     const kb = (keys || []).filter(([k]) => !k.startsWith('🎮'));
     const padLine = (keys || []).find(([k]) => k.startsWith('🎮'));
     const pad = padLine ? padLine[1].split(' · ').map((x) => { const i = x.indexOf(' : '); const up = (t) => t.charAt(0).toUpperCase() + t.slice(1); return i > 0 ? [up(x.slice(0, i)), up(x.slice(i + 3))] : ['', up(x)]; }) : [];
-    pad.push(['Vue (⧉)', 'Ouvrir ce menu']);
+    pad.push(['Vue', 'Ouvrir ce menu']);
     const pOn = padOn() || !kb.length, alt = (on) => (on ? ' alt' : '');
     const padHTML = `<div class="${H}${alt(!pOn)}" data-pad="1">Manette</div><div class="gl-keys${alt(!pOn)}">${pad.map(([k, a]) => `<div class="kr"><span class="kk">${k ? `<kbd>${esc(k)}</kbd>` : ''}</span><span>${esc(a)}</span></div>`).join('')}</div>`;
     const kbHTML = kb.length ? `<div class="${H}${alt(pOn)}">Clavier et souris</div><div class="gl-keys${alt(pOn)}">${keyRows(kb)}</div>` : '';
@@ -172,14 +172,14 @@
     el.innerHTML = `<div class="am-panel">
         <div class="am-head"><img src="${esc(def.cover)}" alt=""><div><small>Arcadia</small><b>${esc(def.title)}</b></div>
           <button class="am-x" type="button" aria-label="Fermer">✕</button></div>
-        <button class="btn block am-resume" type="button">▶ Reprendre</button>
+        <button class="btn block am-resume" type="button">Reprendre</button>
         ${info.keys ? keysHTML(info.keys, 'am-h') : ''}
         <div class="am-h">Son</div>${vol('music', 'Musique')}${vol('fx', 'Effets')}
         <div class="am-row">
-          <button class="btn ghost small am-fs" type="button">⛶ Plein écran</button>
-          <button class="btn yellow small am-quit" type="button">← Retour au salon</button>
+          <button class="btn ghost small am-fs" type="button">Plein écran</button>
+          <button class="btn ghost small am-quit" type="button">Retour au salon</button>
         </div>
-        <p class="am-note">Les réglages propres au jeu (graphismes, caméra…) sont dans son bouton ⚙️.</p>
+        <p class="am-note">Les réglages propres au jeu (graphismes, caméra…) se trouvent dans le jeu lui-même.</p>
       </div>`;
     document.body.appendChild(el); M = el;
     el.addEventListener('pointerdown', (e) => { if (e.target === el) menu(false); });

@@ -637,6 +637,16 @@ void main() {
     getFx() {
       return { ...fx, white: [...fx.white] };
     },
+    // la cible où la scène se dessine : les matériaux doivent se compiler pour elle (voir api.compiled de scene.js)
+    get target() {
+      return target;
+    },
+    // compile d'avance la passe finale (la plus lourde des passes plein écran)
+    compile() {
+      quad.material = material;
+      renderer.setRenderTarget(null);
+      return renderer.compileAsync?.(post, cam);
+    },
     // la lumière moyenne de la dernière image mesurée (-1 : pas encore, ou pas possible sur cette machine)
     get meter() {
       return meter;

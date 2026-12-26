@@ -24,7 +24,7 @@
   const cleanColor = (c) => (/^#[0-9a-f]{3,8}$/i.test(String(c)) ? String(c) : PALETTE[0]);
   // liste des joueurs reçue de l'hôte : rien n'y est cru sur parole (un hôte modifié viserait ses invités)
   const cleanPlayers = (l) => (Array.isArray(l) ? l : []).filter((p) => p && typeof p === 'object').slice(0, MAX_PLAYERS)
-    .map((p) => ({ ...p, id: p.id | 0, name: cleanName(p.name), color: cleanColor(p.color), lvl: Math.max(1, Math.min(99, p.lvl | 0)), uid: cleanUid(p.uid) || undefined, fid: cleanFid(p.fid), ver: cleanVer(p.ver) || undefined }));
+    .map((p) => ({ ...p, id: p.id | 0, name: cleanName(p.name), color: cleanColor(p.color), lvl: Math.max(1, Math.min(99, p.lvl | 0)), uid: cleanUid(p.uid) || undefined, fid: cleanFid(p.fid), mob: p.mob ? 1 : undefined, ver: cleanVer(p.ver) || undefined }));
   const cleanUid = (s) => (/^[a-z0-9]{6,16}$/.test(String(s)) ? String(s) : null);
   const cleanFid = (s) => (/^[A-Z2-9]{8}$/.test(String(s)) ? String(s) : undefined); // code ami (hub/friends.js)
   const SID = Math.random().toString(36).slice(2, 12); // identifiant de cette page : retrouver sa place après une coupure
@@ -137,6 +137,7 @@
           const color = PALETTE.includes(m.color) && !usedC.has(m.color) ? m.color : PALETTE.find((c) => !usedC.has(c));
           const np = { id, cid, name: cleanName(m.name), color, lvl: Math.max(1, Math.min(99, m.lvl | 0)), uid: uid || 'g' + Math.random().toString(36).slice(2, 10) };
           if (cleanFid(m.fid)) np.fid = cleanFid(m.fid);
+          if (m.mob) np.mob = 1; // sur téléphone : le Hub sait à quels jeux il ne peut pas jouer
           if (cleanVer(m.ver)) np.ver = cleanVer(m.ver); // la version de son Hub : le salon voit qui est en retard
           if (sid) sids[id] = sid;
           R.players.push(np);
@@ -225,7 +226,7 @@ removePlayer(R.players[i]);
       ready, error, join(cid) { R.lastRecvC[cid] = performance.now(); },
       msg: onHostMsg, leave: onHostLeave, away: onHostAway, reset: onHostReset, lost: onHostLost, status: netStatus,
     });
-    const hello = (me, extra) => net.toHost({ t: 'hello', name: me.name, color: me.color, lvl: me.lvl, uid: me.uid, fid: me.fid, ver: me.ver, sid: SID,
+    const hello = (me, extra) => net.toHost({ t: 'hello', name: me.name, color: me.color, lvl: me.lvl, uid: me.uid, fid: me.fid, ver: me.ver, mob: me.mob, sid: SID,
       prevId: R.myId >= 0 ? R.myId : undefined, ready: myReady || undefined, ...extra });
 
     /* ---------- invité ---------- */
@@ -331,7 +332,7 @@ removePlayer(R.players[i]);
       R.mode = 'host'; R.hostId = R.myId; R.lastRecvC = {}; R.pings = {}; R.hostAway = false; // l'hôte, c'est nous désormais
       for (const k in sids) delete sids[k];
       for (const k in lostAt) delete lostAt[k];
-      R.players = [{ id: R.myId, name: cleanName(me.name), color: me.color, lvl: me.lvl | 0 || 1, uid: me.uid, fid: cleanFid(me.fid), ver: cleanVer(me.ver) || undefined }];
+      R.players = [{ id: R.myId, name: cleanName(me.name), color: me.color, lvl: me.lvl | 0 || 1, uid: me.uid, fid: cleanFid(me.fid), ver: cleanVer(me.ver) || undefined, mob: me.mob ? 1 : undefined }];
       R.ready = myReady ? { [R.myId]: myReady } : {};
       let tries = 0;
       const go = () => net.host(hostCallbacks(
@@ -358,7 +359,7 @@ removePlayer(R.players[i]);
     /* ---------- API ---------- */
     Object.assign(R, {
       host(me) {
-        R.mode = 'host'; R.myId = 0; R.hostId = 0; R.hostAway = false; R.players = [{ id: 0, name: cleanName(me.name), color: me.color, lvl: me.lvl | 0 || 1, uid: me.uid, fid: cleanFid(me.fid), ver: cleanVer(me.ver) || undefined }];
+        R.mode = 'host'; R.myId = 0; R.hostId = 0; R.hostAway = false; R.players = [{ id: 0, name: cleanName(me.name), color: me.color, lvl: me.lvl | 0 || 1, uid: me.uid, fid: cleanFid(me.fid), ver: cleanVer(me.ver) || undefined, mob: me.mob ? 1 : undefined }];
         R.chat = []; R.ready = {}; R.game = null; R.code = null;
         net.host(hostCallbacks(
           (code) => { R.code = code; emit('joined', R); changed(); },
@@ -379,7 +380,7 @@ open() { R.lastRecv = performance.now(); R.hostAway = false; hello(me); },
       },
       solo(me) {
         R.mode = 'solo'; R.myId = 0; R.hostId = 0; R.code = null; R.chat = []; R.ready = {}; R.game = null;
-        R.players = [{ id: 0, name: cleanName(me.name), color: me.color, lvl: me.lvl | 0 || 1, uid: me.uid, fid: cleanFid(me.fid), ver: cleanVer(me.ver) || undefined }];
+        R.players = [{ id: 0, name: cleanName(me.name), color: me.color, lvl: me.lvl | 0 || 1, uid: me.uid, fid: cleanFid(me.fid), ver: cleanVer(me.ver) || undefined, mob: me.mob ? 1 : undefined }];
         setTimeout(() => { emit('joined', R); emit('update', R); }, 0);
       },
       // le code que le salon aura quand je le quitte : le mien si je suis invité ; si je suis l'hôte, celui sous lequel

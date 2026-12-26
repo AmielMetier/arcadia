@@ -22,6 +22,7 @@ window.HUB_GAMES = [
   },
   {
     id: 'drift',
+    pc: true, // clavier, souris ou manette, aucune commande tactile : désactivé sur mobile, voir HUB_MOBILE en bas
     title: 'Duo Drift',
     pitch: 'Courses vues du ciel, batailles et foot en voiture.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Course & bataille',
@@ -88,6 +89,7 @@ window.HUB_GAMES = [
   },
   {
     id: 'bastion',
+    pc: true, // clavier, souris ou manette, aucune commande tactile : désactivé sur mobile, voir HUB_MOBILE en bas
     title: 'Bastion Clash',
     pitch: 'Récolte, bâtis ta base et lance ton armée sur celle des autres.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Stratégie en temps réel',
@@ -152,6 +154,7 @@ window.HUB_GAMES = [
   },
   {
     id: 'kart',
+    pc: true, // clavier, souris ou manette, aucune commande tactile : désactivé sur mobile, voir HUB_MOBILE en bas
     title: 'Cyber Kart GP',
     pitch: 'Du kart en 3D : drifts, mini-turbos et objets sur sept circuits.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Grand Prix',
@@ -255,6 +258,7 @@ window.HUB_GAMES = [
   },
   {
     id: 'royale',
+    pc: true, // clavier, souris ou manette, aucune commande tactile : désactivé sur mobile, voir HUB_MOBILE en bas
     title: 'Island Rush',
     pitch: 'Battle royale sur une île : saute, fouille, construis, survis.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Battle royale sur une île',
@@ -329,6 +333,7 @@ window.HUB_GAMES = [
   },
   {
     id: 'backrooms',
+    pc: 'lourd', // il a un joystick tactile, mais plus de 300 Mo de textures : un téléphone cale. Désactivé sur mobile, voir HUB_MOBILE en bas
     title: 'The Backrooms',
     pitch: 'Perds-toi dans un endroit étrange et immense, et trouve la sortie.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Survie & Horreur',
@@ -352,6 +357,7 @@ window.HUB_GAMES = [
   {
     id: 'casino',
     title: 'Arcadia Casino',
+    pitch: 'Machines à sous, roulette et blackjack, avec de l\'argent pour de faux.',
     tag: 'Casino 3D, argent fictif',
     desc: 'Entre dans un grand casino en 3D avec tes 5 € fictifs du jour : machines à sous, roulette sur grand écran avec tout le salon, blackjack, Casino Hold\'em, caisses à ouvrir, grande roue gratuite toutes les 3 h, et un classement du gain net entre potes.',
     url: 'casino/',
@@ -359,7 +365,7 @@ window.HUB_GAMES = [
     accent: '#ffd34d',
     icon: '🎰',
     settings: [],
-    // pas encore d'affiche (casino/img/affiche.jpg) : la carte montre le titre sur la couleur du jeu
+    cover: 'casino/img/affiche.jpg', // affiche 960 × 540 : la salle du jeu, grand titre et bandeau
   },
   {
     id: 'synapse',
@@ -410,6 +416,9 @@ window.HUB_GAMES = [
 /* Fiche de présentation de chaque jeu : catégorie, durée d'une partie, commandes et astuces.
    Affichée sur l'écran de chargement commun, dans le menu Arcadia en jeu et pour les filtres de l'accueil. */
 window.HUB_GAME_INFO = {
+  casino: { genre: 'party', time: '10–30 min',
+    keys: [['ZQSD + souris', 'Se déplacer, regarder'], ['E', 'Jouer à la machine ou à la table devant toi'], ['Tab', 'Aller directement à un jeu'], ['L', 'Classement'], ['C', 'Tes statistiques'], ['Échap', 'Quitter la table']],
+    tips: ['Tu reçois 5 € fictifs chaque jour : rien ne s\'achète, rien ne se gagne pour de vrai.', 'La grande roue est gratuite toutes les 3 heures.', 'Tab ouvre la liste des jeux : pas besoin de traverser la salle.'] },
   backrooms: { genre: 'action', time: 'Plusieurs heures', // un niveau après l'autre : il y en a pour des heures
     keys: [['ZQSD / Flèches', 'Se déplacer'], ['Souris', 'Regarder autour de soi'], ['Maj (Shift)', 'Courir (bruyant, et ça donne soif)'], ['1', 'Allumer / Éteindre la lampe torche'], ['2 3 puis E', 'Choisir une case, utiliser son objet'], ['F', 'Ramasser, actionner, se cacher (échange si l\'inventaire est plein)'], ['T', 'Siffler (trop, et l\'entité arrive)'], ['G', "Poser l'objet de la case choisie"], ['Espace', 'Sauter'], ['C', "S'accroupir / se relever : plus lent, mais silencieux"], ['V', 'Sortir / ranger le caméscope (molette : zoom)'], ['R (maintenu)', 'Radio : parler à ceux qui sont loin (à plusieurs)'], ['Échap', 'Pause'], ['⚙ Réglages', 'Mode Sans souris : les flèches tournent la vue'], ['🎮 Manette', 'Stick gauche : bouger · stick droit : regarder · A : ramasser · X : utiliser · Y : lampe · RB : objet · B : siffler · LB : courir · Menu : pause']],
     // astuces sans rien dévoiler de ce qui attend plus loin : la surprise fait partie du jeu
@@ -450,7 +459,7 @@ window.HUB_GAME_INFO = {
   pokemon: { genre: 'strategie', time: '15–40 min',
     keys: [['Clic', 'Choisir un Pokémon, une attaque, une cible'], ['Survol', 'Détails d\'une attaque, d\'un talent, d\'un objet'], ['🎮 Manette', 'Croix : choisir · A : valider · B : retour']],
     tips: ['Les types comptent : l\'eau bat le feu, le feu bat la plante.', 'Pense à soigner ton équipe avant le tournoi.'] },
-  odyssee: { genre: 'aventure', time: 'des heures de jeu',
+  odyssee: { genre: 'aventure', time: 'Plusieurs heures',
     keys: [['Flèches / ZQSD', 'Marcher'], ['Maj', 'Courir'], ['Espace', 'Parler, valider'], ['U', 'Afficher / replier le HUD'], ['Échap', 'Menu'], ['🎮 Manette', 'Croix : marcher · A : parler · B : annuler · X : courir · Y : menu']],
     tips: ['Ta partie est sauvegardée en ligne avec ton compte.', 'Parle aux autres joueurs pour échanger ou combattre.', 'Les CS ouvrent des recoins cachés le long des routes.'] },
   minigolf: { genre: 'sport', time: '10–20 min',
@@ -479,3 +488,8 @@ window.HUB_GAME_INFO = {
     tips: ['Le barrage se pose sur le lit : les créatures au sol doivent le casser, pendant que tes tours tirent.', 'Les méduses volent : seuls la pompe, le givre, le harpon et l\'éclair les touchent.', 'Le harpon perce la carapace des crabes et du kraken.', 'Le givre ralentit tout un groupe : place-le juste avant tes brasiers.', 'Chaque niveau gagné ouvre le suivant ; 3 étoiles si le village ne perd presque aucune vie.', 'En duel, l\'attaquant gagne à investir tôt dans ses revenus, puis à tout envoyer d\'un coup sur le même chemin.'] },
 };
 window.HUB_GENRES = [['all', 'Tous'], ['course', 'Course'], ['action', 'Action'], ['strategie', 'Stratégie'], ['party', 'Party'], ['sport', 'Sport'], ['plateau', 'Plateau'], ['aventure', 'Aventure'], ['reflexion', 'Réflexion']];
+// Téléphone ou tablette sans souris : les jeux marqués `pc` (true : pas de commandes tactiles ; 'lourd' : trop gourmand) y sont désactivés (accueil, fiche et salon).
+// Une tablette avec clavier et pavé tactile compte comme un ordinateur.
+window.HUB_MOBILE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && (!matchMedia('(any-pointer: fine)').matches || Math.min(screen.width, screen.height) < 600);
+// un jeu ajouté sans affiche prend celle d'Arcadia, plutôt qu'une image cassée
+for (const g of window.HUB_GAMES) if (!g.cover) g.cover = 'assets/brand/og.jpg';

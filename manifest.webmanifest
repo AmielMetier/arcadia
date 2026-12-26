@@ -1,7 +1,7 @@
 {
   "name": "Arcadia — jeux en ligne entre potes",
   "short_name": "Arcadia",
-  "description": "22 jeux à plusieurs dans le navigateur, sans rien installer.",
+  "description": "23 jeux à plusieurs dans le navigateur, sans rien installer.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

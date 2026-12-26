@@ -52,12 +52,14 @@ const VIP = { get img() { return vault.entite || ''; } }; // photo chiffrée dan
 // L'entité du Level 1 : une vidéo détourée, découpée en planche d'images (12 par seconde, 16 par rangée) jouée en boucle
 const VIP_ANIM = { get url() { return vault.level1 || ''; }, frames: 119, cols: 16, rows: 8, fps: 12, aspect: 246 / 400, tint: '#463e37', vip: true };
 // mode normal : l'entité classique dessinée dans le code ; mode VIP : les monstres d'origine (réservés, choisis par l'hôte)
-export let ENTITY_IMG = classicEntity().img;
+// (en mode normal l'entité est en 3D : son image plate ne se montre jamais, on ne la dessine pas. Avant, elle l'était à
+// chaque lancement, et la page restait figée 3 à 4 s pour rien)
+export let ENTITY_IMG = '';
 export let ENTITY_ANIM = classicEntity().anim;
 export let ENTITY_VIP = false;
 export function setMonsterMode(vip) {
   ENTITY_VIP = !!vip;
-  ENTITY_IMG = vip ? VIP.img : classicEntity().img;
+  ENTITY_IMG = vip ? VIP.img : '';
   ENTITY_ANIM = vip ? VIP_ANIM : classicEntity().anim;
 }
 
@@ -173,6 +175,14 @@ export function onGlContext(fn) {
   glWatchers.add(fn);
   return () => glWatchers.delete(fn);
 }
+
+// Tout ce que les chargeurs de three.js ont demandé (modèles, textures) est arrivé, et rien de neuf n'est parti depuis
+let loadsPending = false;
+THREE.DefaultLoadingManager.onStart = () => (loadsPending = true);
+THREE.DefaultLoadingManager.onLoad = () => (loadsPending = false);
+const modelsLoaded = async () => {
+  for (let calm = 0; calm < 3; calm = loadsPending ? 0 : calm + 1) await new Promise((r) => setTimeout(r, 100));
+};
 
 // Réglages d'image du joueur (view/../app.js) : champ de vision, mouvements de caméra, luminosité, flashs, qualité
 const OPTS = { fov: 72, motion: 1, brightness: 1, reduceFlashes: false, quality: 'auto', tape: false };
@@ -5819,6 +5829,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   let cctvWas = -1; // au poste de garde : la caméra affichée à l'image précédente (-1 : pas au poste)
   const res = autoRes(); // résolution dynamique : commence au plus haut (borné par ce que permet l'écran)
   let compiled = false; // les matériaux sont compilés : on peut dessiner (voir api.compiled)
+  let primed = null; // appelé dès qu'une image a été préparée sans être dessinée (voir api.compiled)
   let autoLow = false; // « Auto » a dû passer aux effets de la qualité basse (voir plus bas)
   let floorT = 0; // secondes passées à la définition plancher, l'image peinant encore
   let qualityWas = null; // la qualité déjà appliquée au filtre (il ne retaille l'image que si elle change)
@@ -6005,7 +6016,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
 
     // Rendu d'une frame
     render(sim, time) {
-      if (!compiled) return; // (les matériaux se compilent encore : voir api.compiled)
+      if (!compiled && !primed) return; // (les matériaux se compilent encore : voir api.compiled)
       const dt = Math.min(0.1, Math.max(0, time - lastTime));
       lastTime = time;
       const nowS = performance.now() / 1000; // l'horloge des pistes d'affichage des coéquipiers (sim.netSample)
@@ -6512,6 +6523,11 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       // au poste : on se voit soi-même, assis, sur la caméra qui filme le poste
       if (cctvCam) avatars.update(P, true, feetY(sim.stairs, P.x, P.z, P.floor || 0), lightNow, dt, time);
       if (!cctvCam) for (const fv of floorViews) fv.reflect(camera, [held]);
+      if (!compiled) {
+        primed();
+        primed = null;
+        return;
+      }
       vhs.render(scene, camera, time, glitch, cctvCam ? cctvExp : exposure * (1 + nightT * 1.6));
       if (cctvCam) avatars.update(P, false);
 
@@ -6556,13 +6572,65 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       done();
     };
     setTimeout(ok, 40000);
-    try {
-      const p = renderer.compileAsync?.(scene, camera);
-      if (p && p.then) p.then(ok, ok);
-      else ok();
-    } catch (e) {
-      ok();
-    }
+    // pour la cible du caméscope, pas pour l'écran : three.js en tire des programmes différents. Compilés pour l'écran,
+    // ils ne servaient à rien, et la première image les refaisait tous d'un coup (page figée 15 s : « ne répond pas »)
+    // Un matériau à la fois, en rendant la main à la page toutes les 25 ms : même préparés d'avance, cinquante programmes
+    // lancés d'un trait puis relus d'un trait figeaient l'écran de chargement plusieurs secondes
+    const seen = new WeakMap(); // matériau → les formes déjà compilées (couleur par exemplaire, squelette…)
+    const compile = async () => {
+      const todo = [];
+      scene.traverse((o) => {
+        if (!o.material) return;
+        const kind = `${!!o.isInstancedMesh}${!!o.instanceColor}${!!o.isSkinnedMesh}${!!o.receiveShadow}${Object.keys(o.geometry?.attributes || {})}`;
+        for (const m of [].concat(o.material)) {
+          const had = seen.get(m) || seen.set(m, new Set()).get(m);
+          if (had.has(kind)) continue;
+          had.add(kind);
+          todo.push(o);
+          break;
+        }
+      });
+      const waits = [];
+      let t0 = performance.now();
+      const breathe = async () => {
+        if (performance.now() - t0 < 25) return;
+        await new Promise((r) => setTimeout(r));
+        t0 = performance.now();
+      };
+      for (const o of todo) {
+        if (liveScene !== api) return;
+        // (l'objet seul, avec les lumières de toute la scène)
+        const only = { traverse: (fn) => fn(o), traverseVisible: () => {} };
+        const before = renderer.getRenderTarget();
+        renderer.setRenderTarget(vhs.target);
+        waits.push(renderer.compileAsync(only, camera, scene));
+        renderer.setRenderTarget(before);
+        await breathe();
+      }
+      await Promise.all(waits);
+      for (const p of [...renderer.info.programs]) {
+        if (liveScene !== api) return;
+        p.getUniforms();
+        await breathe();
+      }
+    };
+    // une première passe pendant que les modèles se chargent (la carte travaille déjà), une seconde quand ils sont tous
+    // là (au plus 15 s) : un modèle arrivé après la première avait encore ses matériaux à compiler en pleine image
+    (async () => {
+      const first = compile();
+      await Promise.race([modelsLoaded(), new Promise((r) => setTimeout(r, 15000))]);
+      await first;
+      // une image préparée sans la dessiner : elle pose ce qui change les programmes (la couleur de chaque néon, qui
+      // s'allume…) ; sinon, la première image dessinée recompilait encore tout ça
+      await new Promise((r) => {
+        primed = r;
+        setTimeout(r, 1500);
+      });
+      primed = null;
+      if (liveScene !== api) return;
+      await vhs.compile();
+      await compile();
+    })().then(ok, ok);
   });
   return api;
 }

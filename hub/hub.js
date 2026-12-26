@@ -1,7 +1,7 @@
 /* Hub : profil, salon commun et lancement des jeux dans une iframe.
    Le salon (DDRoom) vit ici pendant toute la session : changer de jeu ne coupe pas la connexion. */
 (function () {
-  const VERSION = '5.194';
+  const VERSION = '5.195';
   const $ = (s) => document.querySelector(s);
   const ORIGIN = location.origin === 'null' ? '*' : location.origin;
   const GAMES = window.HUB_GAMES;
@@ -14,12 +14,15 @@
   const shown = new WeakMap();
   const setHTML = (el, html) => { if (shown.get(el) !== html) { shown.set(el, html); el.innerHTML = html; } };
 
+  const MOBILE = !!window.HUB_MOBILE;
+  const noMobile = (g) => !!(g && g.pc);              // jeu injouable au doigt
+  const pcOnly = (g) => MOBILE && noMobile(g);        // … et on est sur mobile
   let me = DDProfile.load();
   let room = null;
   let frame = null;        // { game, n, el, loaded }
   let leftGame = null;     // partie quittée volontairement (pas de rechargement automatique)
   let launchAnyway = 0;    // lancer malgré une version différente : second clic dans les 8 s
-  const pick = { game: GAMES[0].id, settings: {} };
+  const pick = { game: (GAMES.find((g) => !pcOnly(g)) || GAMES[0]).id, settings: {} };
   for (const g of GAMES) {
     pick.settings[g.id] = {};
     // un réglage retenu qui n'existe plus pour ce joueur (option VIP, option retirée) revient à sa valeur par défaut
@@ -32,6 +35,24 @@
     let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms);
   }
+
+  // Toutes les fenêtres du Hub : Échap ferme celle du dessus, Tab n'en sort pas, et le focus revient où il était
+  function openModal(ov) {
+    const avant = document.activeElement, box = ov.querySelector('.nt');
+    box.setAttribute('aria-modal', 'true'); box.tabIndex = -1;
+    const close = ov.remove.bind(ov);
+    ov.remove = () => { if (!ov.isConnected) return; close(); if (avant && avant.isConnected && avant.focus) avant.focus({ preventScroll: true }); };
+    document.body.appendChild(ov); box.focus({ preventScroll: true });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key !== 'Tab') return;
+    const ov = [...document.querySelectorAll('.ntov')].pop(); if (!ov) return;
+    if (e.key === 'Escape') { e.preventDefault(); ov.querySelector('.ntx').click(); return; }
+    const f = [...ov.querySelectorAll('button, input, select, textarea, summary, a[href]')].filter((x) => !x.disabled && x.getClientRects().length);
+    if (!f.length) return;
+    const i = f.indexOf(document.activeElement), out = e.shiftKey ? i <= 0 : i < 0 || i === f.length - 1;
+    if (out) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+  });
 
   /* ------------------------------------------------------------ mises à jour */
   // Un onglet ouvert avant une mise en ligne garde l'ancienne version tant qu'on ne le recharge pas : ses jeux n'ont
@@ -108,8 +129,8 @@
   // petite affiche (tools/vignettes.py) pour les cartes ; l'affiche entière sert de repli et dans la vitrine
   const vignette = (g) => `src="assets/vignettes/${esc(g.id)}.webp?v=${VERSION}" data-cv="${esc(g.cover)}" onerror="if(this.dataset.cv){this.src=this.dataset.cv;this.dataset.cv=''}else this.remove()"`;
   function gameCard(g, { el = 'div', cls = '', attrs = '', extra = '' } = {}) {
-    return `<${el} class="game${cls}" ${attrs}>
-      <span class="cv" style="--acc:${esc(g.accent || '#2b8cff')}"><b class="ph">${esc(g.title)}</b><img ${vignette(g)} alt="" width="640" height="360" loading="lazy" decoding="async" onload="this.classList.add('in')"></span>
+    return `<${el} class="game${cls}${pcOnly(g) ? ' pc' : ''}" ${attrs}>
+      <span class="cv" style="--acc:${esc(g.accent || '#2b8cff')}"><b class="ph">${esc(g.title)}</b><img ${vignette(g)} alt="" width="640" height="360" loading="lazy" decoding="async" onload="this.classList.add('in')">${pcOnly(g) ? '<span class="flag pc">Sur ordinateur</span>' : ''}</span>
       <span class="tx"><b class="gt">${esc(g.title)}</b><span class="meta">${gameMeta(g).map((x) => `<span>${esc(x)}</span>`).join('')}</span><span class="ds">${esc(g.pitch || g.desc)}</span>${extra}</span></${el}>`;
   }
   // les « Gros jeux » (big: true dans le registre) ont leur rangée à part, au-dessus (hub/home.js) : la liste garde les autres
@@ -207,7 +228,7 @@
   function dialog(title, html) {
     const ov = document.createElement('div'); ov.className = 'ntov';
     ov.innerHTML = `<div class="nt card" role="dialog" aria-label="${esc(title)}"><button class="ntx" aria-label="Fermer">×</button><h2>${esc(title)}</h2>${html}</div>`;
-    document.body.appendChild(ov);
+    openModal(ov);
     const close = () => ov.remove();
     ov.querySelector('.ntx').onclick = close;
     ov.addEventListener('pointerdown', (e) => { if (e.target === ov) close(); });
@@ -215,7 +236,7 @@
   }
   $('#btnTransfer').onclick = () => {
     const code = 'GH1.' + b64.enc(JSON.stringify({ ...FR.backup(), u: me.uid, n: me.name, c: me.color }));
-    const ov = dialog('Ton compte sur un autre appareil', `<p class="nthint">Copie ce code, puis sur l'autre appareil : « J'ai déjà un compte sur un autre appareil ». Tu y retrouves ton pseudo, ton code ami et tes amis. Garde-le pour toi : il ouvre ton compte.</p>
+    const ov = dialog('Ton compte sur un autre appareil', `<p class="nthint">Copie ce code, puis sur l'autre appareil : « J'ai déjà un compte », puis « J'ai un code de transfert ». Tu y retrouves ton pseudo, ton code ami et tes amis. Garde-le pour toi : il ouvre ton compte.</p>
       <textarea class="xfer" readonly rows="4" aria-label="Code de transfert">${esc(code)}</textarea>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn yellow" id="xCopy">Copier le code</button></div>`);
     ov.querySelector('textarea').onfocus = (e) => e.target.select();
@@ -241,7 +262,7 @@
     ov.querySelector('#lgCode').onclick = () => { ov.remove(); openTransferRestore(); };
   };
   function openTransferRestore() {
-    const ov = dialog("J'ai déjà un compte", `<p class="nthint">Sur ton autre appareil, ouvre « Modifier », puis « 📲 Mon compte sur un autre appareil », copie le code et colle-le ici.</p>
+    const ov = dialog("J'ai déjà un compte", `<p class="nthint">Sur ton autre appareil, ouvre « Modifier », puis « Code de transfert », copie le code et colle-le ici.</p>
       <textarea class="xfer" rows="4" aria-label="Code de transfert" placeholder="GH1.…"></textarea><div class="err" id="xErr"></div>
       <div class="row" style="justify-content:flex-end"><button class="btn" id="xGo">Récupérer mon compte</button></div>`);
     const ta = ov.querySelector('textarea'); ta.focus();
@@ -299,7 +320,7 @@
   };
   $('#btnLogout').onclick = () => {
     const online = HubAccount.session();
-    if (!confirm(online ? `Se déconnecter de ce navigateur ?\n\nTu pourras te reconnecter avec ton identifiant « ${online.user} » et ton mot de passe.` : "Se déconnecter de ce navigateur ?\n\nSans ton code de transfert (📲), ce compte et ta liste d'amis seront perdus ici.")) return;
+    if (!confirm(online ? `Se déconnecter de ce navigateur ?\n\nTu pourras te reconnecter avec ton identifiant « ${online.user} » et ton mot de passe.` : "Se déconnecter de ce navigateur ?\n\nSans ton code de transfert, ce compte et ta liste d'amis seront perdus ici.")) return;
     HubAccount.logout();
     if (room) room.leave();
     FR.forget(); DDProfile.set(ACCT_K, null); DDProfile.set('dd_name', ''); DDProfile.set('dd_uid', null);
@@ -314,7 +335,7 @@
       <h2>Test de connexion</h2><p class="nthint">Une vingtaine de secondes. Lance-le sur le réseau où le multijoueur ne marche pas.</p>
       <ul class="ntlist"></ul><div class="ntverdict" hidden></div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn small ghost" id="ntCopy" hidden>Copier le résultat</button><button class="btn small" id="ntAgain" hidden>Recommencer</button></div></div>`;
-    document.body.appendChild(ov);
+    openModal(ov);
     const close = () => ov.remove();
     ov.querySelector('.ntx').onclick = close;
     ov.addEventListener('pointerdown', (e) => { if (e.target === ov) close(); });
@@ -341,7 +362,7 @@
     };
     ov.querySelector('#ntAgain').onclick = go;
     ov.querySelector('#ntCopy').onclick = () => {
-      const txt = 'Test de connexion Game Hub\n' + lines.join('\n');
+      const txt = 'Test de connexion Arcadia\n' + lines.join('\n');
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Résultat copié'), () => toast('Copie impossible : fais une capture d\'écran'));
     };
     go();
@@ -355,7 +376,7 @@
   }
   function parseChangelog(md) {
     const out = []; let cur = null, item = null;
-    for (const line of md.split('\n')) {
+    for (const line of md.split(/\r?\n/)) {
       const h = /^## (.+)$/.exec(line);
       if (h) { cur = { title: h[1], items: [] }; out.push(cur); item = null; continue; }
       if (!cur) continue;
@@ -368,9 +389,9 @@
   async function openNews() {
     const ov = document.createElement('div'); ov.className = 'ntov';
     ov.innerHTML = '<div class="nt card news" role="dialog" aria-label="Nouveautés"><button class="ntx" aria-label="Fermer">×</button><h2>Nouveautés</h2><div class="newsbody"><p class="nthint">Chargement…</p></div>'
-      + '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="newsOk">Compris !</button></div></div>';
-    document.body.appendChild(ov);
-    const close = () => { ov.remove(); DDProfile.set('hub_seen_ver', VERSION); };
+      + '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="newsOk">Fermer</button></div></div>';
+    openModal(ov); DDProfile.set('hub_seen_ver', VERSION); $('#navNews').classList.remove('unread');
+    const close = () => ov.remove();
     ov.querySelector('.ntx').onclick = close; ov.querySelector('#newsOk').onclick = close;
     ov.addEventListener('pointerdown', (e) => { if (e.target === ov) close(); });
     let vers = [];
@@ -379,15 +400,19 @@
     if (!vers.length) { body.innerHTML = '<p class="nthint">Journal indisponible pour le moment.</p>'; return; }
     const block = (v, open) => `<details class="ver" ${open ? 'open' : ''}><summary>${mdInline(v.title)}${v.title.startsWith(VERSION + ' ') ? ' <span class="pill">actuelle</span>' : ''}</summary>
       <ul>${v.items.map((it) => `<li class="${it.sub ? 'sub' : ''}">${mdInline(it.text)}</li>`).join('')}</ul></details>`;
-    body.innerHTML = vers.map((v, k) => block(v, k < 2)).join('');
+    // les dernières versions d'abord : le journal entier en compte des centaines
+    let n = 0;
+    const more = document.createElement('button'); more.className = 'btn small ghost block'; more.type = 'button'; more.textContent = 'Voir les versions plus anciennes';
+    more.onclick = () => { more.insertAdjacentHTML('beforebegin', vers.slice(n, n + 12).map((v, k) => block(v, n === 0 && k < 2)).join('')); n += 12; more.hidden = n >= vers.length; };
+    body.innerHTML = ''; body.appendChild(more); more.click();
   }
   $('#btnNews').onclick = openNews;
   $('#ver').onclick = openNews;
-  // à la première visite après une mise à jour (pas pour un tout nouveau joueur)
+  // après une mise à jour, un point sur « Nouveautés » (une fenêtre s'ouvrait toute seule, à chaque version)
   {
     const seen = DDProfile.get('hub_seen_ver', null), veteran = seen || DDProfile.get('dd_seen_ver', null) || DDProfile.get('dd_name', null);
     if (!seen && !veteran) DDProfile.set('hub_seen_ver', VERSION);
-    else if (seen !== VERSION && !new URLSearchParams(location.search).has('join')) setTimeout(openNews, 600);
+    else if (seen !== VERSION) $('#navNews').classList.add('unread');
   }
 
   /* ------------------------------------------------------------ classement entre potes */
@@ -413,7 +438,7 @@
     const recent = DDResults.recent(40).filter((r) => lbGame === 'all' || r.game === lbGame).slice(0, 8);
     const lbDef = gameDef(lbGame), scoreLabel = (lbDef && lbDef.score) || '', scoreUnit = (lbDef && lbDef.scoreUnit) || '';
     ov.querySelector('.lbbody').innerHTML = `
-      <div class="lbfilters"><div class="seg">${Object.entries(GNAME).map(([k, l]) => `<button data-g="${k}" class="${lbGame === k ? 'sel' : ''}">${l}</button>`).join('')}</div>
+      <div class="lbfilters"><select id="lbGame" aria-label="Jeu">${Object.entries(GNAME).map(([k, l]) => `<option value="${k}"${lbGame === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
         ${inRoom ? `<label class="ck"><input type="checkbox" id="lbOnly" ${lbOnly ? 'checked' : ''}> Joueurs du salon</label>` : ''}
         <label class="ck"><input type="checkbox" id="lbBots" ${lbBots ? 'checked' : ''}> Bots</label></div>
       ${rows.length ? `<table class="lbt"><thead><tr><th>#</th><th>Joueur</th><th>Victoires</th><th>Parties</th><th>% victoires</th><th>Podiums</th>${scoreLabel ? `<th>${scoreLabel}</th>` : ''}</tr></thead><tbody>
@@ -423,14 +448,14 @@
       ${recent.length ? `<h3>Dernières parties</h3><ul class="lbrecent">${recent.map((r) => { const w = r.players.find((p) => p.rank === 1);
         return `<li><span class="g">${(gameDef(r.game) || {}).icon || '🎮'}</span><span>${esc(GNAME[r.game] || r.game)}${r.mode ? ' · ' + esc(r.mode) : ''}</span><b>${w ? '🏆 ' + esc(w.name) : ''}</b><small>${r.players.length} joueurs · ${ago(r.at)}</small></li>`; }).join('')}</ul>` : ''}
       <p class="nthint">Historique partagé : quand vous vous retrouvez dans un salon, les parties de chacun sont mises en commun.</p>`;
-    for (const b of ov.querySelectorAll('[data-g]')) b.onclick = () => { lbGame = b.dataset.g; renderBoard(); };
+    ov.querySelector('#lbGame').onchange = (e) => { lbGame = e.target.value; renderBoard(); ov.querySelector('#lbGame').focus(); };
     const o = ov.querySelector('#lbOnly'); if (o) o.onchange = () => { lbOnly = o.checked; renderBoard(); };
     ov.querySelector('#lbBots').onchange = (e) => { lbBots = e.target.checked; renderBoard(); };
   }
   function openBoard() {
     const ov = document.createElement('div'); ov.className = 'ntov lbov';
     ov.innerHTML = '<div class="nt card lb" role="dialog" aria-label="Classement"><button class="ntx" aria-label="Fermer">×</button><h2>Classement entre potes</h2><div class="lbbody"></div></div>';
-    document.body.appendChild(ov); lbOpen = true;
+    openModal(ov); lbOpen = true;
     const close = () => { ov.remove(); lbOpen = false; };
     ov.querySelector('.ntx').onclick = close;
     ov.addEventListener('pointerdown', (e) => { if (e.target === ov) close(); });
@@ -441,7 +466,7 @@
   // page des logs : outil de développement, visible seulement avec ?debug
   if (QS.has('debug')) for (const id of ['#btnLogs', '#btnLogsRoom']) $(id).hidden = false;
   const busy = (b) => { for (const id of ['#btnHost', '#btnJoin', '#btnSolo']) $(id).disabled = b; };
-  const profile = () => ({ name: DDRoom.cleanName(me.name), color: me.color, lvl: me.lvl, uid: me.uid, fid: me.fid || undefined, ver: VERSION });
+  const profile = () => ({ name: DDRoom.cleanName(me.name), color: me.color, lvl: me.lvl, uid: me.uid, fid: me.fid || undefined, ver: VERSION, mob: MOBILE ? 1 : undefined });
 
   $('#btnHost').onclick = () => { homeErr(''); busy(true); $('#btnHost').textContent = 'Création…'; newRoom(); room.host(profile()); };
   $('#btnJoin').onclick = () => {
@@ -464,10 +489,11 @@
 // Pour l'accueil (hub/home.js) : lancer un jeu en un clic, depuis la vitrine ou une carte
   window.HubUI = {
     gameCard, gameMeta, vignette,
-    isRegistered: () => registered,
+    isRegistered: () => registered, pcOnly,
     play(id, solo) {
+      if (pcOnly(gameDef(id))) { toast(`${gameDef(id).title} se joue sur ordinateur.`); return; }
+      if (gameDef(id)) pick.game = id;   // retenu aussi pour après la création du compte
       if (!registered) { $('#name').focus(); $('#name').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Crée d\'abord ton compte : un pseudo, une couleur et un mot de passe.'); return; }
-      if (gameDef(id)) pick.game = id;
       (solo ? $('#btnSolo') : $('#btnHost')).click();
     },
   };
@@ -552,15 +578,18 @@ renderPlayers(); renderNet(); pubState(); renderFriends(); renderPings();
     // partie en cours que l'on a quittée
     const running = room.game && !frame;
     $('#runBanner').hidden = !running;
-    if (running) $('#runText').textContent = 'Partie de ' + gameDef(room.game.id).title + ' en cours';
+    const rg = running && gameDef(room.game.id);
+    if (running) $('#runText').textContent = pcOnly(rg) ? `Partie de ${rg.title} en cours. Ce jeu se joue sur ordinateur : tu restes dans le salon.` : `Partie de ${rg.title} en cours`;
+    $('#btnRejoin').hidden = pcOnly(rg);
     // jeux : les « Gros jeux » d'abord, dans leur groupe, puis les autres
     const n = room.players.length;
     const card = (g) => {
       const tooMany = n > g.maxPlayers;
+      const absent = noMobile(g) ? room.players.filter((p) => p.mob && p.id !== room.myId).map((p) => p.name) : [];
       const sel = (room.game ? room.game.id : pick.game) === g.id && (host || room.game);
-      return gameCard(g, { el: 'button', cls: (sel ? ' sel' : '') + (tooMany ? ' off' : ''),
-        attrs: `data-game="${g.id}" ${host && !tooMany ? '' : 'tabindex="-1"'} aria-pressed="${sel}"`,
-        extra: tooMany ? `<span class="why">${g.maxPlayers} joueurs maximum</span>` : '' });
+      return gameCard(g, { el: 'button', cls: (sel ? ' sel' : '') + (tooMany || pcOnly(g) ? ' off' : '') + (host ? '' : ' fixed'),
+        attrs: `data-game="${g.id}" ${host && !tooMany && !pcOnly(g) ? '' : 'tabindex="-1" aria-disabled="true"'} aria-pressed="${sel}"`,
+        extra: tooMany ? `<span class="why">${g.maxPlayers} joueurs maximum</span>` : absent.length ? `<span class="why">Pas sur mobile : sans ${esc(absent.join(', '))}</span>` : '' });
     };
     const BIG = GAMES.filter((g) => g.big);
     setHTML($('#games'), (BIG.length ? `<div class="ggrp"><b>Les grandes aventures</b></div>${BIG.map(card).join('')}<div class="ggrp"><b>Tous les jeux</b></div>` : '')
@@ -572,6 +601,7 @@ renderPlayers(); renderNet(); pubState(); renderFriends(); renderPings();
     const b = e.target.closest('.game');
     if (!b || !room || !room.isHost || room.game) return;
     const g = gameDef(b.dataset.game); if (room.players.length > g.maxPlayers) return;
+    if (pcOnly(g)) { toast(`${g.title} se joue sur ordinateur.`); return; }
     pick.game = g.id; $('#launchBox').innerHTML = ''; renderRoom();
     // écran étroit : les réglages sont au-dessus de la liste, on y remonte
     if (matchMedia('(max-width:1100px)').matches) $('#launchBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -723,18 +753,20 @@ renderPlayers(); renderNet(); pubState(); renderFriends(); renderPings();
       if (g.id === 'david' && set.teams === '2v2' && s.key === 'bots') return `<div class="setitem"><div class="lbl">Bots</div><div class="sethint">${n < 4 ? `${4 - n} bot${4 - n > 1 ? 's' : ''} complète${4 - n > 1 ? 'nt' : ''} les équipes` : 'Équipes complètes'}</div></div>`;
       const opts = s.options.filter(([v]) => s.key !== 'bots' || n + Number(v) <= (g.maxWithBots || g.maxPlayers));
       return `${s.group ? `<div class="setgroup">${esc(s.group)}</div>` : ''}<div class="setitem"><div class="lbl">${esc(s.label)}</div><div class="seg" role="group" aria-label="${esc(s.label)}">${opts.map(([v, l]) =>
-        `<button data-k="${s.key}" data-v="${v}" class="${String(set[s.key]) === String(v) ? 'sel' : ''}">${esc(l)}</button>`).join('')}</div></div>`;
+        `<button data-k="${s.key}" data-v="${v}" aria-pressed="${String(set[s.key]) === String(v)}" class="${String(set[s.key]) === String(v) ? 'sel' : ''}">${esc(l)}</button>`).join('')}</div></div>`;
     }).join('');
     const max = g.id === 'david' && set.teams === '2v2' ? 4 : g.maxPlayers;
-    const ok = n <= max;
+    const ok = n <= max && !pcOnly(g);
     const haut = box.querySelector('.setrow') ? box.querySelector('.setrow').scrollTop : 0;   // un réglage changé ne fait pas remonter la liste
     box.innerHTML = `<img class="lz-cv" src="${esc(g.cover)}" alt=""><h2>${esc(g.title)}</h2>${segs ? `<div class="setrow">${segs}</div>` : ''}
-      ${ok ? '' : `<p class="sethint">Ce mode se joue à ${max} au plus.</p>`}
-      <button class="btn big block ${g.id === 'david' ? 'blue' : ''}" id="btnLaunch" ${ok ? '' : 'disabled'}>Lancer la partie</button>`;
+      ${ok ? '' : `<p class="sethint">${pcOnly(g) ? 'Ce jeu se joue sur ordinateur.' : `Ce mode se joue à ${max} au plus.`}</p>`}
+      <button class="btn big block " id="btnLaunch" ${ok ? '' : 'disabled'}>Lancer la partie</button>`;
     if (haut && box.querySelector('.setrow')) box.querySelector('.setrow').scrollTop = haut;
     for (const b of box.querySelectorAll('.seg button')) b.onclick = () => {
       const v = isNaN(Number(b.dataset.v)) ? b.dataset.v : Number(b.dataset.v);
       set[b.dataset.k] = v; DDProfile.set('hub_set_' + g.id + '_' + b.dataset.k, v); renderLaunch();
+      const same = [...$('#launchBox').querySelectorAll('.seg button')].find((x) => x.dataset.k === b.dataset.k && x.dataset.v === b.dataset.v);
+      if (same) same.focus({ preventScroll: true });   // la liste est redessinée : le focus reste sur le choix
     };
     $('#btnLaunch').onclick = () => {
       // quelqu'un n'a pas la même version : ses fichiers de jeu diffèrent (une autre carte) ; on prévient d'abord
@@ -754,8 +786,12 @@ renderPlayers(); renderNet(); pubState(); renderFriends(); renderPings();
     const g = room.game;
     if (!g) { if (frame) closeFrame(true); leftGame = null; return; }
     if (frame && (frame.n !== g.n || (frame.role === 'host' && !room.isHost))) closeFrame(false);
-    if (!frame && leftGame !== g.n) openFrame(g);
+    if (!frame && leftGame !== g.n && !pcOnly(gameDef(g.id))) openFrame(g);   // sur mobile, on reste au salon pendant un jeu d'ordinateur
   }
+
+  // ceux qui jouent : un invité sur mobile reste au salon pendant un jeu d'ordinateur (sinon il y aurait un joueur fantôme)
+  const playing = () => { const def = gameDef(frame.game); return room.players.filter((p) => p.id === room.myId || p.id === room.hostId || !(p.mob && noMobile(def))); };
+  const roster = () => playing().map(({ cid, ...p }) => p);
 
   function openFrame(g) {
     const def = gameDef(g.id);
@@ -780,9 +816,9 @@ const watchdog = setTimeout(() => {
     frame = { game: g.id, n: g.n, el, loaded: false, role, watchdog };
     // écran de chargement commun (avec « Démarrer ») et menu Arcadia à droite : plein écran, son, quitter
     // « C'est parti ! » seulement quand tous les joueurs du salon ont chargé le jeu (pas de départ désynchronisé)
-    const loading = () => { if (!room || !frame) return null; const ps = room.players; const ok = ps.filter((p) => room.ready[p.id] === frame.game);
+    const loading = () => { if (!room || !frame) return null; const ps = playing(); const ok = ps.filter((p) => room.ready[p.id] === frame.game);
       return { done: ok.length, total: ps.length, waiting: ps.filter((p) => room.ready[p.id] !== frame.game).map((p) => DDRoom.cleanName(p.name)) }; };
-    if (window.HubInGame) window.HubInGame.open(def, { players: room.players.length, loading, exit: leaveGame, vol: () => el.contentWindow.DDVolume, focus: () => { try { el.contentWindow.focus(); } catch (e) {} } });
+    if (window.HubInGame) window.HubInGame.open(def, { players: playing().length, loading, exit: leaveGame, vol: () => el.contentWindow.DDVolume, focus: () => { try { el.contentWindow.focus(); } catch (e) {} } });
     el.addEventListener('load', () => { try { el.contentWindow.focus(); } catch (e) {} });
     showScreen('play');
     renderRoom(); pubState();
@@ -800,7 +836,7 @@ const watchdog = setTimeout(() => {
 
   function postRoster() {
     if (!frame || !frame.loaded || !room) return;
-    frame.el.contentWindow.postMessage({ dd: 'hub', k: 'roster', players: room.players.map(({ cid, ...p }) => p), ready: room.ready, pings: room.pings, hostId: room.hostId,
+    frame.el.contentWindow.postMessage({ dd: 'hub', k: 'roster', players: roster(), ready: room.ready, pings: room.pings, hostId: room.hostId,
       role: room.mode === 'solo' ? 'solo' : room.isHost ? 'host' : 'guest', code: room.code }, ORIGIN);
   }
 
@@ -815,7 +851,7 @@ const watchdog = setTimeout(() => {
           role: room.mode === 'solo' ? 'solo' : room.isHost ? 'host' : 'guest',
           myId: room.myId, hostId: room.hostId, code: room.code, game: frame.game,
           settings: room.game ? room.game.settings : {}, vip: !!(window.HubVIP && window.HubVIP.is()),
-          players: room.players.map(({ cid, ...p }) => p), ready: room.ready, pings: room.pings,
+          players: roster(), ready: room.ready, pings: room.pings,
         } }, ORIGIN);
         break;
       case 'ready': room.setReady(frame.game); break;

@@ -1246,11 +1246,11 @@ export class BackroomsHUD {
   // images du screamer selon le mode (normal / VIP) : à rappeler quand l'hôte lance une partie
   applyMonsters() {
     const img = this.$('#scareImg');
-    if (img) { img.onerror = () => (img.hidden = true); img.hidden = false; img.src = ENTITY_IMG; }
+    if (img) { img.onerror = () => (img.hidden = true); img.hidden = !ENTITY_VIP; if (ENTITY_VIP) img.src = ENTITY_IMG; else img.removeAttribute('src'); }
     // celle du Level 1 : sa vidéo, qui continue de gesticuler en plein écran
     const A = ENTITY_ANIM;
     const anim = this.$('#scareAnim');
-    anim.style.backgroundImage = `url("${A.url}")`;
+    anim.style.backgroundImage = ENTITY_VIP ? `url("${A.url}")` : '';   // en mode normal, l'entité surgit en 3D
     anim.style.backgroundSize = `${A.cols * 100}% ${A.rows * 100}%`;
     anim.style.aspectRatio = String(A.aspect);
     // le bouc (Level 2) : sa photo en mode VIP (coffre ouvert) ; sinon le noir et le grain seuls

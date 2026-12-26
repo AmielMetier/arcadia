@@ -8,35 +8,26 @@
   const UI = window.HubUI;
 
   /* ------------------------------------------------ vitrine */
-  // ordre de la vitrine : les plus spectaculaires d'abord, puis tous les autres
-  const ORDER = ['odyssee', 'mystery', 'royale', 'backrooms', 'kart', 'dogfight', 'mollo', 'minigolf', 'bastion', 'cordon', 'golf', 'outbreak', 'sitenoir', 'fief', 'david', 'crue', 'drift', 'filrouge', 'convoy', 'calcul', 'pokemon', 'synapse'];
-  const feat = [...ORDER.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean), ...GAMES.filter((g) => !ORDER.includes(g.id))];
+  // la vitrine : six jeux, pas plus (tous les autres sont juste dessous). Sur mobile, ceux d'ordinateur laissent leur place aux suivants
+  const ORDER = ['royale', 'mystery', 'kart', 'odyssee', 'minigolf', 'mollo', 'outbreak', 'golf', 'cordon'];
+  const feat = ORDER.map((id) => GAMES.find((g) => g.id === id)).filter((g) => g && !UI.pcOnly(g)).slice(0, 6);
   const spot = $('#spot');
   let idx = 0, timer = 0, paused = false;
-  // texte lisible sur la couleur du jeu : sombre sur une couleur claire (le jaune des Backrooms), blanc sinon
-  const onAcc = (hex) => {
-    const m = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex || ''); if (!m) return '#fff';
-    const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.36 ? 'var(--ink)' : '#fff';
-  };
-  const accOf = (g) => `--acc:${esc(g.accent || '#ffc531')};--on-acc:${onAcc(g.accent || '#ffc531')}`;
   const meta = (g, tout) => `<div class="meta">${UI.gameMeta(g, tout).map((x) => `<span>${esc(x)}</span>`).join('')}</div>`;
   // « Jouer seul » n'a pas de sens pour un jeu qui demande deux personnes
-  const cta = (g) => `<button class="btn" data-play="${g.id}" type="button" aria-label="Jouer à ${esc(g.title)} avec mes potes">Jouer avec mes potes</button>${g.minPlayers > 1 ? '' : `<button class="btn ghost" data-solo="${g.id}" type="button" aria-label="Jouer seul à ${esc(g.title)}">Jouer seul</button>`}`;
+  const cta = (g) => UI.pcOnly(g) ? `<p class="pconly">${g.pc === 'lourd' ? 'Trop lourd pour un téléphone : ce jeu se joue sur ordinateur.' : 'Ce jeu se joue sur ordinateur, au clavier ou à la manette.'}</p>` : `<button class="btn" data-play="${g.id}" type="button" aria-label="Jouer à ${esc(g.title)} avec mes potes">Jouer avec mes potes</button>${g.minPlayers > 1 ? '' : `<button class="btn ghost" data-solo="${g.id}" type="button" aria-label="Jouer seul à ${esc(g.title)}">Jouer seul</button>`}`;
   // la bande-annonce (ou l'affiche) reste entière ; le nom, la phrase et les boutons sont dessous, jamais par-dessus
-  spot.innerHTML = `<div class="sp-slides">${feat.map((g, i) => `<article class="sp-slide${i === 0 ? ' on' : ''}" data-id="${g.id}" style="${accOf(g)}" aria-hidden="${i !== 0}">
+  spot.innerHTML = `<div class="sp-slides">${feat.map((g, i) => `<article class="sp-slide${i === 0 ? ' on' : ''}" data-id="${g.id}" aria-hidden="${i !== 0}">
       <div class="sp-media"><img ${i ? 'data-src' : 'src'}="${esc(g.cover)}" alt="" decoding="async"></div>
       <div class="sp-bar"><div class="sp-txt"><h2>${esc(g.title)}</h2>${meta(g)}<p>${esc(g.pitch || g.desc)}</p></div><div class="sp-cta">${cta(g)}</div></div>
     </article>`).join('')}</div>
     <button class="sp-nav prev" type="button" aria-label="Jeu précédent"></button><button class="sp-nav next" type="button" aria-label="Jeu suivant"></button>
-    <div class="sp-dots">${feat.map((g, i) => `<button type="button" aria-label="${esc(g.title)}" title="${esc(g.title)}" data-i="${i}"${i === 0 ? ' class="on"' : ''}><img ${UI.vignette(g)} alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`;
+    <div class="sp-dots">${feat.map((g, i) => `<button type="button" aria-label="${esc(g.title)}" title="${esc(g.title)}" data-i="${i}"${i === 0 ? ' class="on"' : ''}></button>`).join('')}</div>`;
   const slides = [...spot.querySelectorAll('.sp-slide')], dots = [...spot.querySelectorAll('.sp-dots button')];
   function go(i, user) {
     idx = (i + slides.length) % slides.length;
     slides.forEach((s, k) => { s.classList.toggle('on', k === idx); s.setAttribute('aria-hidden', k !== idx); });
     dots.forEach((d, k) => d.classList.toggle('on', k === idx));
-    $('#home').style.setProperty('--amb', feat[idx].accent || '#ffc531');   // la page prend un reflet de la couleur du jeu
-    const od = dots[idx]; if (od && od.parentElement.scrollWidth > od.parentElement.clientWidth) od.parentElement.scrollTo({ left: od.offsetLeft - od.parentElement.clientWidth / 2 + od.offsetWidth / 2, behavior: 'smooth' });
     // les affiches se chargent à leur tour : celle qu'on montre et la suivante
     for (const k of [idx, (idx + 1) % slides.length]) { const im = slides[k].querySelector('img[data-src]'); if (im) { im.src = im.dataset.src; im.removeAttribute('data-src'); } }
     if (user) { sfx('select', 0.35); restart(); }
@@ -46,6 +37,7 @@
   spot.querySelector('.next').onclick = () => go(idx + 1, true);
   dots.forEach((d) => { d.onclick = () => go(+d.dataset.i, true); });
   spot.addEventListener('pointerenter', () => { paused = true; }); spot.addEventListener('pointerleave', () => { paused = false; });
+  spot.addEventListener('focusin', () => { paused = true; }); spot.addEventListener('focusout', () => { paused = false; });
   // balayage au doigt
   let sx = null;
   spot.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
@@ -59,7 +51,7 @@
   /* ------------------------------------------------ fiche d'un jeu : bande-annonce, commandes, astuces, boutons pour jouer */
   function fiche(g) {
     const I = INFO[g.id] || {}, avant = document.activeElement;
-    const ov = document.createElement('div'); ov.className = 'fiche'; ov.style.cssText = accOf(g);
+    const ov = document.createElement('div'); ov.className = 'fiche';
     const keys = (I.keys || []).filter(([k]) => !/manette/i.test(k)), pad = (I.keys || []).find(([k]) => /manette/i.test(k));
     ov.innerHTML = `<div class="fi-box" role="dialog" aria-modal="true" aria-label="${esc(g.title)}">
       <button class="fi-x" type="button" aria-label="Fermer"></button>
@@ -86,27 +78,24 @@
     ov.addEventListener('pointerdown', (e) => { if (e.target === ov) close(); });
     ov.querySelector('.fi-x').onclick = close;
     ov.addEventListener('click', (e) => { const p = e.target.closest('[data-play],[data-solo]'); if (!p) return; close(); UI.play(p.dataset.play || p.dataset.solo, !!p.dataset.solo); });
-    ov.querySelector('.fi-cta .btn').focus({ preventScroll: true });
+    (ov.querySelector('.fi-cta .btn') || ov.querySelector('.fi-x')).focus({ preventScroll: true });
   }
 
   /* ------------------------------------------------ cartes : clic = la fiche du jeu, filtres */
   const shelf = $('#shelf'), bigShelf = $('#bigShelf');
   const BIG = GAMES.filter((g) => g.big);
   $('#gros').hidden = !BIG.length;
-  bigShelf.innerHTML = BIG.map((g) => UI.gameCard(g, { cls: ' big', attrs: `data-g="${g.id}" style="${accOf(g)}"`, extra: `<span class="bg-cta">${cta(g)}</span>` })).join('');
+  bigShelf.innerHTML = BIG.map((g) => UI.gameCard(g, { cls: ' big', attrs: `data-g="${g.id}"` })).join('');
   for (const box of [shelf, bigShelf]) {
     box.addEventListener('click', (e) => {
-      const p = e.target.closest('[data-play],[data-solo]');
-      if (p) { sfx('confirm', 0.45); UI.play(p.dataset.play || p.dataset.solo, !!p.dataset.solo); return; }
       const c = e.target.closest('[data-g]'); if (!c) return;
       sfx('select', 0.35); fiche(GAMES.find((g) => g.id === c.dataset.g));
     });
   }
-  for (const c of shelf.querySelectorAll('[data-g]')) {
+  for (const c of document.querySelectorAll('#shelf [data-g], #bigShelf [data-g]')) {
     c.tabIndex = 0; c.setAttribute('role', 'button'); c.classList.add('pick');
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } });
   }
-  for (const c of bigShelf.querySelectorAll('[data-g]')) c.classList.add('pick');
 
   // filtres : seulement les catégories des jeux de la liste
   const used = new Set(GAMES.filter((g) => !g.big).map((g) => (INFO[g.id] || {}).genre));

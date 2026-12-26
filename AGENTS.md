@@ -53,7 +53,9 @@ Ajouter `[skip changelog]` dans le message d'un commit purement technique pour q
   l'invité relit la liste des joueurs reçue de l'hôte (`cleanPlayers` de `shared/room.js`) ; tout ce qui vient d'un autre joueur, couleurs comprises, passe par `esc()` avant d'entrer dans du HTML ;
   essais et créations de comptes limités dans `server/accounts.js`. `node tools/test-relay.mjs` et `node tools/test-accounts.mjs` rejouent ces attaques.
 - Polices : servies par le site (`shared/fonts/fonts.css`, sous-ensembles latins de @fontsource, licences dans `shared/fonts/LISEZMOI.txt`). Jamais de lien vers Google Fonts ; une nouvelle police s'ajoute dans ce dossier.
-- Styles du Hub : `hub/hub.css` (boutons, cartes, réglages, salon) puis `hub/accueil.css` (surfaces sombres, accueil, fiche de jeu, salon à trois colonnes, écran de chargement, boîtes), chargé après.
+- Styles du Hub : `hub/hub.css` (couleurs, boutons, champs, fenêtres, compte, amis, écran de chargement, menu en jeu) puis `hub/accueil.css` (mise en page : accueil, cartes, fiche de jeu, salon), chargé après.
+  Fond sombre, un seul accent (`--yellow`) et un seul bouton jaune par zone, Bungee réservée au logo et au code du salon. Une fenêtre s'ouvre par `openModal` (`hub/hub.js` : Échap, focus).
+- Jeu injouable sur téléphone : `pc: true` (aucune commande tactile) ou `pc: 'lourd'` dans `hub/games.js`. Le Hub le désactive alors sur mobile (`HUB_MOBILE`, même fichier) ; dans un salon, l'invité sur mobile (`mob`) y reste pendant que les autres jouent.
   Dans un jeu, le bouton qui lance la partie doit rester visible en 1280 × 720 (barre `position: sticky` en bas de la fiche).
 - Registre des jeux et de leurs réglages : `hub/games.js` ; fiche de chaque jeu (catégorie, durée, commandes, astuces) dans `HUB_GAME_INFO`, au même endroit : à remplir pour tout nouveau jeu.
 - Tests automatiques : `.github/workflows/tests.yml` lance à chaque push `tools/test-suite-runner.mjs` (tous les `test-*.mjs` et `check-*.mjs`, sauf les deux qui ouvrent un navigateur), avec un hasard fixe (`tools/hasard-fixe.mjs`, autre tirage : `HASARD=2`). Un changement voulu qui rend un test faux met à jour le test dans le même commit.
