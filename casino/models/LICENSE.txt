@@ -13,3 +13,9 @@ Repris des Backrooms (même origine, même licence ; voir backrooms/models/LICEN
   backrooms/models/mall/ : round_wooden_table_01, calathea_orbifolia_01
 Textures reprises des Backrooms (voir backrooms/tex/LICENSE.txt) : l5_marbre_blanc, l5_marbre_noir (ambientCG, CC0),
 l5_noyer, l5_velours (Poly Haven, CC0).
+
+salle.glb (tables, bornes, bar, pupitre) : modelé pour Arcadia par tools/casino-modeles.py, sans modèle externe.
+
+Musique et applaudissements de la salle : « Sunny Side Up » d'Alex McCulloch et « R19-34-Golf Crowd Applauds » de craigsmith (CC0),
+lus dans golf/music et golf/sounds (crédits complets sur place).
+Bruits de pas : Kenney, Impact Sounds (CC0), lus dans royale/sounds (crédits complets sur place).

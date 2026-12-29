@@ -1,7 +1,7 @@
 """Croupiers et clients du casino : avatars Microsoft Rocketbox (MIT) allégés pour le jeu.
-  python tools/casino-personnages.py textures <dossier Rocketbox>          -> casino/models/gens/<code>.webp (Pillow)
+  python tools/casino-personnages.py textures <dossier Rocketbox>          -> casino/models/gens/<code>.webp, <code>_hd.webp (deux fois plus haute), <code>_relief.webp (Pillow)
   blender -b -P tools/casino-personnages.py -- modeles <dossier Rocketbox> -> casino/models/gens/{hommes,femmes}.glb
-Le dossier contient, à plat, les .fbx des avatars et des animations et les textures *_color.tga.
+Le dossier contient, à plat, les .fbx des avatars et des animations et les textures *_color.tga et *_normal.tga.
 Un fichier par genre : un squelette de 20 os, et pour chaque personne une version de près (<code>) et une de loin (<code>_loin)."""
 import os, sys
 
@@ -21,19 +21,48 @@ def textures(src):
     from PIL import Image
     for g in GENS.values():
         for code in g:
-            sheet = Image.new('RGBA', (W, H), (0, 0, 0, 255))
-            for part, (x, w) in PARTS.items():
-                f = os.path.join(src, f'{code}_{part}_color.tga')
-                if not os.path.exists(f):
-                    continue
-                im = Image.open(f).convert('RGBA' if part == 'opacity' else 'RGB').resize((w, H), Image.LANCZOS).convert('RGBA')
-                if part == 'opacity':  # le vide prend la couleur moyenne des mèches : pas de liseré noir
-                    r, g_, b, a = im.convert('RGBa').resize((1, 1), Image.BOX).getpixel((0, 0))
-                    k = 255 / max(1, a)
-                    bg = Image.new('RGBA', im.size, (min(255, int(r * k)), min(255, int(g_ * k)), min(255, int(b * k)), 255))
-                    al = im.getchannel('A'); bg.alpha_composite(im); bg.putalpha(al); im = bg
-                sheet.paste(im, (x, 0))
-            sheet.save(os.path.join(OUT, code + '.webp'), quality=82, method=6, exact=True)
+            for size, tail in ((H, ''), (H * 2, '_hd')):
+              sheet = Image.new('RGBA', (W, size), (0, 0, 0, 255))
+              for part, (x, w) in PARTS.items():
+                  f = os.path.join(src, f'{code}_{part}_color.tga')
+                  if not os.path.exists(f):
+                      continue
+                  im = Image.open(f).convert('RGBA' if part == 'opacity' else 'RGB').resize((w, size), Image.LANCZOS).convert('RGBA')
+                  if part == 'opacity':  # le vide prend la couleur moyenne des mèches : pas de liseré noir
+                      r, g_, b, a = im.convert('RGBa').resize((1, 1), Image.BOX).getpixel((0, 0))
+                      k = 255 / max(1, a)
+                      bg = Image.new('RGBA', im.size, (min(255, int(r * k)), min(255, int(g_ * k)), min(255, int(b * k)), 255))
+                      al = im.getchannel('A'); bg.alpha_composite(im); bg.putalpha(al); im = bg
+                  sheet.paste(im, (x, 0))
+              sheet.save(os.path.join(OUT, code + tail + '.webp'), quality=82, method=6, exact=True)
+            relief(src, code, sheet)
+
+
+def reliefs(src):
+    from PIL import Image
+    for g in GENS.values():
+        for code in g:
+            relief(src, code, Image.open(os.path.join(OUT, code + '_hd.webp')))
+
+
+def relief(src, code, sheet):
+    """Une image, trois mesures : rouge et vert, la pente de la surface ; bleu, ce qu'elle a de mat (peau, tissu, cheveux, œil)."""
+    from PIL import Image
+    import numpy as np
+    out = np.zeros((H, W, 3), np.float32); out[..., 0] = out[..., 1] = 0.5; out[..., 2] = 0.72
+    col = np.asarray(sheet.convert('RGB').resize((W, H), Image.BOX), np.float32) / 255
+    st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    for part, (x, w) in PARTS.items():
+        f = os.path.join(src, f'{code}_{part}_normal.tga')
+        if not os.path.exists(f):
+            continue
+        n = np.asarray(Image.open(f).convert('RGB').resize((w, H), Image.BOX), np.float32) / 255
+        out[:, x:x + w, :2] = n[..., :2]
+        c = col[:, x:x + w]; top = c.max(2); skin = st(0.25, 0.42, (c[..., 0] - c[..., 2]) / np.maximum(top, 1e-3)) * st(0.2, 0.4, top)
+        out[:, x:x + w, 2] = (0.84 if part == 'body' else 0.76) - (0.36 if part == 'body' else 0.27) * skin
+        if part == 'head':  # le globe de l'œil : humide
+            v, u = np.mgrid[0:H, 0:w]; out[:, x:x + w, 2] *= 1 - 0.75 * (np.hypot((u / w - 0.255), (v / H - 0.915) * 0.9) < 0.075)
+    Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, code + '_relief.webp'), quality=88, method=6)
 
 
 def modeles(src):
@@ -131,8 +160,10 @@ def modeles(src):
                 bpy.ops.mesh.customdata_custom_splitnormals_clear()
             me.materials.clear()
             far = o.copy(); far.data = me.copy(); far.name = code + '_loin'; scene.collection.objects.link(far)
-            for x, ratio in ((o, 0.6), (far, 0.16)):
-                select(x); m = x.modifiers.new('d', 'DECIMATE'); m.ratio = ratio; bpy.ops.object.modifier_apply(modifier='d')
+            for x, ratio in ((o, 1), (far, 0.3)):
+                select(x)
+                if ratio < 1:
+                    m = x.modifiers.new('d', 'DECIMATE'); m.ratio = ratio; bpy.ops.object.modifier_apply(modifier='d')
                 x.parent = rig; x.modifiers.new('os', 'ARMATURE').object = rig
             drop(new)
             print('##', code, len(o.data.polygons), len(far.data.polygons))
@@ -182,4 +213,4 @@ def modeles(src):
 
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
-{'textures': textures, 'modeles': modeles}[args[0]](args[1])
+{'textures': textures, 'reliefs': reliefs, 'modeles': modeles}[args[0]](args[1])

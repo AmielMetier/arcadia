@@ -1,9 +1,13 @@
+d01 à d04 (.glb et .webp) (modèles du défilé) : personnages créés avec MPFB / MakeHuman, éléments publiés en CC0 par la communauté MakeHuman
+(corps, yeux, cils, sourcils, cheveux afro01 et long01, peau young_caucasian_female : MakeHuman system assets ; peau « callharvey3d_midtoned_female » de callharvey3d, http://www.makehumancommunity.org/node/802).
+Vêtements, sandales et boucles faits par tools/casino-modele-scene.py. Animations : celles de femmes.glb (Rocketbox, ci-dessous).
+
 Croupiers, barman et clients du casino.
 
 Microsoft Rocketbox Avatar Library — Copyright (c) 2020 Microsoft — licence MIT
 https://github.com/microsoft/Microsoft-Rocketbox
 Avatars : Business_Male_01 à 06, Business_Female_01 à 04, Female_Party_01 et 02 ; animations : 9 par genre.
-Modifiés par tools/casino-personnages.py : textures réunies en une seule par personne, maillages et squelettes allégés,
+Modifiés par tools/casino-personnages.py : textures réunies en une seule par personne, relief et matité réunis dans une seconde image, maillages et squelettes allégés,
 animations raccourcies et mises en boucle.
 
 MIT License

@@ -141,6 +141,19 @@ body.seated .cross, body.seated .prompt { display: none !important; }
   body.seated .tr { display: none; }
 }
 
+/* radio du casino : le poste, à droite, sans quitter sa place */
+.radio { position: fixed; right: 16px; top: 68px; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 90px); display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 8px; background: var(--lacquer); border: 1px solid #a98143; box-shadow: 0 16px 50px rgba(0, 0, 0, .55); z-index: 6; }
+.rd-head { display: flex; justify-content: space-between; align-items: center; } .rd-head b { font: 700 20px var(--serif); color: var(--gold); }
+.radio button { border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 240, 214, .06); padding: 7px 11px; }
+.radio button:hover:not(:disabled) { border-color: var(--gold); } .radio button:disabled { opacity: .4; cursor: default; }
+.rd-now b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rd-now small { color: var(--dim); font-size: 13px; }
+.rd-now i { display: block; height: 3px; margin-top: 6px; border-radius: 2px; background: rgba(255, 240, 214, .12); } .rd-now u { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--gold); }
+.rd-ctl { display: flex; flex-wrap: wrap; gap: 6px; } .rd-ctl button { flex: 1; }
+.rd-ctl label { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 14px; } .rd-ctl input { flex: 1; min-width: 0; accent-color: #d8b06a; } .rd-ctl output { width: 46px; text-align: right; color: var(--gold); }
+.rd-list { flex: 1 1 auto; min-height: 44px; overflow-y: auto; display: grid; gap: 5px; align-content: start; } .rd-list button { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-list .on { border-color: var(--gold); color: var(--gold); } .radio p { margin: 0; font-size: 12.5px; color: var(--dim); } .radio .rd-empty { font-size: 14px; color: var(--ink); }
+@media (max-width: 760px) { .radio { top: 12px; max-height: calc(100vh - 84px); } }
+
 /* roulette : tapis de mise (la roue tourne sur le grand écran) */
 .rl-bar { max-width: 980px; margin: 0 auto; padding: 10px 14px 12px; border-radius: 8px; background: var(--lacquer); border: 1px solid #a98143; box-shadow: 0 0 0 4px rgba(12, 8, 8, .9), 0 0 0 5px rgba(169, 129, 67, .45), 0 18px 50px rgba(0, 0, 0, .6); }
 .rl-bar .sb-head > b { font: 700 18px var(--serif); color: var(--gold); }
@@ -208,3 +221,42 @@ body.seated .cross, body.seated .prompt { display: none !important; }
 .mini img { width: 100%; height: 100%; }
 .paytable, .panel { scrollbar-width: thin; scrollbar-color: #7a5f35 transparent; }
 .paytable { z-index: 2; }
+
+/* résultat d'une donne, en grand au-dessus du tapis */
+.tb-result { position: fixed; left: 50%; top: 9%; transform: translateX(-50%); padding: 6px 26px 9px; border-radius: 6px; background: rgba(12, 8, 8, .86); border: 1px solid var(--line); font: 700 34px var(--serif); font-variant-numeric: lining-nums; color: var(--ink); white-space: nowrap; pointer-events: none; animation: tbres 2.2s both; }
+.tb-result.good { color: #f3d596; border-color: #e2bf80; box-shadow: 0 0 40px rgba(236, 208, 154, .35); }
+.tb-result.bad { color: var(--neg); }
+@keyframes tbres { 0% { opacity: 0; transform: translateX(-50%) scale(.8); } 10% { opacity: 1; transform: translateX(-50%) scale(1.05); } 16%, 82% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-50%) translateY(-12px); } }
+
+/* fenêtre basse ou étroite (petit portable, zoom, téléphone) : barre et solde réduits, l'image garde la place */
+@media (max-height: 600px), (max-width: 760px) {
+  body.seated .wallet { padding: 4px 10px; left: 8px; top: 8px; } body.seated .wallet b { font-size: 18px; } body.seated .wallet small { display: none; }
+  .slot-bar { padding: 6px 10px 8px; } .sb-head { margin-bottom: 4px; gap: 8px; } .sb-head .x { width: 28px; height: 28px; } .sb-head button { padding: 3px 8px; font-size: 14px; }
+  .sb-head > small, .ctl-group > span, .spin small, .auto small, .tb-act small { display: none; }
+  .bets button { padding: 6px 9px; font-size: 14px; } .spin { padding: 7px 16px; font-size: 16px; } .auto { padding: 7px 11px; } .tb-act { padding: 7px 11px; font-size: 14px; }
+  .tb-hands { margin-bottom: 4px; font-size: 14px; } .tb-result { font-size: 24px; }
+}
+@media (max-height: 600px) and (min-width: 600px) {
+  .slotbar { padding: 0 8px 6px; } .tb-hands { display: flex; gap: 18px; }
+  .sb-head { flex-wrap: nowrap; } .sb-head .slot-msg { order: 0; flex-basis: auto; }
+  .slot-ctl { flex-wrap: nowrap; } .tb-acts { flex-wrap: nowrap; }
+}
+
+/* ---------- ascenseur entre les deux étages : les portes de laiton se ferment sur l'image pendant que l'autre salle se prépare */
+.lift { position: fixed; inset: 0; z-index: 60; overflow: hidden; display: grid; place-items: center; }
+.lift i { position: absolute; top: 0; bottom: 0; width: 50.2%; transition: transform .85s cubic-bezier(.5, 0, .2, 1); will-change: transform; box-shadow: inset 0 0 120px rgba(20, 9, 2, .7);
+  background: repeating-radial-gradient(circle at 100% 46%, transparent 0 58px, rgba(40, 22, 6, .55) 58px 60px), linear-gradient(90deg, #4c3416, #8d6733 35%, #6d4d22 60%, #9a7240 85%, #4c3416); }
+.lift i:nth-child(1) { left: 0; transform: translateX(-101%); }
+.lift i:nth-child(2) { right: 0; transform: translateX(101%) scaleX(-1); }
+.lift.shut i:nth-child(1) { transform: none; }
+.lift.shut i:nth-child(2) { transform: scaleX(-1); }
+.lift p { position: relative; margin: 0; padding: 18px 44px; text-align: center; background: #0f0a0c; border: 1px solid var(--gold); opacity: 0; transition: opacity .25s; }
+.lift.shut p { opacity: 1; transition: opacity .3s .7s; }
+.lift b { display: block; font: 700 26px var(--serif); color: var(--gold); }
+.lift small { display: block; height: 16px; overflow: hidden; color: var(--dim); font-size: 13px; }
+.lift small::before { content: 'L\2019 ascenseur descend'; }
+.lift[data-to='hall'] small::before { content: 'L\2019 ascenseur remonte'; }
+.lift p::after { content: ''; display: block; width: 100%; height: 2px; margin-top: 12px; background: var(--gold); transform-origin: 0 50%; animation: lift 1.8s ease-in-out infinite; }
+@keyframes lift { 0% { transform: scaleX(0); } 60%, 100% { transform: scaleX(1); opacity: 0; } }
+.card.vip button:disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .lift i { transition: none; } .lift p::after { animation: none; } }

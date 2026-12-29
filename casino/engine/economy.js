@@ -23,7 +23,7 @@ export function nextClaimAt(t = Date.now()) {
 }
 
 export function newWallet() {
-  return { v: 1, capital: 0, totalClaimed: 0, totalWagered: 0, totalWon: 0, lastClaim: '', lastWheel: 0, bigWins: [], history: [] };
+  return { v: 1, capital: 0, totalClaimed: 0, totalWagered: 0, totalWon: 0, lastClaim: '', lastWheel: 0, vip: 0, bigWins: [], history: [] };
 }
 
 const log = (w, e) => { w.history.unshift(e); if (w.history.length > HISTORY_MAX) w.history.length = HISTORY_MAX; };
@@ -51,6 +51,14 @@ export function claimWheel(w, amount, t = Date.now()) {
   w.capital += amount;
   w.totalClaimed += amount;
   log(w, { t, game: 'wheel', kind: 'wheel', amount, cap: w.capital });
+}
+
+// carte VIP du sous-sol : une dépense, notée une fois pour toutes (vip : date d'achat, 0 sans carte)
+export function buyVip(w, price, t = Date.now()) {
+  if (w.vip) throw new Error('Carte déjà achetée');
+  if (!canBet(w, price)) throw new Error('Solde insuffisant');
+  w.capital -= price; w.vip = t;
+  log(w, { t, game: 'vip', kind: 'card', amount: -price, cap: w.capital });
 }
 
 export const canBet = (w, amount) => Number.isInteger(amount) && amount > 0 && amount <= w.capital;
@@ -102,6 +110,7 @@ export function load(raw, now = Date.now()) {
   w.lastClaim = typeof raw.lastClaim === 'string' && /^\d{4}-\d\d-\d\d$/.test(raw.lastClaim) ? raw.lastClaim : '';
   // un tour de roue daté du futur (horloge trafiquée) n'empêche pas de rejouer plus de 3 h
   w.lastWheel = Number.isFinite(raw.lastWheel) && raw.lastWheel > 0 && raw.lastWheel <= now + 60000 ? raw.lastWheel : 0;
+  w.vip = Number.isFinite(raw.vip) && raw.vip > 0 ? raw.vip : 0;
   const okEntry = (e) => e && typeof e === 'object' && Number.isFinite(e.t) && Number.isInteger(e.amount);
   if (Array.isArray(raw.history)) w.history = raw.history.filter(okEntry).slice(0, HISTORY_MAX);
   if (Array.isArray(raw.bigWins)) w.bigWins = raw.bigWins.filter(okEntry).slice(0, BIG_MAX);

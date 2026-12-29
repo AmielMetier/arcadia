@@ -9,3 +9,10 @@ On les cite quand même, avec plaisir.
       Pretville Cinema (HDRI)  https://polyhaven.com/a/pretville_cinema
       (1k, ramené de HDR en JPEG par un tonemapping de Reinhard : éclairage d'ambiance et reflets de la salle,
       et lumière des symboles 3D de la grande borne)
+  lumiere_sol.webp, lumiere_murs.webp, lumiere_plafond.webp, et lumiere_vip_*.webp pour le sous-sol
+      Lumière de la salle, calculée dans Blender par tools/casino-lumiere.py (faite pour le jeu)
+
+Matières du mobilier et des murs (CC0), allégées en WebP :
+  bois.webp                           Rosewood Veneer 1  https://polyhaven.com/a/rosewood_veneer1  (Poly Haven, 1024 px, tourné d'un quart de tour)
+  cuir_normale.webp, cuir_lisse.webp  Brown Leather      https://polyhaven.com/a/brown_leather     (Poly Haven, 768 et 512 px)
+  laiton_lisse.webp                   Metal048B          https://ambientcg.com/view?id=Metal048B   (ambientCG, 512 px, contraste augmenté)
