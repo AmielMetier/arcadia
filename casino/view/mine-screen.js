@@ -123,11 +123,10 @@ const DRAW = {
 };
 for (const [k, badgeTxt] of [['A', '♦'], ['K', '♛'], ['Q', '♔'], ['J', '⚜']]) {
   DRAW[k] = (g) => { // lettres vert émeraude à contour or/crème (photos 1 & 4)
-    const t = { A: 'A', K: 'R', Q: 'D', J: 'V' }[k];
     g.font = '900 118px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 18; g.strokeStyle = '#07240d'; g.strokeText(t, 0, 8);
-    g.lineWidth = 7; g.strokeStyle = '#f5e6b3'; g.strokeText(t, 0, 8);
-    g.fillStyle = grad(g, -50, 50, [[0, '#86efac'], [0.45, '#16a34a'], [1, '#064e22']]); g.fillText(t, 0, 8);
+    g.lineWidth = 18; g.strokeStyle = '#07240d'; g.strokeText(k, 0, 8);
+    g.lineWidth = 7; g.strokeStyle = '#f5e6b3'; g.strokeText(k, 0, 8);
+    g.fillStyle = grad(g, -50, 50, [[0, '#86efac'], [0.45, '#16a34a'], [1, '#064e22']]); g.fillText(k, 0, 8);
     g.font = '400 32px serif'; g.fillStyle = '#fde047'; g.fillText(badgeTxt, -44, -40);
   };
 }
@@ -563,7 +562,8 @@ export function createMineScreen(stops0) {
     st.cells = res.cells;
   }
   const fire = (a, key, ...ev) => { if (!a.fired.has(key)) { a.fired.add(key); a.cb.onEvent && a.cb.onEvent(...ev); } };
-  const settle = (p) => { const c = 1.6, q = p - 1; return 1 + (c + 1) * q * q * q + c * q * q; };
+  // le rouleau ralentit, dépasse son arrêt d'un quart de case et revient (en cases, sur n)
+  const settle = (p, n) => n * (1 - Math.pow(1 - p, 2.6)) + (p > 0.8 ? 0.24 * Math.sin((p - 0.8) / 0.2 * Math.PI) : 0);
 
   function paint(now = performance.now()) {
     const a = st.anim;
@@ -581,10 +581,10 @@ export function createMineScreen(stops0) {
       reelsBg(a.tease >= 0 && live >= a.tease && !a.stopped[a.tease] ? a.tease : -1, now);
       for (let r = 0; r < 5; r++) {
         const p = Math.min(1, el / 1000 / a.dur[r]), n = a.seq[r].length - 3;
-        const off = settle(p) * n * CELL_H, first = Math.floor(off / CELL_H), fast = p < 0.75;
+        const off = settle(p, n) * CELL_H, first = Math.floor(off / CELL_H), fast = p < 0.75;
         g.save(); g.beginPath(); g.rect(REEL_X + r * CELL_W, REEL_Y, CELL_W, CELL_H * 3); g.clip();
-        for (let k = Math.max(0, first - 1); k <= first + 3 && k < a.seq[r].length; k++) {
-          const s = a.seq[r][k], row = k - n, y = REEL_Y + k * CELL_H - off;
+        for (let k = Math.max(0, first - 1); k <= first + 3; k++) {
+          const s = a.seq[r][k] || a.seq[r][k - 7], row = k - n, y = REEL_Y + k * CELL_H - off;
           const cell = s === 'pepite' ? (row >= 0 ? res.cells[r * 3 + row] : { v: 1 + (k % 3), lvl: 0 }) : null;
           if (fast) { sym(s, REEL_X + r * CELL_W, y - 18, 1, null, 0.25); sym(s, REEL_X + r * CELL_W, y + 18, 1, null, 0.25); sym(s, REEL_X + r * CELL_W, y, 1, cell, 0.7); }
           else sym(s, REEL_X + r * CELL_W, y, 1, cell);

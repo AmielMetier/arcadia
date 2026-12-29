@@ -5,6 +5,7 @@
 // Taux de retour : chaque ligne voit sur chaque rouleau un symbole tiré uniformément de la bande, indépendamment des
 // autres rouleaux ; le RTP est donc l'espérance d'une ligne, la même quel que soit le nombre de lignes (calcul exact, rtp).
 
+import { scale } from '../vip.js';
 export const SYMBOLS = {
   cherry: { icon: '🍒', name: 'Cerise' },
   lemon: { icon: '🍋', name: 'Citron' },
@@ -58,6 +59,8 @@ export const MACHINES = {
 };
 
 export const totalBet = (lines, coin) => lines * coin;
+// la même machine au sous-sol VIP : mêmes rouleaux, même retour, mises 50 fois plus fortes
+MACHINES.prestige = { ...MACHINES.fruits, name: 'Fruit Royal Prestige', coins: scale(MACHINES.fruits.coins, true) };
 export const validBet = (m, lines, coin) => m.lineOptions.includes(lines) && m.coins.includes(coin);
 
 // gain d'une ligne (symboles de gauche à droite) : { sym, count, mult } ou null

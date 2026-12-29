@@ -3,13 +3,13 @@
 // carré ; sous une colonne de trois : transversale ; sous le trait entre deux colonnes : sixain. Puis douzaines,
 // colonnes (2 pour 1) et chances simples. Au clavier : R / N rouge-noir, P / I pair-impair, M / S manque-passe,
 // des chiffres puis Entrée pour un plein, ← → le jeton, Retour arrière pour annuler.
-import { RED, CHIPS, labelOf, betNums } from '../engine/games/roulette.js';
+import { RED, labelOf, betNums } from '../engine/games/roulette.js';
 import { fmt } from '../engine/economy.js';
 
 const chipTxt = (c) => (c >= 100 ? `${c / 100}€` : `${c}c`);
 const cellOf = (n) => ({ c: Math.ceil(n / 3) - 1, r: 2 - ((n - 1) % 3) }); // colonne 0..11, rangée 0 (haut) à 2 (bas)
 
-export function mountRoulette(root, { sfx, onBet, onUndo, onClear, onRepeat, onClose }) {
+export function mountRoulette(root, { sfx, chips: CHIPS, onBet, onUndo, onClear, onRepeat, onClose }) {
   let chip = CHIPS[1], digits = '', digitT = 0;
   const pct = (v) => `${v}%`;
   // zones entre les numéros : position en % de la grille des numéros (12 colonnes × 3 rangées)

@@ -23,7 +23,7 @@ const HELP = `<p>Approche-toi de 21 sans le dépasser. Les figures valent 10, l'
 
 export function playBlackjack(ctx) {
   let shoe = null, g = null, staked = 0, busy = false;
-  const ui = mountTable(ctx.root, { title: 'Blackjack', chips: BJ.CHIPS, chip: ctx.chip, actions: ACTIONS, help: HELP, sfx: ctx.sfx, onAction: act, onClose: ctx.onClose });
+  const ui = mountTable(ctx.root, { title: 'Blackjack', chips: ctx.chips(BJ.CHIPS), chip: ctx.chip, actions: ACTIONS, help: HELP, sfx: ctx.sfx, onAction: act, onClose: ctx.onClose });
 
   const val = (cards) => { const v = BJ.handValue(cards); return v.soft && v.total < 21 ? `${v.total - 10}/${v.total}` : String(v.total); };
   function hands() {
@@ -49,7 +49,9 @@ export function playBlackjack(ctx) {
     show(g.events, () => {
       ctx.bank.show();
       const net = back - staked;
-      ctx.sfx.play(net > 0 ? (g.results.some((r) => r.out === 'blackjack') ? 'big' : 'win') : net === 0 ? 'coin' : 'deny');
+      ctx.sfx.play(net > 0 ? (g.results.some((r) => r.out === 'blackjack') ? 'big' : 'win') : net === 0 ? 'chip' : 'lose');
+      const bj = g.results.some((r) => r.out === 'blackjack');
+      ui.result(net > 0 ? `${bj ? 'Blackjack ! ' : ''}+${ctx.fmt(net)}` : net === 0 ? 'Égalité' : g.results.every((r) => r.out === 'bust') ? 'Sauté !' : 'Perdu', net > 0 ? 'good' : net === 0 ? '' : 'bad');
       refresh(net > 0 ? `Gagné : tu récupères <b>${ctx.fmt(back)}</b> (+${ctx.fmt(net)})` : net === 0 ? 'Égalité : mise rendue.' : `Perdu (${ctx.fmt(-net)}).${g.insuranceBack ? ' L\'assurance a payé.' : ''}`);
     });
   }
@@ -61,8 +63,8 @@ export function playBlackjack(ctx) {
       ctx.bank.wager(bet, 'blackjack'); staked = bet;
       g = BJ.deal(shoe, bet, ctx.randInt); shoe = g.shoe;
       const evs = [{ k: 'clear' }, { k: 'bet', a: bet }, ...g.events];
-      if (g.reshuffled) ctx.hud.toast('Le croupier bat un nouveau sabot.', 2);
-      ctx.sfx.play('coin');
+      if (g.reshuffled) { ctx.hud.toast('Le croupier bat un nouveau sabot.', 2); ctx.sfx.play('shuffle'); }
+      ctx.sfx.play('chips');
       if (g.phase === 'over') { g.events = evs; return over(); }
       return show(evs, () => refresh(g.phase === 'insurance' ? 'La banque montre un as : assurance ?' : 'Tirer ou rester ?'));
     }

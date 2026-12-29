@@ -3,7 +3,7 @@ import { fmt, fmtPct, stats, STATUS_LABEL, DAILY } from '../engine/economy.js';
 
 const $ = (s) => document.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const GAME_NAME = { slots: 'Machine à sous', bonus: 'Bonus du jour', wheel: 'Grande roue', blackjack: 'Blackjack', poker: 'Hold\'em', roulette: 'Roulette', cases: 'Caisses' };
+const GAME_NAME = { slots: 'Machine à sous', bonus: 'Bonus du jour', wheel: 'Grande roue', blackjack: 'Blackjack', poker: 'Hold\'em', roulette: 'Roulette', cases: 'Caisses', cabaret: 'Cabaret', defile: 'Défilé', vip: 'Carte VIP' };
 
 export function countdown(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -55,11 +55,26 @@ export function welcomeHtml(claimed, w, kb = false) {
       <li>${kb ? '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher, <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> regarder (mode sans souris)' : '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher, souris pour regarder (clic dans la salle)'}</li>
       <li><kbd>E</kbd> ou clic devant une machine : jouer · <kbd>Échap</kbd> : se lever</li>
       <li>La grande roue, au milieu de la salle : gratuite toutes les 3 h, de 3 € à 20 €</li>
+      <li>Au fond de la salle, l'ascenseur descend au salon VIP, pour ceux qui ont la carte</li>
       <li><kbd>Tab</kbd> : aller directement à un jeu · <kbd>L</kbd> : classement · <kbd>C</kbd> : mes comptes</li>
     </ul>
     <p class="fake">Argent fictif : ${fmt(DAILY)} offerts chaque jour, rien à acheter, rien à gagner pour de vrai.</p>
     <p class="fake">Pas de souris ? ⚙️ Réglages → Commandes → <b>Sans souris</b>.</p>
     <button class="primary" data-act="close">Entrer</button>
+  </div>`;
+}
+
+// l'ascenseur, sans carte : ce qu'il y a en bas, et son prix
+export function vipHtml(w, price, min) {
+  const miss = price - w.capital;
+  return `<div class="card center vip">
+    <h1>Salon <em>VIP</em></h1>
+    <p>Au sous-sol : un défilé de mode au milieu de la salle, un bar, un coin salon, et tous les jeux du casino. On y joue à partir de <b>${fmt(min)}</b>.</p>
+    <p class="big">${fmt(price)}</p>
+    <p>La carte s'achète une seule fois. ${miss > 0 ? `Il te manque <b>${fmt(miss)}</b>.` : `Il te restera <b>${fmt(-miss)}</b>.`}</p>
+    <button class="primary" data-act="vip" ${miss > 0 ? 'disabled' : ''}>Acheter la carte</button>
+    <button data-act="close">Plus tard</button>
+    <p class="fake">Argent fictif, comme tout le reste du casino.</p>
   </div>`;
 }
 

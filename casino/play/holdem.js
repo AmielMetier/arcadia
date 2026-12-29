@@ -22,7 +22,7 @@ const OUT = { noqual: 'la banque ne se qualifie pas', win: 'tu bats la banque', 
 
 export function playHoldem(ctx) {
   let g = null, staked = 0, busy = false;
-  const ui = mountTable(ctx.root, { title: "Casino Hold'em", chips: HO.CHIPS, chip: ctx.chip, actions: ACTIONS, help: HELP, sfx: ctx.sfx, onAction: act, onClose: ctx.onClose });
+  const ui = mountTable(ctx.root, { title: "Casino Hold'em", chips: ctx.chips(HO.CHIPS), chip: ctx.chip, actions: ACTIONS, help: HELP, sfx: ctx.sfx, onAction: act, onClose: ctx.onClose });
 
   function hands() {
     if (!g) return '';
@@ -47,7 +47,7 @@ export function playHoldem(ctx) {
       if (!ctx.bank.can(ante)) { ctx.sfx.play('deny'); return refresh('Pas assez pour cet ante.'); }
       ctx.bank.wager(ante, 'holdem'); staked = ante;
       g = HO.deal(ante, ctx.randInt);
-      ctx.sfx.play('coin');
+      ctx.sfx.play('shuffle'); ctx.sfx.play('chips');
       return show([{ k: 'clear' }, { k: 'bet', a: ante }, ...g.events], () => refresh(`Suivre pour ${ctx.fmt(ante * 2)}, ou se coucher ?`));
     }
     if (a === 'call' && !ctx.bank.can(g.ante * 2)) { ctx.sfx.play('deny'); return refresh('Pas assez pour suivre : tu peux te coucher.'); }
@@ -59,7 +59,8 @@ export function playHoldem(ctx) {
     show(a === 'call' ? [{ k: 'bet', a: staked }, ...g.events] : g.events, () => {
       ctx.bank.show();
       const net = g.back - staked;
-      ctx.sfx.play(net > 0 ? (g.mine.rank[0] >= 6 ? 'big' : 'win') : net === 0 ? 'coin' : 'deny');
+      ctx.sfx.play(net > 0 ? (g.mine.rank[0] >= 6 ? 'big' : 'win') : net === 0 ? 'chip' : 'lose');
+      ui.result(net > 0 ? `+${ctx.fmt(net)}` : net === 0 ? 'Égalité' : g.out === 'fold' ? 'Couché' : 'Perdu', net > 0 ? 'good' : net === 0 ? '' : 'bad');
       refresh(`${OUT[g.out][0].toUpperCase()}${OUT[g.out].slice(1)} : ${net > 0 ? `tu récupères <b>${ctx.fmt(g.back)}</b> (+${ctx.fmt(net)})` : net === 0 ? 'mise rendue' : `perdu (${ctx.fmt(-net)})`}.`);
     });
   }

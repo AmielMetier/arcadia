@@ -8,7 +8,7 @@ const WIN_AT = 52, STRIP = 60, DUR = 5600;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function playCases(ctx) {
-  const ids = Object.keys(CA.CASES);
+  const ids = CA.casesOf(ctx.vip);
   let current = ids.includes(ctx.caseId) ? ctx.caseId : ids[0], busy = false, raf = 0;
   const root = ctx.root;
   const pct = (x) => (x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 });

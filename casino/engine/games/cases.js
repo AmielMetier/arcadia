@@ -3,6 +3,8 @@
 // exact, affiché sur la borne avec la chance de chaque lot). Raretés, de la plus courante à la plus rare :
 // bleu, violet, rose, rouge, or.
 
+import { K } from '../vip.js';
+
 export const RARITY = {
   bleu: { name: 'Commun', color: '#3b82f6' },
   violet: { name: 'Rare', color: '#8b5cf6' },
@@ -48,6 +50,13 @@ export const CASES = {
     ],
   },
 };
+
+// au sous-sol VIP : mêmes chances, lots et prix 50 fois plus hauts
+const VIP_NAME = { debutant: ['Caisse Velours', '#6f8fd8'], risquee: ['Caisse Saphir', '#b06adf'], highroller: ['Caisse Diamant', '#f0d9a0'] };
+for (const [id, [name, color]] of Object.entries(VIP_NAME)) {
+  const c = CASES[id]; CASES['v' + id] = { id: 'v' + id, vip: true, name, color, price: c.price * K, items: c.items.map((it) => ({ ...it, value: it.value * K })) };
+}
+export const casesOf = (vip) => Object.keys(CASES).filter((id) => !!CASES[id].vip === !!vip);
 
 const totalWeight = (c) => c.items.reduce((a, it) => a + it.weight, 0);
 export const chance = (c, it) => it.weight / totalWeight(c);

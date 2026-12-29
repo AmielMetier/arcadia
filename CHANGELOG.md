@@ -1,5 +1,54 @@
 # Journal des versions — Arcadia
 
+## 5.196 — 29 décembre 2026
+- **Arcadia Casino** — l'éclairage de la salle est refait, plus proche d'une vraie photo.
+  - Les ombres et les flaques de lumière sont là dès l'entrée, sans attendre
+  - Les plafonds suspendus sont éclairés par leurs gorges cachées, et les appliques éclairent vraiment les murs
+  - La lumière rebondit sur le sol, les murs et les plafonds, et adoucit les ombres
+  - Le décor demande deux fois moins de travail au processeur
+  - Nouvelles tables de jeu : bourrelet de cuir, bois mouluré, pied tourné, râtelier à jetons et sabot à cartes
+  - Nouvelles machines Fruit Royal : flancs arrondis, écrans encadrés, repose-poignets en cuir, lecteur de billets
+  - Nouveau comptoir de bar à panneaux de bois, bordé de cuir ; corniches, boiseries et colonnes sculptées sur les murs
+  - Vraies matières photographiées : palissandre verni, cuir grainé et laiton patiné
+  - Petit écran ou fenêtre basse : la barre de commandes ne cache plus les rouleaux de Huff N' More Puff ni les cartes du blackjack
+  - Sur un PC modeste, l'affichage s'allège tout seul pour rester fluide
+  - Huff N' More Puff : les rouleaux ne se vident plus pendant le lancer
+  - Cartes plus lisibles, et le résultat de la donne s'affiche en grand au-dessus du tapis
+  - Nouveaux bruitages : cartes qui glissent et se retournent, jetons, bille de roulette qui roule et saute, rouleaux, pas, pluie de pièces
+  - Nouvelle **radio du casino** (touche R) : on choisit un morceau et son volume, et toute la salle l'entend en même temps, même ceux qui arrivent au milieu
+    - Le son sort des haut-parleurs de la salle : on l'entend venir du plus proche. Sans radio, la musique de fond revient
+  - Bruits de pas plus doux et plus vrais, différents sur la moquette, le marbre et le parquet
+  - Une vraie musique de jazz manouche dans la salle : feutrée au loin, plus présente près du bar et du cabaret (volume dans les réglages, « Musique »)
+  - Nouveau coin **Cabaret Le Velours** : une vraie revue de music-hall, dans son propre coin au fond à gauche, avec parquet et cordons de velours
+    - Scène ronde en parquet rayonnant, rideau de velours relevé, lambrequin à franges, rampe de coquilles en laiton et enseigne à ampoules
+    - Trois danseuses en jupe à volants, haut pailleté, coiffe et éventails de plumes ; leur chorégraphie suit le tempo de la musique
+    - Assieds-toi au premier rang (E) : applaudis, ou offre un pourboire de 1 € et les billets pleuvent sur la scène pendant que la danse continue
+    - À la fin de chaque tour de revue, les danseuses saluent et la salle applaudit
+  - Le grand écran de la roulette est refait : le cylindre et la bille tournent sans à-coups, la bille laisse une traînée, rebondit puis se cale dans sa case, et une barre montre le temps qui reste pour miser. On voit aussi la bille sur la table.
+  - Le défilé du salon VIP a droit à une vraie mise en scène
+    - Dix passages, avec ailes de plumes, boa, gants longs, capeline ou diadème ; les jupes suivent les hanches et les paillettes s'allument une à une
+    - Un projecteur suit chaque modèle, une brume basse glisse sur le podium et les flashs crépitent au bout
+    - Le final : toutes défilent ensemble, s'arrêtent face au public et la salle applaudit
+    - De nouveaux modèles : vraie peau, visage plus doux, silhouette plus fine, et une jupe cousue à la taille qui ne se décolle plus quand elles marchent
+    - Cheveux refaits : longues mèches brunes ondulées avec une raie, blond qui brille mèche par mèche
+    - Les dix tenues sont de vraies tenues cousues : haut court et mini-jupe ou short, en paillettes ou en dentelle brodée, avec coutures en relief, galons et pierres
+    - Ailes à trois rangs de vraies plumes, colliers, diadèmes et boucles d'oreilles en pierres taillées qui scintillent
+    - Rideau à festons et frange d'or, petites lampes le long du podium qui s'éclairent au passage, reflets dans le marbre, faisceaux plus doux
+    - Au final, tous les appareils photo crépitent et des pétales tombent sur le podium
+  - Cartes et symboles des machines à l'anglaise : J, Q, K et A au lieu de V, D, R et A
+  - Les gens du casino bougent bien plus naturellement
+    - Danseuses : le bassin mène, les bras et les poignets suivent, le talon décolle, et chacune a sa façon de danser
+    - Défilé : vraie démarche de podium, une allure par modèle, et une pose main sur la hanche au bout
+    - Clients et croupiers respirent, se regardent entre eux, suivent le spectacle des yeux et te jettent un coup d'œil quand tu approches
+  - Clients, croupiers et danseuses bien plus détaillés de près : visages et mains plus fins, plis des vêtements, peau au grain visible, avec ses rougeurs et ses ombres chaudes, regard brillant
+  - Nouveau réglage **Qualité de l'image** : Basse, Moyenne ou Haute. Tant que tu n'y touches pas, le jeu s'allège tout seul si ton PC peine
+  - Nouveau **salon VIP** au sous-sol : achète la carte (250 €, une seule fois) à l'ascenseur du fond de la salle, et descends
+    - Un long podium traverse la salle : dix tenues y défilent sans arrêt, sous les projecteurs et les flashs
+    - Assieds-toi au premier rang (E) : applaudis, ou lance un bouquet de roses à 10 €
+    - Tous les jeux du casino y sont, avec des mises 50 fois plus hautes, à partir de 5 € ; la grande roue y offre de 30 € à 200 €
+    - Bar Le Diamant, tables hautes autour du podium et coin salon ; décor bleu nuit, marbre noir et laiton
+    - À plusieurs, chacun choisit son étage : la roulette et la radio sont communes aux deux
+
 ## 5.195 — 26 décembre 2026
 - **Arcadia** — le site change de tête : tout est plus sobre et plus lisible, de l'accueil au salon.
   - Une seule couleur pour les boutons importants, des cartes de jeu sans cadre et des textes plus courts

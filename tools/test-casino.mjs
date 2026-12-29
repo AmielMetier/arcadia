@@ -11,6 +11,10 @@ import * as MI from '../casino/engine/games/mine.js';
 import * as GU from '../casino/engine/guests.js';
 import { shoe, isCard } from '../casino/engine/cards.js';
 
+import * as RA from '../casino/engine/radio.js';
+import * as VP from '../casino/engine/vip.js';
+import { readdirSync, readFileSync } from 'node:fs';
+
 let fails = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fails++; console.error('ÉCHEC :', msg); } };
 
@@ -121,12 +125,12 @@ for (const m of Object.values(S.MACHINES)) {
   for (const lines of m.lineOptions) {
     const rnd = seeded(lines);
     let bet = 0, won = 0;
-    for (let i = 0; i < 60000; i++) { const s = S.spin(m, lines, 1, rnd); bet += s.bet; won += s.total; }
+    for (let i = 0; i < 60000; i++) { const s = S.spin(m, lines, m.coins[0], rnd); bet += s.bet; won += s.total; }
     ok(Math.abs(won / bet - r) < 0.04, `${m.name}, ${lines} lignes : la simulation colle au RTP (${(won / bet * 100).toFixed(1)} %)`);
   }
   const rnd = seeded(9);
-  const s = S.spin(m, 20, 5, rnd);
-  ok(s.bet === 100 && s.wins.every((w) => w.line < 20 && w.amount === 5 * w.mult), '20 lignes à 0,05 € : mise de 1 €, gains à la mise par ligne');
+  const c5 = m.coins[2], s = S.spin(m, 20, c5, rnd);
+  ok(s.bet === 20 * c5 && s.wins.every((w) => w.line < 20 && w.amount === c5 * w.mult), '20 lignes : gains à la mise par ligne');
   let threw = false; try { S.spin(m, 15, 1, rnd); } catch (e) { threw = true; }
   ok(threw, 'nombre de lignes hors de la liste refusé');
   threw = false; try { S.spin(m, 10, 3, rnd); } catch (e) { threw = true; }
@@ -315,6 +319,44 @@ ok(CA.CASES.risquee.items.at(-1).value === 2500 && CA.CASES.highroller.items.at(
   // taux de retour sur un million de lancers (les jackpots rendent le résultat variable)
   const s = MI.simulate(seeded(13), 1000000);
   ok(s.rtp > 0.9 && s.rtp < 1.02, `Ruée vers l'or : retour ${(s.rtp * 100).toFixed(1)} % sur un million de lancers (roue 1/${s.wheelEvery | 0}, garde et relance 1/${s.holdEvery | 0})`);
+}
+
+// --- radio du casino : un seul poste pour tous, demandes jugées par l'hôte
+{
+  const list = RA.cleanList(['b.mp3', 'a.mp3', 'a.mp3', '../x.mp3', 'liste.json', 7]);
+  ok(list.join() === 'a.mp3,b.mp3', 'radio : seuls les fichiers audio du dossier, sans chemin');
+  let h = RA.request(RA.newRadio(), { id: 'a.mp3' }, list, 1000);
+  ok(h.id === 'a.mp3' && RA.posOf(h, 1000) === -RA.LEAD, 'radio : le morceau démarre après un court délai');
+  ok(!RA.request(h, { id: 'pirate.mp3' }, list, 0) && !RA.request(h, {}, list, 0) && RA.request(h, { vol: 9 }, list, 0).vol === 1, 'radio : demandes invalides refusées, volume borné');
+  // l'horloge de l'invité n'est pas celle de l'hôte : ils entendent pourtant la même seconde, même en arrivant au milieu
+  const g = RA.fromWire(RA.newRadio(), RA.toWire(h, 63500), 900000);
+  ok(Math.abs(RA.posOf(g, 905000) - RA.posOf(h, 68500)) < 0.002, 'radio : invité arrivé en cours de route à la même seconde que l\'hôte');
+  const late = RA.fromWire(g, RA.toWire(h, 70000), 906580);
+  ok(late.t0 === g.t0, 'radio : un message en retard ne fait pas reculer le morceau');
+  ok(RA.fromWire(g, { id: null }, 0).id === null && RA.fromWire(g, { id: '../../x.mp3', at: 1 }, 0).id === 'a.mp3', 'radio : arrêt suivi, nom piégé ignoré');
+  ok(RA.nextOf(list, 'b.mp3') === 'a.mp3' && RA.nextOf([], 'a.mp3') === null, 'radio : la liste tourne en boucle');
+  const dir = new URL('../casino/radio/', import.meta.url), files = RA.cleanList(readdirSync(dir).map((f) => f.normalize('NFC')));
+  ok(files.join() === RA.cleanList(JSON.parse(readFileSync(new URL('liste.json', dir), 'utf8'))).join(), 'radio : liste.json à jour (node tools/casino-radio.mjs)');
+}
+
+// --- salon VIP : la carte, l'échelle des mises, les places des deux étages
+{
+  const t0 = new Date(2026, 11, 28, 12).getTime(), w = E.newWallet(); w.capital = VP.CARD - 1;
+  let threw = false; try { E.buyVip(w, VP.CARD, t0); } catch (e) { threw = true; }
+  ok(threw && !w.vip && w.capital === VP.CARD - 1, 'carte refusée quand le solde ne suffit pas');
+  w.capital = VP.CARD + 700; const net = E.stats(w).netProfit; E.buyVip(w, VP.CARD, t0);
+  ok(w.vip === t0 && w.capital === 700 && E.stats(w).netProfit === net - VP.CARD, 'carte achetée : le prix sort du solde et du gain net');
+  threw = false; try { w.capital = VP.CARD; E.buyVip(w, VP.CARD); } catch (e) { threw = true; }
+  ok(threw && w.capital === VP.CARD, 'la carte ne se paie pas deux fois');
+  ok(E.load(JSON.parse(JSON.stringify(w))).vip === t0, 'la carte est gardée');
+  const old = JSON.parse(JSON.stringify(E.newWallet())); delete old.vip; ok(E.load(old).vip === 0 && E.load({ ...old, vip: 'oui' }).vip === 0, 'ancienne sauvegarde ou carte trafiquée : pas de carte');
+  const m = S.MACHINES.prestige;
+  ok(Math.min(...m.lineOptions) * Math.min(...m.coins) === VP.VIP_MIN && Math.min(...MI.VIP_BETS) >= VP.VIP_MIN && [BJ, HO, RL].every((g) => Math.min(...VP.scale(g.CHIPS, true)) === VP.VIP_MIN), 'aucune mise du sous-sol sous 5 €');
+  ok(S.rtp(m) === S.rtp(S.MACHINES.fruits), 'Fruit Royal Prestige : même retour qu\'en haut');
+  const up = CA.casesOf(false), down = CA.casesOf(true);
+  ok(up.length === 3 && down.length === 3 && down.every((id, i) => CA.CASES[id].price === CA.CASES[up[i]].price * VP.K && Math.abs(CA.rtp(CA.CASES[id]) - CA.rtp(CA.CASES[up[i]])) < 1e-9), 'caisses du sous-sol : prix × 50, même retour');
+  ok(['slot0', 'vslot18', 'vblackjack', 'poker', 'vcases'].every(VP.isSeat) && ['', null, 'v', 'xslot1', 'slot123', 'vroulette', '__proto__'].every((id) => !VP.isSeat(id)), 'places reconnues, noms inventés refusés');
+  ok(VP.isMine('slot13') && VP.isMine('vslot14') && !VP.isMine('vslot15') && !VP.isMine('slot1') && !VP.isMachine('vpoker') && VP.isTable('vpoker'), 'grandes bornes et tables reconnues aux deux étages');
 }
 
 console.log(fails ? `${fails} échec(s) sur ${n}` : `OK : ${n} vérifications`);

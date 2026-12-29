@@ -3,7 +3,7 @@
 export const RANKS = '23456789TJQKA';
 export const SUITS = 'SHDC'; // pique, cœur, carreau, trèfle
 export const SUIT_ICON = { S: '♠', H: '♥', D: '♦', C: '♣' };
-export const RANK_TXT = { T: '10', J: 'V', Q: 'D', K: 'R', A: 'A' }; // valet, dame, roi à la française
+export const RANK_TXT = { T: '10' }; // figures à l'anglaise : J, Q, K, A
 export const isCard = (c) => typeof c === 'string' && c.length === 2 && RANKS.includes(c[0]) && SUITS.includes(c[1]);
 export const rankOf = (c) => RANKS.indexOf(c[0]) + 2; // 2 à 14 (as)
 export const isRed = (c) => c[1] === 'H' || c[1] === 'D';

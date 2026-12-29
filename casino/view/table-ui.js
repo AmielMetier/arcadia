@@ -47,6 +47,8 @@ export function mountTable(root, { title, chips, chip: chip0, actions, help, sfx
   return {
     get chip() { return chip; },
     set,
+    // le résultat de la donne, en grand au-dessus du tapis
+    result(text, cls) { const d = document.createElement('div'); d.className = `tb-result ${cls}`; d.textContent = text; root.querySelector('.tb-result')?.remove(); root.append(d); setTimeout(() => d.remove(), 2200); },
     key(code) {
       // plusieurs actions peuvent partager une touche (Espace : distribuer puis tirer) : celle qui est possible passe devant
       const hits = actions.filter((x) => x.key === code), a = hits.find((x) => enabled.has(x.id)) || hits[0];

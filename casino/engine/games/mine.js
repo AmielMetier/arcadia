@@ -8,7 +8,9 @@
 // Tout le lancer, bonus compris, est tiré d'un coup : spin() rend un script que l'écran rejoue (chez soi et chez les autres).
 import { makeLines, lineWin } from './slots.js';
 
+import { scale } from '../vip.js';
 export const BETS = [20, 50, 100, 200, 500]; // 0,20 € à 5 € par lancer
+export const VIP_BETS = scale(BETS, true);  // au sous-sol : 10 € à 250 €
 export const LINES = makeLines(50);
 export const JACKPOTS = { mini: 10, minor: 25, major: 100, grand: 1000 }; // × la mise
 export const JP_NAME = { mini: 'MINI', minor: 'MINOR', major: 'MAJOR', grand: 'GRAND' };
@@ -18,7 +20,7 @@ const JP_UP = { mini: 'minor', minor: 'major', major: 'major' };
 
 export const SYMBOLS = {
   mineur: 'Cochon bâtisseur', chariot: 'Cochon notable', lanterne: 'Caisse à outils', dynamite: 'Mètre ruban',
-  A: 'As', K: 'Roi', Q: 'Dame', J: 'Valet', wild: 'Grand Loup', roue: 'Scie circulaire', pepite: 'Casque de chantier',
+  A: 'A', K: 'K', Q: 'Q', J: 'J', wild: 'Grand Loup', roue: 'Scie circulaire', pepite: 'Casque de chantier',
 };
 // multiplicateurs de la mise par ligne (mise / 50) pour 3, 4 et 5 symboles alignés
 export const PAYS = {
@@ -78,7 +80,7 @@ export const wheelAmount = (seg, bet) => (typeof seg === 'string' ? JACKPOTS[seg
 const P_NEW = 50, P_UP = 28; // sur 1000
 
 export function spin(bet, randInt) {
-  if (!BETS.includes(bet)) throw new Error('Mise refusée');
+  if (!BETS.includes(bet) && !VIP_BETS.includes(bet)) throw new Error('Mise refusée');
   const stops = REELS.map((r) => randInt(r.length));
   const grid = REELS.map((r, i) => [0, 1, 2].map((row) => r[(stops[i] + row) % r.length]));
   // valeurs des pépites visibles (case = rouleau × 3 + rangée)

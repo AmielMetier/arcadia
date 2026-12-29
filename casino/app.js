@@ -14,24 +14,34 @@ import * as CA from './engine/games/cases.js';
 import { isCard } from './engine/cards.js';
 import { playBlackjack } from './play/blackjack.js';
 import { playHoldem } from './play/holdem.js';
+import { playCabaret, DEFILE } from './play/cabaret.js';
 import { playCases } from './play/cases.js';
 import { Sfx } from './view/sfx.js';
-import { HUD, welcomeHtml, brokeHtml, teleportHtml, statsHtml, boardHtml, countdown } from './view/hud.js';
+import * as RA from './engine/radio.js';
+import * as VP from './engine/vip.js';
+import { loadTracks, RadioPlayer, mountRadio } from './view/radio.js';
+import { HUD, welcomeHtml, brokeHtml, teleportHtml, statsHtml, boardHtml, vipHtml, countdown } from './view/hud.js';
 
 const H = window.HubBridge;
 const QS = new URLSearchParams(location.search);
 const $ = (s) => document.querySelector(s);
 // shortcut: porte-monnaie dans localStorage (modifiable par le joueur, partagé entre onglets) ; à passer sur la sauvegarde en ligne du compte Hub
-const SAVE_KEY = 'casino_wallet_v1';
+// ?essai, sur une page servie en local seulement : un porte-monnaie à part, avec 1 000 €, remis à neuf à chaque visite
+const TRIAL = QS.has('essai') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const SAVE_KEY = TRIAL ? 'casino_wallet_essai' : 'casino_wallet_v1';
 // mode sans souris (comme les Backrooms) : ZQSD pour marcher, les flèches tournent la vue
 const TURN = 2.2, TILT = 1.4; // vitesse de la vue aux flèches (rad/s)
 const KB_KEY = 'casino_kb';
 const PALETTE = ['#ffd34d', '#ff3fa4', '#33e6ff', '#5dff9a', '#ff8a3d', '#b98bff'];
 
+const QUALITY = ['haute', 'moyenne', 'basse'];
 const S = {
-  role: 'solo', myId: 0, mode: 'walk', alive: true, sort: 'net',
+  role: 'solo', myId: 0, level: 'hall', // étage : la grande salle, ou 'vip'
+  mode: 'walk', alive: true, sort: 'net',
   wallet: null, disp: 0, ui: null, spotId: null, lastLines: 10, lastCoin: 1,
   kb: (() => { try { return localStorage.getItem(KB_KEY) === '1'; } catch (e) { return false; } })(),
+  q: (() => { try { return Math.max(0, QUALITY.indexOf(localStorage.getItem('casino_qualite'))); } catch (e) { return 0; } })(), // 0 haute, 1 moyenne, 2 basse (3 : allègement automatique)
+  qSet: (() => { try { return QUALITY.includes(localStorage.getItem('casino_qualite')); } catch (e) { return false; } })(), // choisie par le joueur : elle ne change plus toute seule
   bloom: (() => { try { return localStorage.getItem('casino_bloom') !== '0'; } catch (e) { return true; } })(),
   rows: new Map(), board: [], sendT: 0, dirty: true, seats: new Map(),
   keys: new Set(), look: { dx: 0, dy: 0 }, touch: { move: null, look: null }, near: null,
@@ -39,6 +49,7 @@ const S = {
 
 // ------------------------------------------------------------------ porte-monnaie
 function loadWallet() {
+  if (TRIAL) return Object.assign(E.newWallet(), { capital: 100000, totalClaimed: 100000 });
   try { return E.load(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); } catch (e) { return E.newWallet(); }
 }
 function save() {
@@ -54,9 +65,12 @@ const claimed = E.claimDaily(S.wallet);
 save();
 S.disp = S.wallet.capital;
 let casino = null;
-try { casino = createCasino($('#stage'), { onLost: () => hud.toast('Affichage 3D interrompu : recharge la page', 8), onTick: () => sfx.play('peg') }); }
+// force d'un son de la salle selon la distance : 1 à moins de 2 m, plus rien au-delà de 12 m
+const hear = (x, z) => Math.max(0, Math.min(1, 1 - (Math.hypot(casino.pos.x - x, casino.pos.z - z) - 2.7) / 10)) ** 2;
+const build = (level) => createCasino($('#stage'), { level, quality: S.q, onLost: () => hud.toast('Affichage 3D interrompu : recharge la page', 8), onTick: () => sfx.play('peg'), onSound: (n, x, z) => sfx.play(n, { vol: hear(x, z) }) });
+try { casino = build(S.level); }
 catch (e) { console.error(e); hud.toast('Ton navigateur n\'affiche pas la 3D.', 10); }
-casino && casino.setBloom(S.bloom);
+casino && casino.setBloom(S.bloom); if (casino && S.q) casino.setQuality(S.q);
 
 const SETTINGS = {
   accent: '#ffd34d',
@@ -64,7 +78,8 @@ const SETTINGS = {
   test: () => { sfx.unlock(); sfx.play('coin'); },
   sections: [{ title: 'Jeu', items: [
     { label: 'Commandes', get: () => (S.kb ? 'kb' : 'mouse'), set: (v) => setKb(v === 'kb'), options: [['mouse', 'Souris'], ['kb', 'Sans souris']] },
-    { label: 'Halo lumineux (plus beau, plus lourd)', get: () => S.bloom, set: (v) => { S.bloom = v; try { localStorage.setItem('casino_bloom', v ? '1' : '0'); } catch (e) { /* non retenu */ } casino && casino.setBloom(v); } },
+    { label: 'Qualité de l\'image', get: () => QUALITY[Math.min(2, S.q)], set: setQuality, options: [['basse', 'Basse'], ['moyenne', 'Moyenne'], ['haute', 'Haute']] },
+    { label: 'Halo lumineux (en qualité haute)', get: () => S.bloom, set: (v) => { S.bloom = v; try { localStorage.setItem('casino_bloom', v ? '1' : '0'); } catch (e) { /* non retenu */ } casino && casino.setBloom(v); } },
   ] }, { title: 'Commandes', hidden: () => S.kb, items: [{ keys: [
     ['Marcher', '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches'],
     ['Courir', '<kbd>Maj</kbd>'],
@@ -76,6 +91,7 @@ const SETTINGS = {
     ['Se lever', '<kbd>Échap</kbd>'],
     ['Aller à un jeu', '<kbd>Tab</kbd>'],
     ['Classement · comptes', '<kbd>L</kbd> · <kbd>C</kbd>'],
+    ['Radio du casino', '<kbd>R</kbd>'],
   ] }] }, { title: 'Sans souris', hidden: () => !S.kb, items: [{ keys: [
     ['Marcher', '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd>'],
     ['Tourner la vue', '<kbd>←</kbd><kbd>→</kbd>'],
@@ -88,8 +104,14 @@ const SETTINGS = {
     ['Se lever', '<kbd>Échap</kbd>'],
     ['Aller à un jeu', '<kbd>Tab</kbd>'],
     ['Classement · comptes', '<kbd>L</kbd> · <kbd>C</kbd>'],
+    ['Radio du casino', '<kbd>R</kbd>'],
   ] }] }],
 };
+function setQuality(v) {
+  S.q = QUALITY.indexOf(v); S.qSet = true; FPS.bad = 0;
+  try { localStorage.setItem('casino_qualite', v); } catch (e) { /* le choix ne sera pas retenu */ }
+  if (casino) casino.setQuality(S.q);
+}
 function setKb(on) {
   S.kb = on;
   try { localStorage.setItem(KB_KEY, on ? '1' : '0'); } catch (e) { /* le choix ne sera pas retenu */ }
@@ -98,6 +120,50 @@ function setKb(on) {
 }
 $('#btnSet').innerHTML = DDVolume.ICON;
 DDVolume.panel($('#btnSet'), SETTINGS);
+
+// ------------------------------------------------------------------ radio du casino : un seul poste pour toute la salle, tenu par l'hôte
+const RD = { r: RA.newRadio(), tracks: [], by: '', last: new Map(), volT: 0, vol: null };
+if (casino) sfx.speakers = casino.speakers;
+const radio = new RadioPlayer(sfx, (id) => {
+  hud.toast(`Radio : « ${esc(RA.titleOf(id))} » est illisible.`, 5);
+  if (S.role !== 'guest' && RD.r.id === id) radioApply({ ...RD.r, id: null, t0: 0 }, S.myId);
+});
+const radioUi = mountRadio($('#radio'), {
+  get: () => ({ r: RD.r, tracks: RD.tracks, dur: radio.dur, by: RD.by, state: radio.state }),
+  onPick: (id) => radioAsk({ id }),
+  onVol: (vol) => { RD.vol = vol; }, // envoyé par radioTick, pas à chaque pixel du curseur
+});
+loadTracks().then((l) => { RD.tracks = l; radioUi.render(); });
+function radioAsk(m) {
+  if (S.role === 'guest') { H.send('host', { t: 'rq', ...m }); return; }
+  const r = RA.request(RD.r, m, RD.tracks, performance.now()); if (r) radioApply(r, S.myId);
+}
+// l'hôte change le poste et le dit à tous
+function radioApply(r, by) {
+  const song = r.id !== RD.r.id || r.t0 !== RD.r.t0;
+  RD.r = r;
+  if (song) radioSays(by);
+  if (H.embedded) H.send('all', { ...RA.toWire(r, performance.now()), by: RD.byId });
+  radio.step(r, performance.now()); radioUi.render();
+}
+function radioSays(by) {
+  RD.byId = by; RD.by = RD.r.id && by != null ? (H.embedded ? playerName(by) : 'toi') : '';
+  if (RD.r.id) hud.toast(`♪ <b>${esc(RA.titleOf(RD.r.id))}</b>${H.embedded && by != null ? ` · lancé par ${esc(RD.by)}` : ''}`, 4);
+}
+function radioTick() {
+  if (!S.alive) return;
+  const now = performance.now();
+  if (RD.vol != null) { const v = RD.vol; RD.vol = null; radioAsk({ vol: v }); }
+  if (S.role !== 'guest' && RD.r.id && radio.id === RD.r.id && radio.dur && RA.posOf(RD.r, now) > radio.dur + 0.4) radioApply(RA.play(RD.r, RA.nextOf(RD.tracks, RD.r.id) || RD.r.id, now), null); // morceau fini : le suivant
+  radio.step(RD.r, now); radioUi.render();
+}
+const radioTimer = setInterval(radioTick, 250); // pas dans la boucle d'image : la radio continue quand l'onglet est caché
+function showRadio() {
+  if (radioUi.open) { radioUi.close(); return; }
+  if (document.pointerLockElement) document.exitPointerLock();
+  S.keys.clear(); radioUi.show();
+}
+$('#btnRadio').addEventListener('click', (e) => { sfx.unlock(); sfx.play('ui'); showRadio(); e.currentTarget.blur(); });
 
 // ------------------------------------------------------------------ fenêtres
 function openPanel(html, cls) {
@@ -113,10 +179,49 @@ function showStats() { openPanel(statsHtml(S.wallet)); }
 function showBoard() { openPanel(boardHtml(sortedRows(), S.sort, S.myId)); }
 function showTeleport() { if (casino) openPanel(teleportHtml(casino.spots.filter((s) => s.tp !== false))); }
 
+// ------------------------------------------------------------------ l'ascenseur et le salon VIP
+// Un seul étage existe à la fois : les portes se ferment sur l'image, l'ancien étage est jeté, l'autre construit derrière elles.
+// Ceux qui restent en haut n'y perdent donc rien. Mises, places et roulette sont tenues par l'hôte pour les deux étages.
+const isVip = () => S.level === 'vip';
+function useLift() {
+  if (isVip()) return goLevel('hall');
+  if (S.wallet.vip) return goLevel('vip');
+  openPanel(vipHtml(S.wallet, VP.CARD, VP.VIP_MIN)); sfx.play('ui');
+}
+function buyCard() {
+  if (S.wallet.vip || !E.canBet(S.wallet, VP.CARD)) { sfx.play('deny'); return; }
+  E.buyVip(S.wallet, VP.CARD); S.disp = S.wallet.capital; save(); sfx.play('chime');
+  closePanel(); hud.toast('Ta carte VIP est prête. Bienvenue au salon.', 5); goLevel('vip');
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function goLevel(level) {
+  if (!casino || S.mode === 'lift' || level === S.level || S.wheelSpin) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  closeSlots(); closeRoulette(); closeTable(); hud.close(); if (radioUi.open) radioUi.close();
+  if (RLC.phase === 'bets' && RLC.bets.size) { RLC.bets.clear(); RLC.stack = []; } // des jetons posés à l'autre étage : repris
+  RLC.last = new Map(); S.mode = 'lift'; S.keys.clear(); S.near = null;
+  const el = $('#lift'); el.querySelector('b').textContent = level === 'vip' ? 'Salon VIP' : 'Grand casino'; el.dataset.to = level; el.classList.remove('open'); el.hidden = false;
+  sfx.play('ui'); void el.offsetWidth; el.classList.add('shut'); await pause(900);
+  if (!S.alive) return;
+  const t0 = performance.now();
+  try {
+    const old = casino; casino = null; old.dispose(); S.level = level; await pause(60); casino = build(level);
+    casino.setBloom(S.bloom); if (S.q) casino.setQuality(S.q); sfx.speakers = casino.speakers; // l'arrivée en jeu : derrière les portes
+    while (S.alive && casino && !casino.settled && performance.now() - t0 < 15000) await pause(80);
+    if (!S.alive) return;
+    casino.setRoulette({ phase: RLC.phase || 'bets', endsAt: RLC.endsAt, history: RLC.history, players: [...RLR.players.values()], result: RLC.phase === 'result' ? RLC.result : null });
+    if (RLC.phase === 'spin' && RLC.result != null) casino.rouletteSpin(RLC.result, Math.max(300, RLC.endsAt - Date.now()), () => sfx.play('ball', { vol: rlHear() }));
+    showSeats(); redrawBoard();
+  } catch (e) { console.error(e); hud.toast('L\'ascenseur est bloqué : recharge la page.', 10); }
+  FPS.t = 0; S.mode = 'walk'; S.dirty = true; sfx.play('chime');
+  el.classList.remove('shut'); el.classList.add('open'); await pause(1000); if (S.mode !== 'lift') el.hidden = true;
+}
+
 hud.panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   sfx.unlock(); sfx.play('ui');
   if (b.dataset.act === 'close') closePanel();
+  else if (b.dataset.act === 'vip') buyCard();
   else if (b.dataset.sort) { S.sort = b.dataset.sort; S.dirty = true; showBoard(); }
   else if (b.dataset.tp) {
     const s = casino.spots.find((x) => x.id === b.dataset.tp);
@@ -135,8 +240,11 @@ function interact(s) {
   if (!s) return;
   if (s.kind === 'board') return showBoard();
   if (s.kind === 'place') return;
+  if (s.kind === 'lift') return useLift();
+  if (isVip() && ['slots', 'roulette', 'blackjack', 'poker', 'cases'].includes(s.kind) && !E.isBroke(S.wallet) && S.wallet.capital < VP.VIP_MIN) { hud.toast(`Ici, on joue à partir de <b>${E.fmt(VP.VIP_MIN)}</b>. L'ascenseur te ramène au grand casino.`, 5); sfx.play('deny'); return; }
   if (s.kind === 'wheel') return spinBigWheel();
-  if (s.kind === 'bar') { hud.toast(BAR_LINES[Math.floor(Math.random() * BAR_LINES.length)], 4); sfx.play('coin'); return; }
+  if (s.kind === 'bar') { hud.toast(BAR_LINES[Math.floor(Math.random() * BAR_LINES.length)], 4); sfx.play('drink'); return; }
+  if (s.kind === 'cabaret') return openCabaret(s);
   if (!s.ready) { hud.toast(`<b>${s.title}</b> ouvre bientôt !`); sfx.play('deny'); return; }
   if (s.kind === 'slots') openSlots(s);
   if (s.kind === 'roulette') openRoulette();
@@ -151,7 +259,7 @@ function openSlots(s) {
   hud.close();
   S.mode = 'slots'; S.spotId = s.id; S.dirty = true;
   document.body.classList.add('seated');
-  casino && casino.sit(s.id);
+  casino && casino.sit(s.id); sfx.play('sit');
   takeSeat(s.id);
   const root = $('#game'); root.hidden = false;
   if (s.machine === 'mine') return openMine(s, root);
@@ -187,15 +295,15 @@ function openSlots(s) {
 
 // la grande borne « Ruée vers l'or » : le lancer entier (bonus compris) sort d'une graine tirée au hasard ;
 // le salon reçoit la mise et la graine, et rejoue exactement le même lancer sur l'écran de la borne
-const MINE_SFX = { win: 'win', big: 'big', feature: 'chime', peg: 'peg', land: 'coin', up: 'win', empty: 'tick', tease: 'tease', bigwin: 'bigwin', huff: 'huff' };
+const MINE_SFX = { win: 'win', big: 'big', feature: 'chime', peg: 'peg', land: 'land', up: 'up', empty: 'empty', tease: 'tease', bigwin: 'bigwin', huff: 'huff' };
 function openMine(s, root) {
   S.ui = mountMine(root, {
-    title: s.title, sfx, bet: S.lastMineBet,
+    title: s.title, sfx, bet: S.lastMineBet, bets: isVip() ? MI.VIP_BETS : MI.BETS,
     onBet: (b) => casino && casino.setMineBet(s.id, b),
     capital: () => S.wallet.capital,
     onClose: () => closeSlots(),
     onSpin: (bet) => {
-      if (!MI.BETS.includes(bet) || !E.canBet(S.wallet, bet)) return false;
+      if (!(isVip() ? MI.VIP_BETS : MI.BETS).includes(bet) || !E.canBet(S.wallet, bet)) return false;
       E.wager(S.wallet, bet, 'slots');
       const seed = randInt(0x100000000), res = MI.spin(bet, seeded(seed));
       // crédité tout de suite (rien ne se perd si la page se ferme pendant le bonus), montré à la fin de l'écran
@@ -221,7 +329,7 @@ function spinBigWheel() {
   if (!casino || casino.wheelBusy || S.wheelSpin) return;
   const now = Date.now();
   if (!E.canWheel(S.wallet, now)) { hud.toast(`La grande roue revient dans <b>${countdown(E.wheelReadyAt(S.wallet) - now)}</b>`, 3); sfx.play('deny'); return; }
-  const res = spinWheel(randInt);
+  const res = spinWheel(randInt), k = isVip() ? VP.WHEEL_K : 1; res.amount *= k;
   E.claimWheel(S.wallet, res.amount, now);
   S.disp = S.wallet.capital - res.amount; S.wheelSpin = true;
   save();
@@ -230,7 +338,7 @@ function spinBigWheel() {
   casino.spinWheelTo(res.index, () => {
     S.wheelSpin = false; S.disp = S.wallet.capital; S.dirty = true;
     hud.toast(`🎉 La grande roue t'offre <b>${E.fmt(res.amount)}</b> !`, 5);
-    sfx.play(res.amount >= 1000 ? 'big' : 'win');
+    sfx.play(res.amount >= 1000 * k ? 'big' : 'win');
     if (S.mode === 'panel' && hud.panel.querySelector('.broke')) closePanel();
   });
 }
@@ -240,7 +348,7 @@ function closeSlots() {
   S.ui.dispose(); S.ui = null;
   $('#game').hidden = true;
   document.body.classList.remove('seated');
-  casino && casino.stand();
+  casino && casino.stand(); sfx.play('stand');
   takeSeat(null);
   S.disp = S.wallet.capital;
   S.mode = 'walk'; S.spotId = null; S.dirty = true;
@@ -263,7 +371,8 @@ function takeSeat(id) {
 }
 function seatFor(pid, id) {
   for (const [k, v] of S.seats) if (v === pid) S.seats.delete(k);
-  if (id && casino && casino.seatIds().includes(id) && !S.seats.has(id)) S.seats.set(id, pid);
+  if (id && VP.isSeat(id) && !S.seats.has(id)) // l'hôte place aussi les joueurs de l'autre étage
+    S.seats.set(id, pid);
 }
 function broadcastSeats() {
   if (S.role !== 'host' || !H.embedded) return;
@@ -287,17 +396,21 @@ function showSeats() {
     closeTable(); hud.toast('Quelqu\'un s\'est assis à cette table juste avant toi.', 4);
   }
 }
-const validMine = (m) => casino && typeof m.m === 'string' && casino.machineIds().includes(m.m) && casino.machineKind(m.m) === 'mine'
-  && MI.BETS.includes(m.bet) && Number.isInteger(m.seed) && m.seed >= 0 && m.seed < 0x100000000;
+// un lancer peut venir de l'autre étage : l'hôte le vérifie et le fait suivre, seul l'étage concerné le montre
+const here = (id) => !!casino && VP.isVipId(id) === isVip();
+const validMine = (m) => VP.isMine(m.m)
+  && (VP.isVipId(m.m) ? MI.VIP_BETS : MI.BETS).includes(m.bet) && Number.isInteger(m.seed) && m.seed >= 0 && m.seed < 0x100000000;
 const validSpin = (m) => {
-  if (casino && casino.machineKind(m.m) === 'mine') return validMine(m);
-  const def = MACHINES.fruits;
-  return casino && typeof m.m === 'string' && casino.machineIds().includes(m.m) && validBet(def, m.lines, m.coin)
+  if (!VP.isMachine(m.m)) return false;
+  if (VP.isMine(m.m)) return validMine(m);
+  const def = VP.isVipId(m.m) ? MACHINES.prestige : MACHINES.fruits;
+  return validBet(def, m.lines, m.coin)
     && Array.isArray(m.stops) && m.stops.length === def.reels.length && m.stops.every((v, i) => Number.isInteger(v) && v >= 0 && v < def.reels[i].length);
 };
 function playRemoteSpin(m) {
-  if (casino.machineKind(m.m) === 'mine') { casino.spinMachine(m.m, MI.spin(m.bet, seeded(m.seed)), {}); return; }
-  const def = MACHINES.fruits, grid = gridAt(def, m.stops);
+  if (!here(m.m) || !casino.machineIds().includes(m.m)) return;
+  if (VP.isMine(m.m)) { casino.spinMachine(m.m, MI.spin(m.bet, seeded(m.seed)), {}); return; }
+  const def = isVip() ? MACHINES.prestige : MACHINES.fruits, grid = gridAt(def, m.stops);
   casino.spinMachine(m.m, { stops: m.stops, grid, ...evaluate(def, grid, m.lines, m.coin) }, {});
 }
 
@@ -307,6 +420,8 @@ function playRemoteSpin(m) {
 // est crédité tout de suite (rien ne se perd si la page se ferme), le solde affiché attendant l'arrêt de la bille.
 const RLR = { n: 0, phase: 'bets', endsAt: 0, result: null, history: [], players: new Map() }; // état mené par l'hôte
 const RLC = { n: -1, phase: '', endsAt: 0, result: null, history: [], bets: new Map(), stack: [], last: new Map(), staked: 0, back: 0, msg: '' };
+const rlChips = () => VP.scale(RL.CHIPS, isVip()), rlMax = () => RL.MAX_TABLE * (isVip() ? VP.K : 1); // une seule bille pour les deux étages, mais pas les mêmes jetons
+const rlHear = () => { if (S.mode === 'roulette') return 1; if (!casino) return 0; const s = casino.spots.find((q) => q.id === 'roulette'); return hear(s.x, s.z) * 0.7; };
 const isLeader = () => !H.embedded || S.role === 'host';
 const rlTotal = () => [...RLC.bets.values()].reduce((a, b) => a + b, 0);
 
@@ -349,8 +464,8 @@ function rlApply(st) {
   } else if (st.phase === 'spin' && Number.isInteger(st.result) && st.result >= 0 && st.result <= 36) {
     RLC.result = st.result;
     rlSettle();
-    casino && casino.rouletteSpin(st.result, RLC.endsAt - Date.now(), () => { if (S.mode === 'roulette') sfx.play('tick'); });
-    if (S.mode === 'roulette') sfx.play('lever');
+    casino && casino.rouletteSpin(st.result, RLC.endsAt - Date.now(), () => { sfx.play('ball', { vol: rlHear() }); });
+    sfx.play('roll', { vol: rlHear(), dur: (RLC.endsAt - Date.now()) / 1000 * 0.72 });
   } else if (st.phase === 'result') {
     if (prev === 'spin' || RLC.result == null) RLC.result = Number.isInteger(st.result) ? st.result : RLC.result;
     casino && casino.setRoulette({ result: RLC.result });
@@ -378,7 +493,7 @@ function rlReveal() {
   S.disp = S.wallet.capital; S.dirty = true;
   const net = RLC.back - RLC.staked;
   RLC.msg = RLC.back ? `Le ${RLC.result} ! Tu récupères <b>${E.fmt(RLC.back)}</b> (${net >= 0 ? '+' : '−'}${E.fmt(Math.abs(net))})` : `Le ${RLC.result} ${RL.colorOf(RLC.result)}… perdu.`;
-  if (S.mode === 'roulette') sfx.play(RLC.back >= RLC.staked * 10 ? 'big' : RLC.back ? 'win' : 'deny');
+  if (S.mode === 'roulette') sfx.play(RLC.back >= RLC.staked * 10 ? 'big' : RLC.back ? 'win' : 'lose');
   if (RLC.back >= RLC.staked * 10) hud.toast(`🎉 Roulette : <b>${E.fmt(RLC.back)}</b> !`, 4);
   rlTell({ t: 'rw', n: RLC.n, won: RLC.back });
   RLC.staked = 0;
@@ -392,8 +507,8 @@ function rlNote(pid, m) {
   if (m.n !== RLR.n) return;
   const p = H.embedded ? H.players.find((q) => q.id === pid) : null;
   const e = RLR.players.get(pid) || { name: p ? p.name : 'Toi', color: p && /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#ffd34d', total: 0, won: null };
-  if (m.t === 'rb') e.total = Math.max(0, Math.min(RL.MAX_TABLE, m.total | 0));
-  if (m.t === 'rw') e.won = Math.max(0, Math.min(RL.MAX_TABLE * 36, m.won | 0));
+  if (m.t === 'rb') e.total = Math.max(0, Math.min(RL.MAX_TABLE * VP.K, m.total | 0));
+  if (m.t === 'rw') e.won = Math.max(0, Math.min(RL.MAX_TABLE * VP.K * 36, m.won | 0));
   RLR.players.set(pid, e);
   const st = rlState();
   if (H.embedded) H.send('all', { t: 'rlp', n: RLR.n, players: st.players });
@@ -404,27 +519,27 @@ function rlNote(pid, m) {
 function rlBet(key, chip) {
   if (!key) return rlRender();
   if (RLC.phase !== 'bets' || RLC.endsAt - Date.now() < 300) { sfx.play('deny'); RLC.msg = 'Les jeux sont faits : attends la prochaine manche.'; return rlRender(); }
-  if (!RL.betNums(key) || !RL.CHIPS.includes(chip)) return;
+  if (!RL.betNums(key) || !rlChips().includes(chip)) return;
   const total = rlTotal() + chip;
   if (total > S.wallet.capital) { sfx.play('deny'); RLC.msg = 'Pas assez pour ce jeton.'; return rlRender(); }
-  if (total > RL.MAX_TABLE) { sfx.play('deny'); RLC.msg = `Pas plus de ${E.fmt(RL.MAX_TABLE)} de mises par manche.`; return rlRender(); }
+  if (total > rlMax()) { sfx.play('deny'); RLC.msg = `Pas plus de ${E.fmt(rlMax())} de mises par manche.`; return rlRender(); }
   RLC.bets.set(key, (RLC.bets.get(key) || 0) + chip); RLC.stack.push([key, chip]);
   RLC.msg = `${RL.labelOf(key)} : ${E.fmt(RLC.bets.get(key))} (paie ${RL.payoutOf(key)} pour 1)`;
-  sfx.play('coin'); rlRender();
+  sfx.play('chip'); rlRender();
 }
 function rlUndo() {
   if (RLC.phase !== 'bets' || !RLC.stack.length) return;
   const [k, c] = RLC.stack.pop(), v = RLC.bets.get(k) - c;
   if (v > 0) RLC.bets.set(k, v); else RLC.bets.delete(k);
-  sfx.play('ui'); RLC.msg = 'Dernier jeton repris.'; rlRender();
+  sfx.play('chip'); RLC.msg = 'Dernier jeton repris.'; rlRender();
 }
-function rlClear() { if (RLC.phase !== 'bets') return; RLC.bets.clear(); RLC.stack = []; sfx.play('ui'); RLC.msg = 'Tapis vidé.'; rlRender(); }
+function rlClear() { if (RLC.phase !== 'bets') return; RLC.bets.clear(); RLC.stack = []; sfx.play('rake'); RLC.msg = 'Tapis vidé.'; rlRender(); }
 function rlRepeat() {
   if (RLC.phase !== 'bets' || !RLC.last.size) return;
   const sum = [...RLC.last.values()].reduce((a, b) => a + b, 0);
   if (sum > S.wallet.capital) { sfx.play('deny'); RLC.msg = 'Pas assez pour rejouer la même mise.'; return rlRender(); }
   RLC.bets = new Map(RLC.last); RLC.stack = [...RLC.last].map(([k, v]) => [k, v]);
-  sfx.play('coin'); RLC.msg = 'Mêmes mises qu\'à la manche d\'avant.'; rlRender();
+  sfx.play('chips'); RLC.msg = 'Mêmes mises qu\'à la manche d\'avant.'; rlRender();
 }
 function rlRender() {
   if (!S.rlui) return;
@@ -437,9 +552,9 @@ function openRoulette() {
   S.mode = 'roulette'; S.dirty = true;
   document.body.classList.add('seated');
   // une place au milieu des gradins, face au grand écran
-  if (casino) { const s = casino.spots.find((x) => x.id === 'roulette'); casino.sitAt(s.pose, s.stand); }
+  if (casino) { const s = casino.spots.find((x) => x.id === 'roulette'); casino.sitAt(s.pose, s.stand); sfx.play('sit'); }
   const root = $('#game'); root.hidden = false;
-  S.rlui = mountRoulette(root, { sfx, onBet: rlBet, onUndo: rlUndo, onClear: rlClear, onRepeat: rlRepeat, onClose: () => closeRoulette() });
+  S.rlui = mountRoulette(root, { sfx, chips: rlChips(), onBet: rlBet, onUndo: rlUndo, onClear: rlClear, onRepeat: rlRepeat, onClose: () => closeRoulette() });
   if (!RLC.msg) RLC.msg = 'Clique sur le tapis pour miser.';
   rlRender();
 }
@@ -448,15 +563,32 @@ function closeRoulette() {
   S.rlui.dispose(); S.rlui = null;
   $('#game').hidden = true;
   document.body.classList.remove('seated');
-  casino && casino.stand();
+  casino && casino.stand(); sfx.play('stand');
   S.mode = 'walk'; S.dirty = true;
   if (RLC.bets.size && RLC.phase === 'bets') hud.toast('Tes mises restent sur le tapis pour cette manche.', 3);
+}
+
+// le cabaret : un fauteuil au premier rang, que chacun peut prendre chez soi (rien ne passe par le réseau)
+function openCabaret(s) {
+  if (!casino) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  hud.close(); closeSlots(); closeRoulette();
+  S.mode = 'table'; S.tableId = null; S.dirty = true;
+  document.body.classList.add('seated');
+  casino.sitAt(s.pose, s.stand); sfx.play('sit');
+  const root = $('#game'); root.hidden = false;
+  const cost = isVip() ? VP.TIP : 100;
+  S.tbl = playCabaret({
+    root, sfx, ...(isVip() ? { show: DEFILE } : {}), can: () => E.canBet(S.wallet, cost),
+    tip: () => { E.wager(S.wallet, cost, isVip() ? 'defile' : 'cabaret'); S.disp -= cost; S.dirty = true; save(); },
+    cheer: (tip) => casino.cheer(tip), onClose: () => closeTable(),
+  });
 }
 
 // ------------------------------------------------------------------ tables de cartes et caisses
 // Blackjack et Hold'em : une place par table, les cartes posées sur le tapis 3D partent au salon (message `tv`, relayé
 // par l'hôte si l'envoyeur est bien assis à cette table). Caisses : un gros lot (rouge ou or) est annoncé à tous (`drop`).
-const PLAY = { blackjack: playBlackjack, poker: playHoldem, cases: playCases };
+const PLAY = { blackjack: playBlackjack, poker: playHoldem, cases: playCases, cabaret: playCabaret };
 let tablePend = 0; // gains déjà crédités mais pas encore montrés (cartes ou carrousel en cours)
 function openTable(s) {
   if (!casino) return;
@@ -467,11 +599,12 @@ function openTable(s) {
   hud.close(); closeSlots(); closeRoulette();
   S.mode = 'table'; S.tableId = s.id; S.dirty = true;
   document.body.classList.add('seated');
-  casino.sitAt(s.pose, s.stand);
+  casino.sitAt(s.pose, s.stand); if (s.kind !== 'cases') sfx.play('sit');
   takeSeat(s.id);
   const root = $('#game'); root.hidden = false;
   const id = s.id;
-  S.tbl = PLAY[id]({
+  S.tbl = PLAY[s.kind]({
+    vip: isVip(), chips: (list) => VP.scale(list, isVip()),
     root, sfx, hud, randInt, fmt: E.fmt, chip: S.lastChip, caseId: S.lastCase,
     bank: {
       can: (a) => E.canBet(S.wallet, a),
@@ -492,12 +625,12 @@ function closeTable() {
   if (tablePend) { S.disp += tablePend; tablePend = 0; }
   $('#game').hidden = true;
   document.body.classList.remove('seated');
-  casino && casino.stand();
+  casino && casino.stand(); sfx.play('stand');
   takeSeat(null);
   S.mode = 'walk'; S.tableId = null; S.dirty = true;
 }
 const TV_SLOT = /^(d\d{1,2}|p[01](\.\d{1,2})?|c[0-4])$/;
-const validTv = (m) => (m.m === 'blackjack' || m.m === 'poker') && Array.isArray(m.evs) && m.evs.length <= 24 && m.evs.every((e) => e && (
+const validTv = (m) => VP.isTable(m.m) && Array.isArray(m.evs) && m.evs.length <= 24 && m.evs.every((e) => e && (
   e.k === 'clear' || e.k === 'split' || (e.k === 'bet' && Number.isInteger(e.a) && e.a >= 0 && e.a < 1e7)
   || ((e.k === 'card' || e.k === 'flip') && typeof e.s === 'string' && TV_SLOT.test(e.s) && (e.c === 'XX' || isCard(e.c)))));
 function dropToast(pid, m) {
@@ -537,6 +670,7 @@ function publish() {
     H.send('all', { t: 'board', rows: [...S.rows.values()] });
     H.send('all', { t: 'seats', s: [...S.seats] });
     H.send('all', rlState()); // un joueur qui arrive voit la manche en cours
+    H.send('all', { ...RA.toWire(RD.r, performance.now()), by: RD.byId }); // et entend la radio là où elle en est
   }
   redrawBoard();
 }
@@ -553,6 +687,18 @@ function onMsg(from, m) {
       playRemoteSpin(m);
       H.send('all', { t: 'sp', m: m.m, stops: m.stops, lines: m.lines, coin: m.coin, bet: m.bet, seed: m.seed, from });
     } else if (m.from !== S.myId && validSpin(m)) playRemoteSpin(m);
+    return;
+  }
+  if (m.t === 'radio' && S.role === 'guest') {
+    const old = RD.r; RD.r = RA.fromWire(old, m, performance.now());
+    if (RD.r.id !== old.id || RD.r.t0 - old.t0 > 1000) radioSays(Number.isInteger(m.by) ? m.by : null);
+    radioUi.render(); return;
+  }
+  if (m.t === 'rq' && S.role === 'host' && H.players.some((q) => q.id === from)) {
+    const now = performance.now(), song = m.vol === undefined;
+    if (song && now - (RD.last.get(from) || -1e9) < 700) return; // pas de rafale de changements
+    const r = RA.request(RD.r, m, RD.tracks, now);
+    if (r) { if (song) RD.last.set(from, now); radioApply(r, song ? from : RD.byId); }
     return;
   }
   if (m.t === 'rl' && S.role === 'guest') { rlApply(m); return; }
@@ -588,13 +734,21 @@ function onMsg(from, m) {
 }
 
 // ------------------------------------------------------------------ commandes
-const canvas = casino ? casino.canvas : document.body;
+const stage = $('#stage'); // et non l'image elle-même : elle change avec l'étage
+const locked = () => !!casino && document.pointerLockElement === casino.canvas;
 addEventListener('keydown', (e) => {
   sfx.unlock();
   if (DDVolume.isOpen()) return;
+  if (radioUi.open) {
+    if (e.code === 'Escape' || e.code === 'KeyR') { e.preventDefault(); radioUi.close(); } else if (e.code === 'KeyM') DDVolume.toggle();
+    return;
+  }
+  if (e.code === 'KeyR' && S.mode !== 'roulette' && S.mode !== 'panel' && S.mode !== 'lift') { e.preventDefault(); showRadio(); return; } // à la roulette, R mise sur rouge : on passe par le bouton
+  if (S.mode === 'lift') { e.preventDefault(); return; }
   if (S.mode === 'table') {
     if (e.code === 'Escape') { e.preventDefault(); closeTable(); return; }
     if (S.tbl && S.tbl.key(e.code)) e.preventDefault();
+    else if (e.code === 'KeyM') DDVolume.toggle();
     return;
   }
   if (S.mode === 'roulette') {
@@ -622,18 +776,19 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => S.keys.delete(e.code));
 addEventListener('blur', () => S.keys.clear());
 
-canvas.addEventListener('click', () => {
+stage.addEventListener('click', () => {
   sfx.unlock();
+  if (radioUi.open) { radioUi.close(); return; }
   if (S.mode !== 'walk' || S.touchUsed) return;
-  if (document.pointerLockElement === canvas || S.kb) { if (S.near) interact(S.near); return; }
-  try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* pas de verrou (iframe sans droit) : on regarde au glisser */ }
+  if (locked() || S.kb) { if (S.near) interact(S.near); return; }
+  try { const r = casino.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* pas de verrou (iframe sans droit) : on regarde au glisser */ }
 });
 addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas) { S.look.dx += e.movementX * 0.0022; S.look.dy += e.movementY * 0.0022; }
+  if (locked()) { S.look.dx += e.movementX * 0.0022; S.look.dy += e.movementY * 0.0022; }
 });
 
 // tactile : moitié gauche = se déplacer, moitié droite = regarder
-canvas.addEventListener('pointerdown', (e) => {
+stage.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'touch' || S.mode !== 'walk') return;
   S.touchUsed = true; sfx.unlock();
   const left = e.clientX < innerWidth / 2;
@@ -669,24 +824,56 @@ function frame(now) {
     S.look.dx += ((k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0)) * TURN * dt;
     S.look.dy += ((k.has('ArrowDown') ? 1 : 0) - (k.has('ArrowUp') ? 1 : 0)) * TILT * dt;
   }
+  const x0 = casino && casino.pos.x, z0 = casino && casino.pos.z;
+  if (casino) casino.setBeat(sfx.beat());
   if (casino) casino.step(dt, walking ? moveInput() : null, walking ? S.look : null);
+  if (casino) sfx.listen(casino.pos.x, casino.pos.z, casino.pos.yaw);
+  if (casino && walking) { // environ deux pas par seconde, trois en courant
+    const d = Math.hypot(casino.pos.x - x0, casino.pos.z - z0);
+    const run = d / Math.max(dt, 0.001) > 4.5;
+    S.stride = d ? S.stride + d : 1.1; // le premier pas vient vite
+    if (S.stride > (run ? 2.1 : 1.7)) { S.stride = 0; sfx.footstep(casino.ground(casino.pos.x, casino.pos.z), run); }
+  }
   S.look.dx = S.look.dy = 0;
   S.near = walking && casino ? casino.nearest() : null;
   hud.hint(S.near ? `<kbd>E</kbd> ${hintOf(S.near)}` : '');
+  watchFps(now);
   slow += dt;
   if (slow >= 0.25) { slow = 0; tick(); }
+}
+// l'image s'allège toute seule si le PC ne suit pas (moins de 24 images par seconde pendant 3 s), sans jamais remonter
+const FPS = { t: 0, n: 0, bad: 0 };
+function watchFps(now) {
+  if (!casino || !casino.settled || document.hidden || now - FPS.t > 3000) { FPS.t = now; FPS.n = FPS.bad = 0; return; } // chargement, onglet caché ou longue pause : on repart
+  FPS.n++;
+  if (now - FPS.t < 1000) return;
+  const fps = FPS.n * 1000 / (now - FPS.t);
+  FPS.t = now; FPS.n = 0; FPS.bad = fps < 24 ? FPS.bad + 1 : 0;
+  if (FPS.bad < 3 || S.q >= 3 || S.qSet) return;
+  FPS.bad = 0; casino.setQuality(++S.q);
+  if (S.q === 1) hud.toast('Affichage allégé pour que le jeu reste fluide sur ton PC.', 4);
 }
 function hintOf(s) {
   if (s.kind === 'board') return 'Voir le classement';
   if (s.kind === 'cases') return 'Ouvrir des caisses';
   if (s.kind === 'roulette') return `S'asseoir à la roulette · ${RLC.phase === 'bets' ? `mises encore ${Math.max(0, Math.ceil((RLC.endsAt - Date.now()) / 1000))} s` : 'la bille tourne'}`;
   if (s.kind === 'bar') return 'Commander au bar';
+  if (s.kind === 'lift') return isVip() ? 'Ascenseur · remonter au grand casino' : S.wallet.vip ? 'Ascenseur · descendre au salon VIP' : `Salon VIP · carte à ${E.fmt(VP.CARD)}`;
+  if (s.kind === 'cabaret' && isVip()) return 'S\'asseoir au premier rang · Défilé Maison Arcadia';
+  if (s.kind === 'cabaret') return 'S\'asseoir devant la revue · Cabaret Le Velours';
   if (s.kind === 'wheel') return S.wheelSpin ? 'La roue tourne…' : E.canWheel(S.wallet) ? 'Tourner la grande roue' : `Grande roue dans ${countdown(E.wheelReadyAt(S.wallet) - Date.now())}`;
   return s.ready ? `Jouer · ${s.title}` : `${s.title} · bientôt`;
 }
 function tick() {
   const now = Date.now();
   rlLead(now);
+  if (casino) {
+    // ce que la barre du jeu recouvre, pour recadrer l'image au-dessus ; et ce qu'on entend d'ici
+    const bar = $('#game').hidden ? null : $('#game').querySelector('.slot-bar, .rl-bar');
+    casino.setInset(bar ? Math.max(0, innerHeight - bar.getBoundingClientRect().top + 6) : 0);
+    const near = (x, z, r) => Math.max(0, 1 - Math.hypot(casino.pos.x - x, casino.pos.z - z) / r);
+    sfx.place(near(casino.near.bar.x, casino.near.bar.z, 16), Math.max(...casino.near.slots.map(([x, z]) => near(x, z, 9))), casino.near.stage ? near(casino.near.stage.x, casino.near.stage.z + Math.max(-(casino.near.stage.half || 0), Math.min(casino.near.stage.half || 0, casino.pos.z - casino.near.stage.z)), 13) : 0);
+  }
   if (S.rlui && RLC.phase === 'bets') rlRender();
   // minuit passé pendant qu'on joue : le bonus tombe tout seul
   const got = E.claimDaily(S.wallet, now);
@@ -710,7 +897,7 @@ function exit() {
 function teardown() {
   if (!S.alive) return;
   S.alive = false;
-  cancelAnimationFrame(raf);
+  cancelAnimationFrame(raf); clearInterval(radioTimer); radio.dispose();
   closeSlots();
   casino && casino.dispose();
   sfx.dispose();
@@ -730,7 +917,7 @@ function boot(info) {
     });
     H.signalReady();
   }
-  if (QS.has('debug')) window.__casino = { S, E, casino, hud, RLR, RLC }; // RLR.endsAt = 0 : passer à la phase suivante
+  if (QS.has('debug')) window.__casino = { S, E, get casino() { return casino; }, goLevel, hud, RLR, RLC, RD, radio, sfx }; // RLR.endsAt = 0 : passer à la phase suivante
   if (E.isBroke(S.wallet)) showBroke(); else openPanel(welcomeHtml(claimed, S.wallet, S.kb));
   if (claimed) sfx.play('chime');
   tick();

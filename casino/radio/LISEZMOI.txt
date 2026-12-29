@@ -1,0 +1,16 @@
+RADIO DU CASINO : METS TES MUSIQUES ICI
+=======================================
+
+1. Copie tes fichiers .mp3 dans ce dossier (casino/radio). Le nom du fichier est le titre affiché :
+   « Miles Davis - So What.mp3 » donne « Miles Davis - So What ». (.m4a, .ogg et .wav marchent aussi.)
+
+2. Dans le casino, touche R (ou le bouton radio en haut à droite) : choisis un morceau, règle le volume.
+   Tout le salon entend le même morceau, au même moment. À la fin, le suivant de la liste démarre.
+
+3. Sur ton PC (adresse localhost), les fichiers apparaissent tout de suite : recharge la page.
+   En ligne, les autres joueurs ne les ont que s'ils sont publiés avec le site. Avant de publier :
+       node tools/casino-radio.mjs
+   (il écrit liste.json, la liste que lit le site en ligne ; ne pas la modifier à la main)
+
+À savoir : ce qui est publié ici est téléchargeable par n'importe qui. N'y mets que des musiques que tu as
+le droit de diffuser (les tiennes, ou libres de droits), et vise moins de 8 Mo par morceau.

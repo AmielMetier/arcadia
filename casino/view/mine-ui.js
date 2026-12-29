@@ -1,11 +1,11 @@
 // Arcadia Casino : la barre de la borne « Huff N' More Puff » (tout le jeu, bonus compris, se joue sur l'écran de la borne).
 // Une mise par lancer, la table des gains et les règles des bonus à la demande.
-import { BETS, PAYS, JACKPOTS, JP_NAME } from '../engine/games/mine.js';
+import { BETS as HALL_BETS, PAYS, JACKPOTS, JP_NAME } from '../engine/games/mine.js';
 import { fmt } from '../engine/economy.js';
 
-const NAMES = { wild: 'Grand Loup (WILD)', mineur: 'Cochon bâtisseur', chariot: 'Cochon notable', lanterne: 'Caisse à outils', dynamite: 'Mètre ruban', A: 'As', K: 'Roi', Q: 'Dame', J: 'Valet' };
+const NAMES = { wild: 'Grand Loup (WILD)', mineur: 'Cochon bâtisseur', chariot: 'Cochon notable', lanterne: 'Caisse à outils', dynamite: 'Mètre ruban', A: 'A', K: 'K', Q: 'Q', J: 'J' };
 
-export function mountMine(root, { title, sfx, capital, onSpin, onClose, onBet, bet: bet0 }) {
+export function mountMine(root, { title, sfx, capital, onSpin, onClose, onBet, bet: bet0, bets: BETS = HALL_BETS }) {
   let bet = BETS.includes(bet0) ? bet0 : BETS[2], busy = false, auto = false, autoTimer = 0, onSpinEnd = null;
   const rows = Object.keys(NAMES).map((k) => `<tr><td>${NAMES[k]}</td>${PAYS[k].map((x) => `<td>× ${x}</td>`).join('')}</tr>`).join('');
   root.innerHTML = `
