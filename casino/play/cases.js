@@ -3,6 +3,7 @@
 // Le prix est débité et le lot crédité tout de suite ; le solde affiché attend l'arrêt du carrousel.
 // Chaque caisse affiche la chance de chaque lot et son taux de retour.
 import * as CA from '../engine/games/cases.js';
+import { solde, outils, rond } from '../view/barre.js';
 
 const WIN_AT = 52, STRIP = 60, DUR = 5600;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,10 +17,12 @@ export function playCases(ctx) {
 
   root.innerHTML = `
   <div class="slot-bar cs-bar">
-    <div class="sb-head"><b>Caisses</b><span class="slot-msg" aria-live="polite"></span><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
-    <div class="cs-tabs">${ids.map((id, i) => `<button data-case="${id}" style="--rc:${CA.CASES[id].color}"><b>${esc(CA.CASES[id].name)}</b><small>${ctx.fmt(CA.CASES[id].price)} · touche ${i + 1}</small></button>`).join('')}</div>
+    <p class="slot-msg" aria-live="polite"></p>
+    <div class="cs-tabs">${ids.map((id, i) => `<button data-case="${id}" style="--rc:${CA.CASES[id].color}"><b>${esc(CA.CASES[id].name)}</b><small>${ctx.fmt(CA.CASES[id].price)}</small><kbd>${i + 1}</kbd></button>`).join('')}</div>
     <div class="cs-window"><div class="cs-strip"></div><i class="cs-mark"></i></div>
-    <div class="cs-foot"><div class="cs-odds"></div><button class="spin" data-open>OUVRIR<small>Espace</small></button></div>
+    <div class="cs-odds" hidden></div>
+    <div class="cs-foot"><div class="b-left">${outils('Les chances de chaque lot')}${solde()}</div>
+      <div class="b-right">${rond({ attr: 'data-open', tone: 'go', icon: 'play', label: 'Ouvrir', hint: 'Espace', cls: 'gros' })}</div></div>
   </div>`;
   const $ = (s) => root.querySelector(s);
   const strip = $('.cs-strip'), msg = $('.slot-msg');
@@ -28,15 +31,15 @@ export function playCases(ctx) {
     const c = CA.CASES[current];
     for (const b of root.querySelectorAll('[data-case]')) { b.setAttribute('aria-pressed', b.dataset.case === current); b.disabled = busy; }
     $('[data-open]').disabled = busy || !ctx.bank.can(c.price);
-    $('[data-open]').firstChild.textContent = `OUVRIR · ${ctx.fmt(c.price)}`;
     $('.cs-odds').innerHTML = `<table>${c.items.map((it) => `<tr style="--rc:${CA.RARITY[it.rarity].color}"><td><i></i>${it.icon} ${esc(it.name)}</td><td>${ctx.fmt(it.value)}</td><td>${pct(CA.chance(c, it))} %</td></tr>`).join('')}</table>`
       + `<p>Taux de retour : <b>${pct(CA.rtp(c))} %</b> · ${CA.RARITY.or.name} et ${CA.RARITY.rouge.name} : annoncés à tout le salon</p>`;
   }
   // bande au repos : quelques lots de la caisse, pour qu'on voie ce qu'elle contient
   function idle() {
     const c = CA.CASES[current];
-    strip.style.transform = 'translateX(0)';
     strip.innerHTML = Array.from({ length: 12 }, (_, i) => itemHtml(c.items[(i * 5) % c.items.length])).join('');
+    const win = strip.parentNode.clientWidth, near = [...strip.children].map((e) => e.offsetLeft + e.offsetWidth / 2 - win / 2).filter((d) => d >= 0);
+    strip.style.transform = `translateX(${-(near.length ? Math.min(...near) : 0)}px)`; // un lot pile sous le repère
   }
   // lot au hasard pour décorer la bande (le vrai tirage est déjà fait)
   const filler = (c) => { let x = Math.random() * c.items.reduce((a, it) => a + it.weight, 0); for (const it of c.items) { x -= it.weight; if (x < 0) return it; } return c.items[0]; };
@@ -72,19 +75,21 @@ export function playCases(ctx) {
       ctx.bank.show();
       const r = CA.RARITY[it.rarity], net = it.value - c.price;
       msg.innerHTML = `<span style="color:${r.color}">${r.name}</span> : ${it.icon} <b>${esc(it.name)}</b>, ${ctx.fmt(it.value)} (${net >= 0 ? '+' : '−'}${ctx.fmt(Math.abs(net))})`;
-      ctx.sfx.play(it.rarity === 'or' || it.rarity === 'rouge' ? 'big' : net > 0 ? 'win' : 'coin');
+      ctx.sfx.play(it.rarity === 'or' || it.rarity === 'rouge' ? 'big' : net > 0 ? 'win' : 'perdu');
+      ctx.gain(net);
       if (it.rarity === 'or' || it.rarity === 'rouge') ctx.announce(c, it);
       paint();
     };
     raf = requestAnimationFrame(frame);
   }
 
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => { // un seul à la fois : celui du jeu d'avant ne doit plus répondre
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.case && !busy) { current = b.dataset.case; ctx.sfx.play('ui'); paint(); idle(); }
     else if (b.hasAttribute('data-open')) openCase();
+    else if (b.hasAttribute('data-help')) { $('.cs-odds').hidden = !$('.cs-odds').hidden; ctx.sfx.play('ui'); }
     else if (b.hasAttribute('data-close')) ctx.onClose();
-  });
+  };
   paint(); idle();
   msg.textContent = 'Choisis une caisse et ouvre-la.';
   return {

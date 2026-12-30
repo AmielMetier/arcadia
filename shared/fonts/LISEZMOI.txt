@@ -4,12 +4,14 @@ Sous-ensembles latins pris dans les paquets npm @fontsource/<nom>, tous sous lic
 (https://openfontlicense.org) sauf Special Elite (licence Apache 2.0). Mentions des auteurs :
 
   alegreya-sans    OFL        Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
+  bodoni-moda      OFL        Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)
   bowlby-one       OFL        Copyright 2011 Vernon Adams
   bungee           OFL        Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)
   chakra-petch     OFL        Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
   cinzel           OFL        Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
   creepster        OFL        Copyright 2011 Font Diner, Inc DBA Sideshow
   fredoka          OFL        Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+  jost             OFL        Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
   jetbrains-mono   OFL        Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
   kalam            OFL        Copyright 2014 Indian Type Foundry
   league-spartan   OFL        Copyright 2020 The League Spartan Project Authors (https://github.com/theleagueof/league-spartan)

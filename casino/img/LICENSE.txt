@@ -1,0 +1,4 @@
+  cartes.webp : jeu de cartes assemblé par tools/casino-cartes.mjs. Valets, dames et rois d'après « English pattern »
+      de Dmitry Fomin (Дмитрий Фомин), Wikimedia Commons, domaine public (CC0 1.0) :
+      https://commons.wikimedia.org/wiki/File:English_pattern_jack_of_spades.svg et les onze autres figures.
+      Enseignes, points, as et dos dessinés pour le jeu ; lettres en Jost (voir shared/fonts/LISEZMOI.txt).

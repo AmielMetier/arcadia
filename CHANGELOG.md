@@ -1,5 +1,25 @@
 # Journal des versions — Arcadia
 
+## 5.197 — 30 décembre 2026
+- **Arcadia Casino** — les gens de la salle parlent : 43 personnages, chacun avec son prénom, sa voix et ses phrases.
+  - Approche-toi de quelqu'un et appuie sur E pour lui parler : il se tourne vers toi et te répond
+  - Les voisins discutent entre eux, les clients réagissent à leurs gains, le barman te sert en causant
+  - Les croupiers annoncent ton total au blackjack et le numéro à la roulette
+  - Voix et sous-titres se coupent dans les réglages
+- **Arcadia Casino** — du monde en plus : une hôtesse et un agent de sécurité à l'entrée, une serveuse dans les allées, des curieux devant la grande roue et le classement.
+- **Arcadia Casino** — au blackjack et au Hold'em, on joue avec de vraies cartes sur la table : grandes, lisibles, avec leurs figures.
+  - Le total de chaque main s'affiche à côté des cartes, et les jetons gagnés ou perdus glissent sur le tapis
+  - Tapis imprimés, comme dans un vrai casino
+- **Arcadia Casino** — tous les sons sont refaits : vraies cartes, vrais jetons, bille de roulette, brouhaha de la salle.
+  - Plus de grésillements ni de claquement dans l'ambiance, et perdre ne déclenche plus le bruit d'erreur
+  - Les sons d'une machine s'arrêtent quand tu te lèves
+- **Arcadia Casino** — se lever en pleine donne ne laisse plus la partie continuer sans toi.
+- **Arcadia Casino** — se rasseoir à un jeu ne peut plus faire payer deux fois la même mise.
+- **Arcadia Casino** — tout ce qui s'affiche à l'écran est refait, dans l'esprit des casinos en ligne.
+  - En bas, une seule barre : ton solde et ta mise à gauche, le jeu au milieu, le gros bouton à droite
+  - Des boutons ronds de couleur : vert pour jouer, rouge pour s'arrêter, or pour doubler, bleu pour séparer ; seuls les coups possibles s'affichent
+  - On mise avec de vrais jetons, et le gain reste affiché aux machines
+
 ## 5.196 — 29 décembre 2026
 - **Arcadia Casino** — l'éclairage de la salle est refait, plus proche d'une vraie photo.
   - Les ombres et les flaques de lumière sont là dès l'entrée, sans attendre

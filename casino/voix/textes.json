@@ -1,0 +1,828 @@
+{
+ "gens": {
+  "edouard": {
+   "nom": "Édouard",
+   "role": "Croupier de blackjack",
+   "voix": "296_1028",
+   "l": {
+    "bonjour": "Bienvenue à ma table. Installez-vous, les cartes sont chaudes.",
+    "bonjour2": "Bonsoir ! Une place vous attend, juste là.",
+    "1": "Au blackjack, le plus dur, c'est de savoir s'arrêter. Et ça vaut aussi pour la soirée.",
+    "2": "Je tire jusqu'à dix-sept, et là, je reste. C'est la règle, je n'y peux rien.",
+    "3": "Ne séparez jamais les dix. Vraiment. Jamais.",
+    "mise": "Faites vos jeux.",
+    "mise2": "Vos mises, s'il vous plaît.",
+    "sabot": "Je bats un nouveau sabot.",
+    "bj": "Blackjack ! Félicitations.",
+    "saute": "Au-dessus de vingt et un. C'est perdu, désolé.",
+    "as": "La banque montre un as. Une assurance ?",
+    "banquesaute": "La banque saute ! Tout le monde est payé.",
+    "gagne": "Vous gagnez. Bien joué.",
+    "gagne2": "C'est pour vous, bravo.",
+    "perd": "La banque l'emporte, cette fois.",
+    "perd2": "Pas de chance. On remet ça ?",
+    "egal": "Égalité. Vous reprenez votre mise.",
+    "double": "On double la mise. Une seule carte.",
+    "separe": "Je sépare les deux cartes.",
+    "n4": "Vous avez quatre.",
+    "n5": "Vous avez cinq.",
+    "n6": "Vous avez six.",
+    "n7": "Vous avez sept.",
+    "n8": "Vous avez huit.",
+    "n9": "Vous avez neuf.",
+    "n10": "Vous avez dix.",
+    "n11": "Cela nous fait onze.",
+    "n12": "Vous avez douze.",
+    "n13": "Vous avez treize.",
+    "n14": "Vous avez quatorze.",
+    "n15": "Vous avez quinze.",
+    "n16": "Vous avez seize.",
+    "n17": "Vous avez dix-sept.",
+    "n18": "Vous avez dix-huit.",
+    "n19": "Vous avez dix-neuf.",
+    "n20": "Cela nous fait vingt.",
+    "n21": "Vingt et un, parfait !"
+   }
+  },
+  "victoria": {
+   "nom": "Victoria",
+   "role": "Croupière de Hold'em",
+   "voix": "12080_11650",
+   "l": {
+    "bonjour": "Bonsoir ! Asseyez-vous, il reste une chaise.",
+    "bonjour2": "Ah, un nouveau visage. Bienvenue.",
+    "1": "Ici, pas la peine de bluffer. Je ne regarde que les cartes.",
+    "2": "Une paire de quatre, c'est tout ce qu'il me faut pour me qualifier.",
+    "3": "Le secret du poker ? La patience. Et un bon café.",
+    "mise": "Votre ante, s'il vous plaît.",
+    "flop": "Voici le flop. Vous suivez ?",
+    "suivre": "Très bien, on continue.",
+    "couche": "Vous vous couchez. C'est parfois le plus sage.",
+    "noqual": "La banque ne se qualifie pas.",
+    "gagne": "Vous battez la banque, bravo !",
+    "perd": "La banque gagne.",
+    "egal": "Égalité, on partage.",
+    "gros": "Oh ! Une main pareille, ça ne se voit pas tous les soirs !"
+   }
+  },
+  "marcel": {
+   "nom": "Marcel",
+   "role": "Croupier, table complète",
+   "voix": "4193_3103",
+   "l": {
+    "bonjour": "Désolé, la table est complète. Allez donc voir Édouard, juste à côté.",
+    "1": "Trente ans que je distribue des cartes. J'ai des poignets en acier.",
+    "2": "Regardez si vous voulez, mais pas de conseils aux joueurs, hein.",
+    "3": "Raymond croit qu'il a un système. Il a surtout un trou dans la poche.",
+    "4": "Carte ? Carte ? Allez, on se décide."
+   }
+  },
+  "anselme": {
+   "nom": "Anselme",
+   "role": "Croupier de roulette",
+   "voix": "2114_1656",
+   "l": {
+    "bonjour": "Prenez place dans les gradins, la bille n'attend pas.",
+    "1": "La bille n'a pas de mémoire. Les joueurs, eux, en ont trop.",
+    "2": "Trente-sept cases, et chacun est sûr de connaître la bonne.",
+    "3": "Un plein, ça paie trente-cinq fois la mise. Mais il faut le trouver.",
+    "mises": "Faites vos jeux.",
+    "mises2": "Mesdames, messieurs, faites vos jeux.",
+    "rien": "Les jeux sont faits. Rien ne va plus.",
+    "rien2": "Rien ne va plus !",
+    "r0": "Le zéro !",
+    "r1": "Le un, rouge, impair et manque.",
+    "r2": "Le deux, noir, pair et manque.",
+    "r3": "Le trois, rouge, impair et manque.",
+    "r4": "Le quatre, noir, pair et manque.",
+    "r5": "Le cinq, rouge, impair et manque.",
+    "r6": "Le six, noir, pair et manque.",
+    "r7": "Le sept, rouge, impair et manque.",
+    "r8": "Le huit, noir, pair et manque.",
+    "r9": "Le neuf, rouge, impair et manque.",
+    "r10": "Le dix, noir, pair et manque.",
+    "r11": "Le onze, noir, impair et manque.",
+    "r12": "Le douze, rouge, pair et manque.",
+    "r13": "Le treize, noir, impair et manque.",
+    "r14": "Le quatorze, rouge, pair et manque.",
+    "r15": "Le quinze, noir, impair et manque.",
+    "r16": "Le seize, rouge, pair et manque.",
+    "r17": "Le dix-sept, noir, impair et manque.",
+    "r18": "Le dix-huit, rouge, pair et manque.",
+    "r19": "Le dix-neuf, rouge, impair et passe.",
+    "r20": "Le vingt, noir, pair et passe.",
+    "r21": "Le vingt-et-un, rouge, impair et passe.",
+    "r22": "Le vingt-deux, noir, pair et passe.",
+    "r23": "Le vingt-trois, rouge, impair et passe.",
+    "r24": "Le vingt-quatre, noir, pair et passe.",
+    "r25": "Le vingt-cinq, rouge, impair et passe.",
+    "r26": "Le vingt-six, noir, pair et passe.",
+    "r27": "Le vingt-sept, rouge, impair et passe.",
+    "r28": "Le vingt-huit, noir, pair et passe.",
+    "r29": "Le vingt-neuf, noir, impair et passe.",
+    "r30": "Le trente, rouge, pair et passe.",
+    "r31": "Le trente-et-un, noir, impair et passe.",
+    "r32": "Le trente-deux, rouge, pair et passe.",
+    "r33": "Le trente-trois, noir, impair et passe.",
+    "r34": "Le trente-quatre, rouge, pair et passe.",
+    "r35": "Le trente-cinq, noir, impair et passe.",
+    "r36": "Le trente-six, rouge, pair et passe."
+   }
+  },
+  "gaspard": {
+   "nom": "Gaspard",
+   "role": "Barman",
+   "voix": "4724_3731",
+   "l": {
+    "bonjour": "Salut ! Qu'est-ce que je te sers ?",
+    "b0": "Et voilà, un cocktail sans alcool. C'est la maison qui offre.",
+    "b1": "Un café bien serré, pour garder la tête froide.",
+    "b2": "Un diabolo menthe ! Le classique, on ne s'en lasse pas.",
+    "b3": "Une citronnade bien fraîche. Ici, on joue lucide.",
+    "1": "Tu sais ce que disent les gens au comptoir ? Qu'ils auraient dû s'arrêter plus tôt.",
+    "2": "Le meilleur siège de la maison, c'est celui-là. Il ne te coûte rien.",
+    "3": "Lucien est là tous les soirs. Il ne joue jamais. C'est le plus malin de tous."
+   }
+  },
+  "josiane": {
+   "nom": "Josiane",
+   "role": "Joueuse",
+   "voix": "3267_1902",
+   "l": {
+    "bonjour": "Chut ! Je compte.",
+    "1": "Ne me parlez pas de quinze. Je tombe toujours sur quinze.",
+    "2": "Mon mari croit que je suis au yoga.",
+    "3": "Encore une donne, et après je rentre. Promis.",
+    "gagne": "Ah ! Je le savais !",
+    "perd": "Oh non, pas encore…"
+   }
+  },
+  "raymond": {
+   "nom": "Raymond",
+   "role": "Joueur",
+   "voix": "7601_7727",
+   "l": {
+    "bonjour": "Bonsoir. Moi, j'ai une méthode.",
+    "1": "Tout est dans le regard. Marcel cligne de l'œil quand il a une bonne carte.",
+    "2": "Je suis presque revenu à zéro. C'est quasiment une victoire.",
+    "3": "La chance, ça se travaille, jeune personne.",
+    "gagne": "Et voilà le travail !",
+    "perd": "C'est la faute du sabot."
+   }
+  },
+  "sylvie": {
+   "nom": "Sylvie",
+   "role": "Joueuse",
+   "voix": "5476_3103",
+   "l": {
+    "bonjour": "Bonsoir ! Tu viens nous porter chance ?",
+    "1": "Entre Josiane qui compte et Raymond qui calcule, moi je m'amuse.",
+    "2": "J'ai gagné cinq euros hier. Je les ai perdus avant minuit.",
+    "3": "Tire toujours sur seize. Ou pas. Enfin, je ne sais plus.",
+    "gagne": "Oui ! Bien joué, la table !",
+    "perd": "Tant pis, on se refera."
+   }
+  },
+  "nadia": {
+   "nom": "Nadia",
+   "role": "Joueuse de blackjack",
+   "voix": "10179_11051",
+   "l": {
+    "bonjour": "Assieds-toi, il fait bon à cette table.",
+    "1": "Édouard a l'air sévère, mais il est adorable.",
+    "2": "Quand la banque montre un six, je ne bouge plus. Elle va sauter.",
+    "3": "J'aime bien le bruit des cartes. C'est reposant.",
+    "gagne": "Yes ! Merci Édouard !",
+    "perd": "Oh, sérieusement ?",
+    "bravo": "Bravo, bien joué !",
+    "dommage": "Aïe, pas de bol."
+   }
+  },
+  "karim": {
+   "nom": "Karim",
+   "role": "Joueur de blackjack",
+   "voix": "2216_1745",
+   "l": {
+    "bonjour": "Salut ! Prends la place du milieu, c'est la meilleure.",
+    "1": "Moi, je double sur onze. Toujours.",
+    "2": "Je me suis fixé une limite. Quand elle est passée, je vais au bar.",
+    "3": "T'as vu la grande roue ? Elle est gratuite, fonce.",
+    "gagne": "Allez, ça rentre !",
+    "perd": "Bon. On va dire que c'est l'échauffement.",
+    "bravo": "Joli coup !",
+    "dommage": "Ça va tourner, t'inquiète."
+   }
+  },
+  "bernard": {
+   "nom": "Bernard",
+   "role": "Joueur de Hold'em",
+   "voix": "1406_1028",
+   "l": {
+    "bonjour": "Bonsoir. Silence, je réfléchis.",
+    "1": "J'ai connu un type qui a touché une quinte flush royale. Il en parle encore.",
+    "2": "Se coucher, ce n'est pas perdre. C'est économiser.",
+    "3": "Victoria ne sourit jamais avant la rivière. Méfiance.",
+    "gagne": "Hé hé. Merci bien.",
+    "perd": "J'aurais dû me coucher.",
+    "bravo": "Bien vu, chapeau.",
+    "dommage": "Ça arrive aux meilleurs."
+   }
+  },
+  "chloe": {
+   "nom": "Chloé",
+   "role": "Joueuse de Hold'em",
+   "voix": "577_394",
+   "l": {
+    "bonjour": "Coucou ! C'est ma première fois au poker.",
+    "1": "Attends, une suite, c'est mieux qu'un brelan ? Ah bon.",
+    "2": "Je suis tout le temps. J'ai peur de rater quelque chose.",
+    "3": "Bernard m'a dit de me taire. Alors je chuchote.",
+    "gagne": "J'ai gagné ? J'ai gagné !",
+    "perd": "Oh… mais elles étaient belles, mes cartes.",
+    "bravo": "Waouh, trop fort !",
+    "dommage": "Oh non, dommage !"
+   }
+  },
+  "apolline": {
+   "nom": "Apolline",
+   "role": "Joueuse de roulette",
+   "voix": "10177_10625",
+   "l": {
+    "bonjour": "Bonsoir. Rouge ou noir, vous ?",
+    "1": "Je joue la date de naissance de mon chat. Le vingt-trois.",
+    "2": "Le zéro, c'est le numéro que tout le monde oublie.",
+    "3": "J'ai l'impression que le noir va sortir. J'ai toujours cette impression.",
+    "gagne": "Il est sorti ! Il est sorti !",
+    "perd": "À une case près !"
+   }
+  },
+  "hubert": {
+   "nom": "Hubert",
+   "role": "Joueur de roulette",
+   "voix": "5790_4893",
+   "l": {
+    "bonjour": "Mes respects. La roulette, c'est de la géométrie.",
+    "1": "Je note tous les numéros depuis mille neuf cent quatre-vingt-douze. Ça ne sert à rien, mais je note.",
+    "2": "Un cheval, un carré, un transversal… Quelle poésie.",
+    "3": "Anselme lance la bille comme un violoniste.",
+    "gagne": "Exactement comme prévu.",
+    "perd": "Une anomalie statistique, rien de plus."
+   }
+  },
+  "manon": {
+   "nom": "Manon",
+   "role": "Au bar",
+   "voix": "2154_2576",
+   "l": {
+    "bonjour": "Hey ! Tu bois quelque chose ?",
+    "1": "Gaspard fait la meilleure citronnade de la ville.",
+    "2": "Je suis venue pour la musique. Les machines, très peu pour moi.",
+    "3": "Il paraît que la grosse machine avec le loup a payé mille euros la semaine dernière."
+   }
+  },
+  "thierry": {
+   "nom": "Thierry",
+   "role": "Au bar",
+   "voix": "928_486",
+   "l": {
+    "bonjour": "Ah, bonsoir. Je fais une pause.",
+    "1": "Une pause de deux heures, oui. Ma carte de crédit me remercie.",
+    "2": "Tu veux un conseil ? Commence par la grande roue. Au moins, elle donne.",
+    "3": "J'ai failli gagner. Failli, c'est mon deuxième prénom."
+   }
+  },
+  "lucien": {
+   "nom": "Lucien",
+   "role": "Habitué du bar",
+   "voix": "4482_3103",
+   "l": {
+    "bonjour": "Bonsoir, bonsoir.",
+    "1": "Vingt ans que je viens. J'ai misé une fois. J'ai perdu dix francs.",
+    "2": "Moi, ce que j'aime, c'est regarder les gens espérer.",
+    "3": "Asseyez-vous. Le spectacle est gratuit."
+   }
+  },
+  "ginette": {
+   "nom": "Ginette",
+   "role": "Aux machines",
+   "voix": "1591_1028",
+   "l": {
+    "bonjour": "Touche pas à ma machine, elle va donner !",
+    "1": "Je lui parle doucement. Les machines, ça s'apprivoise.",
+    "2": "Trois cerises, trois cerises… allez, mes jolies.",
+    "3": "Si je me lève, c'est le suivant qui touche le jackpot. C'est mathématique.",
+    "gagne": "Ah, tu vois ! Bonne fille !",
+    "perd": "Oh, la vilaine."
+   }
+  },
+  "patrick": {
+   "nom": "Patrick",
+   "role": "Aux machines",
+   "voix": "1770_1028",
+   "l": {
+    "bonjour": "Ouais, salut.",
+    "1": "Deux sept. Deux ! Il en manquait un.",
+    "2": "Je joue dix lignes. Cinquante, c'est pour les riches.",
+    "3": "Ma femme gagne, moi je finance. C'est notre équilibre.",
+    "gagne": "Allez ! Enfin !",
+    "perd": "Pff. Encore rien."
+   }
+  },
+  "solange": {
+   "nom": "Solange",
+   "role": "Aux machines",
+   "voix": "12205_11650",
+   "l": {
+    "bonjour": "Bonsoir, mon petit.",
+    "1": "J'aime bien les petites lumières. Ça me détend.",
+    "2": "Je mets un centime par ligne. Comme ça, la soirée est longue.",
+    "3": "Vous avez goûté le café du bar ? Il réveillerait un mort.",
+    "gagne": "Oh, c'est gentil, merci !",
+    "perd": "Ce n'est pas grave."
+   }
+  },
+  "mehdi": {
+   "nom": "Mehdi",
+   "role": "Aux machines",
+   "voix": "8128_7016",
+   "l": {
+    "bonjour": "Yo ! Installe-toi, celle d'à côté est libre.",
+    "1": "J'ai mis en automatique. Je suis devenu spectateur de ma propre vie.",
+    "2": "Celle avec le loup, elle est folle. Il souffle les maisons et tout.",
+    "3": "Je m'arrête au prochain gain. Ça fait une heure que je dis ça.",
+    "gagne": "Boum ! T'as vu ça ?",
+    "perd": "Même pas grave. Suivant."
+   }
+  },
+  "oceane": {
+   "nom": "Océane",
+   "role": "Aux machines",
+   "voix": "12977_10625",
+   "l": {
+    "bonjour": "Salut ! Tu me portes chance, reste là.",
+    "1": "Je choisis ma machine à la couleur. Celle-là va avec ma robe.",
+    "2": "Si je gagne, je paie ma tournée. De citronnade.",
+    "3": "C'est hypnotique, non ? Les rouleaux, là.",
+    "gagne": "Ouiii ! Regarde, regarde !",
+    "perd": "Oh allez, sois sympa !"
+   }
+  },
+  "robert": {
+   "nom": "Robert",
+   "role": "Aux machines",
+   "voix": "9834_9697",
+   "l": {
+    "bonjour": "Mmh ? Ah, bonsoir.",
+    "1": "Avant, il y avait un levier. On tirait. C'était autre chose.",
+    "2": "Je suis à la retraite. J'ai tout mon temps.",
+    "3": "Le secret, c'est de ne rien attendre.",
+    "gagne": "Tiens donc.",
+    "perd": "Comme prévu."
+   }
+  },
+  "monique": {
+   "nom": "Monique",
+   "role": "Aux machines",
+   "voix": "5207_3078",
+   "l": {
+    "bonjour": "Vous êtes de la maison ? Non ? Ah.",
+    "1": "Ils ont changé la moquette. Je préférais l'ancienne.",
+    "2": "J'attends une amie. Depuis hier.",
+    "3": "Quatre citrons, ça paie quoi, quatre citrons ?",
+    "gagne": "Ah ! Quand même !",
+    "perd": "Voleuse !"
+   }
+  },
+  "didier": {
+   "nom": "Didier",
+   "role": "Aux machines",
+   "voix": "4937_3731",
+   "l": {
+    "bonjour": "Deux secondes, je suis concentré.",
+    "1": "Faut appuyer pile au bon moment. Enfin, je crois.",
+    "2": "J'ai rêvé du chiffre sept. Alors me voilà.",
+    "3": "Je note mes gains dans un carnet. Il est tout petit.",
+    "gagne": "Et bim ! Dans le carnet !",
+    "perd": "Ça, je ne le note pas."
+   }
+  },
+  "clara": {
+   "nom": "Clara",
+   "role": "Aux machines",
+   "voix": "7591_6742",
+   "l": {
+    "bonjour": "Hello ! Je teste, je ne connais rien.",
+    "1": "Quelqu'un comprend les lignes ? Il y en a cinquante !",
+    "2": "C'est joli ici. On se croirait dans un film.",
+    "3": "Je me suis donné cinq euros. Après, je danse.",
+    "gagne": "Attends, c'est moi qui ai fait ça ?",
+    "perd": "Bon, ben, au revoir les sous."
+   }
+  },
+  "helene": {
+   "nom": "Hélène",
+   "role": "Au restaurant",
+   "voix": "10087_11650",
+   "l": {
+    "bonjour": "Bonsoir. Nous attendons le dessert.",
+    "1": "Le chef est excellent. Les machines, un peu moins.",
+    "2": "Fabrice regarde les tables depuis l'entrée. Je le surveille."
+   }
+  },
+  "fabrice": {
+   "nom": "Fabrice",
+   "role": "Au restaurant",
+   "voix": "2223_1745",
+   "l": {
+    "bonjour": "Bonsoir. Très bon choix, cette adresse.",
+    "1": "Juste une petite partie après le dessert. Hélène a dit peut-être.",
+    "2": "Vous avez joué, vous ? Ne le dites pas trop fort."
+   }
+  },
+  "constance": {
+   "nom": "Constance",
+   "role": "Dans les gradins",
+   "voix": "5830_4703",
+   "l": {
+    "bonjour": "Chut, ça va tourner !",
+    "1": "On a une vue parfaite d'ici.",
+    "2": "Philippe mise toujours sur le noir. Alors moi, je mise sur le rouge.",
+    "gagne": "Oui !",
+    "perd": "Oh, zut."
+   }
+  },
+  "philippe": {
+   "nom": "Philippe",
+   "role": "Dans les gradins",
+   "voix": "fabieng",
+   "l": {
+    "bonjour": "Asseyez-vous, il y a de la place.",
+    "1": "Constance mise contre moi. Au moins, l'un de nous gagne.",
+    "2": "J'adore le moment où la bille ralentit.",
+    "gagne": "Je l'avais dit !",
+    "perd": "C'était l'autre, évidemment."
+   }
+  },
+  "jade": {
+   "nom": "Jade",
+   "role": "Cliente",
+   "voix": "7762_8734",
+   "l": {
+    "bonjour": "Oh, salut ! Tu te promènes ?",
+    "1": "Bruno hésite depuis vingt minutes. Moi, j'ai déjà fait le tour."
+   }
+  },
+  "bruno": {
+   "nom": "Bruno",
+   "role": "Client",
+   "voix": "7142_2432",
+   "l": {
+    "bonjour": "Salut. Tu commencerais par quoi, toi ?",
+    "1": "Je ne suis pas indécis. Je compare."
+   }
+  },
+  "diane": {
+   "nom": "Diane",
+   "role": "Cliente",
+   "voix": "7400_2928",
+   "l": {
+    "bonjour": "Bonsoir ! Les caisses sont juste là, si ça vous tente.",
+    "1": "J'ai sorti un trèfle à quatre feuilles d'une caisse. Je le garde."
+   }
+  },
+  "olivier": {
+   "nom": "Olivier",
+   "role": "Client",
+   "voix": "296_1028-2",
+   "l": {
+    "bonjour": "Bonsoir. Belle soirée, n'est-ce pas ?",
+    "1": "Je regarde le classement. Je n'y suis pas. C'est reposant."
+   }
+  },
+  "margaux": {
+   "nom": "Margaux",
+   "role": "En promenade",
+   "voix": "2465_1943",
+   "l": {
+    "bonjour": "Pardon, je passe !",
+    "1": "Je fais mes dix mille pas. Ici, au moins, il fait chaud.",
+    "2": "Excusez-moi, vous savez où est la sortie ? On ne la trouve jamais."
+   }
+  },
+  "antoine": {
+   "nom": "Antoine",
+   "role": "En promenade",
+   "voix": "4724_3731+2",
+   "l": {
+    "bonjour": "Bonsoir !",
+    "1": "Je cherche ma voiture. Non, je plaisante. Quoique.",
+    "2": "Beau lustre. Très beau lustre."
+   }
+  },
+  "yasmine": {
+   "nom": "Yasmine",
+   "role": "En promenade",
+   "voix": "6318_7016",
+   "l": {
+    "bonjour": "Hello !",
+    "1": "Je fais le tour avant de choisir. C'est ma stratégie.",
+    "2": "Tu as vu la tête de Patrick ? Il lui manquait un sept."
+   }
+  },
+  "ines": {
+   "nom": "Inès",
+   "role": "Hôtesse d'accueil",
+   "voix": "developpeuse",
+   "l": {
+    "bonjour": "Bienvenue à l'Arcadia Casino ! Passez une excellente soirée.",
+    "bonjour2": "Bonsoir, et bienvenue !",
+    "1": "La grande roue est droit devant. Elle est gratuite toutes les trois heures.",
+    "2": "Le bar est sur votre gauche, les cartes et la roulette sur votre droite.",
+    "3": "Ici, l'argent est fictif, mais le sourire est vrai.",
+    "4": "Perdu ? Appuyez sur Tabulation, et je vous emmène où vous voulez."
+   }
+  },
+  "moussa": {
+   "nom": "Moussa",
+   "role": "Sécurité",
+   "voix": "7601_7727+2",
+   "l": {
+    "bonjour": "Bonsoir. Tout va bien ?",
+    "1": "Je vois tout. Même le monsieur qui parle à sa machine.",
+    "2": "On ne court pas dans la salle, s'il vous plaît. Bon, un petit peu.",
+    "3": "Douze ans de métier. La seule bagarre, c'était pour un tabouret."
+   }
+  },
+  "lea": {
+   "nom": "Léa",
+   "role": "Serveuse",
+   "voix": "579_2548",
+   "l": {
+    "bonjour": "Attention, chaud devant !",
+    "1": "Une citronnade pour la table six… ou sept ?",
+    "2": "Je marche quinze kilomètres par soir. Vive les baskets.",
+    "3": "Servez-vous au bar, Gaspard s'ennuie."
+   }
+  },
+  "nico": {
+   "nom": "Nico",
+   "role": "Devant la roue",
+   "voix": "Hugo",
+   "l": {
+    "bonjour": "T'as déjà tourné la roue, toi ?",
+    "1": "Vingt euros, c'est la plus belle case. Je la fixe depuis tout à l'heure.",
+    "bravo": "Oh, bien joué ! La chance !"
+   }
+  },
+  "samir": {
+   "nom": "Samir",
+   "role": "Devant la roue",
+   "voix": "2216_1745-2",
+   "l": {
+    "bonjour": "Vas-y, lance-la, on regarde !",
+    "1": "Nico croit qu'il peut l'influencer par la pensée.",
+    "bravo": "Énorme ! Bravo !"
+   }
+  },
+  "rose": {
+   "nom": "Rose",
+   "role": "Cliente",
+   "voix": "577_394-2",
+   "l": {
+    "bonjour": "Bonsoir ! Vous êtes au classement ?",
+    "1": "J'étais première. Pendant quatre minutes. Les plus belles de ma vie.",
+    "2": "Regardez-moi ces chiffres. Quelle folie."
+   }
+  }
+ },
+ "dialogues": [
+  {
+   "l": [
+    [
+     "jade",
+     "Bon, on commence par quoi ?"
+    ],
+    [
+     "bruno",
+     "La roulette. Ou les cartes. Ou le bar."
+    ],
+    [
+     "jade",
+     "Ça fait trois fois que tu dis ça."
+    ],
+    [
+     "bruno",
+     "Oui, mais là, je suis presque sûr."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "bruno",
+     "Et si on gagnait le gros lot ?"
+    ],
+    [
+     "jade",
+     "On rembourserait d'abord ce que tu as perdu."
+    ],
+    [
+     "bruno",
+     "Ah. Donc, presque rien."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "diane",
+     "Tu as vu ? Quelqu'un a ouvert une caisse en or !"
+    ],
+    [
+     "olivier",
+     "Et il y avait quoi dedans ?"
+    ],
+    [
+     "diane",
+     "Aucune idée, mais il a crié."
+    ],
+    [
+     "olivier",
+     "De joie, j'espère."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "olivier",
+     "On rentre ?"
+    ],
+    [
+     "diane",
+     "Encore un tour."
+    ],
+    [
+     "olivier",
+     "Tu as dit ça il y a une heure."
+    ],
+    [
+     "diane",
+     "Et j'avais raison."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "nico",
+     "Je te dis qu'elle va tomber sur vingt."
+    ],
+    [
+     "samir",
+     "Elle ne tourne même pas."
+    ],
+    [
+     "nico",
+     "Justement. Elle se prépare."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "samir",
+     "Pourquoi on ne joue pas, au fait ?"
+    ],
+    [
+     "nico",
+     "On étudie le terrain."
+    ],
+    [
+     "samir",
+     "Depuis dix-neuf heures ?"
+    ],
+    [
+     "nico",
+     "C'est un grand terrain."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "helene",
+     "Tu regardes encore la table de blackjack."
+    ],
+    [
+     "fabrice",
+     "Pas du tout. J'admire la décoration."
+    ],
+    [
+     "helene",
+     "La décoration vient de distribuer un as."
+    ],
+    [
+     "fabrice",
+     "Ah bon ? Où ça ?"
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "manon",
+     "Tu as gagné quelque chose, ce soir ?"
+    ],
+    [
+     "thierry",
+     "De l'expérience."
+    ],
+    [
+     "manon",
+     "Beaucoup ?"
+    ],
+    [
+     "thierry",
+     "Énormément."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "gaspard",
+     "La même chose, Lucien ?"
+    ],
+    [
+     "lucien",
+     "Comme toujours."
+    ],
+    [
+     "gaspard",
+     "Un jour, tu vas me surprendre."
+    ],
+    [
+     "lucien",
+     "Un jour. Mais pas ce soir."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "constance",
+     "Noir, encore ?"
+    ],
+    [
+     "philippe",
+     "Toujours noir."
+    ],
+    [
+     "constance",
+     "Alors je prends le rouge. Rien que pour t'embêter."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "apolline",
+     "Vous notez vraiment tous les numéros ?"
+    ],
+    [
+     "hubert",
+     "Tous. J'ai rempli quatorze carnets."
+    ],
+    [
+     "apolline",
+     "Et alors, lequel va sortir ?"
+    ],
+    [
+     "hubert",
+     "Je n'en ai pas la moindre idée."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "josiane",
+     "Seize. Encore seize."
+    ],
+    [
+     "raymond",
+     "Il fallait rester."
+    ],
+    [
+     "josiane",
+     "Vous m'avez dit de tirer !"
+    ],
+    [
+     "marcel",
+     "On se calme, à ma table."
+    ]
+   ]
+  }
+ ]
+}

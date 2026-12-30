@@ -313,6 +313,7 @@ if (vMapUv.x < 0.406) {
   })() });
 
   // p : { code, clips, x, y, z, ry, suit, path, at, body } ; dance, i3 : danseuse de la revue et sa place (danse.js)
+  // id : son nom dans voix/textes.json ; greets : distance à laquelle il salue ; free : il se tourne vers celui qui lui parle
   async function add(p) {
     const kind = p.code[0], own = kind === 'd' ? p.code : kind; if (!files[own]) files[own] = loadModel(DIR + p.code + '.glb');
     const src = await files[own], moves = kind === 'd' ? await files.f : src; if (!src || !moves) return;
@@ -330,6 +331,7 @@ if (vMapUv.x < 0.406) {
     if (Array.isArray(p.size)) root.scale.set(...p.size); else root.scale.setScalar(p.size || 1);
     p.root = root; p.mixer = new THREE.AnimationMixer(root); p.wait = 0; p.i = people.length;
     p.acts = p.clips.map((n) => p.mixer.clipAction(moves.animations.find((a) => a.name === n)));
+    if (p.id && !p.path && p.clips.includes('attend')) { p.talkAct = p.mixer.clipAction(moves.animations.find((a) => a.name === 'parle')); p.talkAct.setEffectiveWeight(0); }
     p.k = 0; p.acts[0].play(); p.acts[0].time = (p.i * 2.3 + p.i * p.i * 0.37) % p.acts[0].getClip().duration; p.left = 8 + (p.i % 5) * 3;
     if (p.dance) { p.mixer.update(0); dress(p); dance(p, 0, 0); const b = new THREE.Mesh(blobGeo, blobMat); b.position.y = 0.016; b.scale.setScalar(1.5); b.userData.glow = true; root.add(b); }
     if (p.path) { p.len = p.path.getLength(); p.d = p.at || 0; const b = new THREE.Mesh(blobGeo, blobMat); b.position.y = 0.025; b.userData.glow = true; root.add(b); }
@@ -347,16 +349,31 @@ if (vMapUv.x < 0.406) {
     const dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz) || 1, fx = dx / n, fz = dz / n;
     // il s'arrête devant un joueur ou un autre promeneur, et repart quand la voie est libre
     const blocked = (x, z) => { const ox = x - p.root.position.x, oz = z - p.root.position.z; return Math.hypot(ox, oz) < 1.3 && ox * fx + oz * fz > 0.1; };
-    const stop = blocked(P.x, P.z) || people.some((q) => q !== p && q.path && blocked(q.root.position.x, q.root.position.z));
+    const chat = p.eyes > performance.now();
+    const stop = chat || blocked(P.x, P.z) || people.some((q) => q !== p && q.path && blocked(q.root.position.x, q.root.position.z));
     p.go = Math.max(0, Math.min(1, (p.go ?? 1) + (stop ? -dt : dt) * 3));
     p.d += PACE[p.code[0]] * p.me.rate * p.go * dt;
     const side = p.side + Math.sin(p.d * 0.23 + p.i) * 0.1; // personne ne marche sur un rail
     p.root.position.set(a.x + fz * side, 0, a.z - fx * side); // chacun sa file dans l'allée
-    const e = Math.atan2(fx, fz) - (p.yaw ?? Math.atan2(fx, fz)); p.yaw = (p.yaw ?? Math.atan2(fx, fz)) + (e - Math.round(e / 6.2832) * 6.2832) * Math.min(1, dt * 4); p.root.rotation.y = p.yaw;
+    const to = chat ? Math.atan2(P.x - p.root.position.x, P.z - p.root.position.z) : Math.atan2(fx, fz), e = to - (p.yaw ?? Math.atan2(fx, fz)); p.yaw = (p.yaw ?? Math.atan2(fx, fz)) + (e - Math.round(e / 6.2832) * 6.2832) * Math.min(1, dt * 4); p.root.rotation.y = p.yaw;
     if (p.body) { p.body.cx = p.root.position.x; p.body.cz = p.root.position.z; }
     p.acts[0].setEffectiveWeight(p.go); p.acts[1].setEffectiveWeight(1 - p.go); if (!p.acts[1].isRunning()) p.acts[1].play();
   }
+  const wrap = (r) => Math.atan2(Math.sin(r), Math.cos(r));
+  // parler : le geste, et le corps tourné vers celui à qui l'on parle (facing : le voisin de conversation, eyes : le joueur)
+  function chatter(p, t, now, P) {
+    const talk = p.talk > now, r = p.root.position, to = p.facing || (p.eyes > now ? 'moi' : null);
+    if (p.free) p.root.rotation.y += wrap((p.eyes > now ? Math.atan2(P.x - r.x, P.z - r.z) : p.ry || 0) - p.root.rotation.y) * Math.min(1, t * 4);
+    if (to) { const g = p.gaze; g.who = to; g.left = 0.3; g.ox = 0; g.oy = talk ? Math.sin(now * 0.0071 + p.i) * 0.3 : 0; }
+    if (!p.talkAct) return;
+    p.tw = Math.max(0, Math.min(1, (p.tw || 0) + (talk ? t : -t) * 2.5));
+    if (p.tw > 0 && !p.talkAct.isRunning()) p.talkAct.play();
+    if (p.tw > 0 || p.wasTalking) for (const a of p.acts) if (a.isRunning()) a.setEffectiveWeight(a === p.acts[p.k] ? 1 - p.tw : 0);
+    p.talkAct.setEffectiveWeight(p.tw); p.wasTalking = p.tw > 0;
+    if (!p.tw && p.talkAct.isRunning()) p.talkAct.stop();
+  }
   function step(dt, P, camera, beat = 0) {
+    const now = performance.now();
     frame++;
     const cx = camera.position.x, cz = camera.position.z, e = camera.matrixWorld.elements, vx = -e[8], vz = -e[10];
     // défilé : seules les plus proches de la caméra sont dessinées en détail
@@ -371,7 +388,8 @@ if (vMapUv.x < 0.406) {
       if (d > 2 && dx * vx + dz * vz < 0) continue; // derrière la caméra
       if (d > (p.dance || p.drive ? (quality > 1 ? 7 : 15) : quality > 1 ? 6 : HALF) && (frame + p.i) % 2) continue;
       const t = Math.min(p.wait, 0.25); p.wait = 0;
-      if (p.acts.length > 1 && !p.path && !p.dance && !p.drive && (p.left -= t) < 0) { // de temps en temps, un autre geste
+      if (p.id && p.gaze) chatter(p, t, now, P);
+      if (p.acts.length > 1 && !p.path && !p.dance && !p.drive && !p.tw && (p.left -= t) < 0) { // de temps en temps, un autre geste
         const from = p.acts[p.k]; p.k = (p.k + 1) % p.acts.length; const to = p.acts[p.k];
         to.reset().play(); to.time = Math.random() * to.getClip().duration; from.crossFadeTo(to, 1.3 + Math.random() * 0.7); p.left = 5 + Math.random() * 12;
       }

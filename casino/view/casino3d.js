@@ -22,6 +22,7 @@ import { WHEEL_K } from '../engine/vip.js';
 import { createCrowd, mergeStatic } from './group.js';
 import { createCabaret, PLACES } from './cabaret.js';
 import { createGens } from './gens.js';
+import { createCards, plainCards, toChips, CHIP_H } from './cartes3d.js';
 import { SYMBOLS, MACHINES, gridAt, spin as spinSlots } from '../engine/games/slots.js';
 import { guestsBlackjack, roundBlackjack, roundHoldem, settleBlackjack, settleHoldem } from '../engine/guests.js';
 import { RANKS, SUITS } from '../engine/cards.js';
@@ -78,7 +79,7 @@ export function drawSymbol(g, key, x, y, size) {
 THREE.ShaderChunk.bumpmap_pars_fragment = THREE.ShaderChunk.bumpmap_pars_fragment.replace(/return normalize\(([^;]*vGrad)\s*\);/, 'vec3 bumped = $1; return dot( bumped, bumped ) > 0.0 ? normalize( bumped ) : surf_norm;');
 THREE.ShaderChunk.opaque_fragment += '\nif ( any( isnan( gl_FragColor.rgb ) ) || any( isinf( gl_FragColor.rgb ) ) ) gl_FragColor.rgb = vec3( 0.0 );\n';
 
-export function createCasino(stage, { onLost, onTick, onSound, grouped = true, level = 'hall', quality = 0 } = {}) {
+export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReact = () => {}, grouped = true, level = 'hall', quality = 0 } = {}) {
   // deux étages, un seul à la fois : la grande salle ('hall') et le sous-sol VIP ('vip'), mêmes jeux sur un autre plan ; au sous-sol, les places portent un « v » devant leur nom
   const VIP = level === 'vip', ID = VIP ? 'v' : '';
   const SPAWN = VIP ? { x: 0, z: 13.6, yaw: 0 } : { x: 0, z: 24.5, yaw: 0 };
@@ -214,7 +215,7 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
     [-15.4, 3.9, 4.4, '#ffcf9c', 24], [12.6, 4.6, -10, '#ffdcae', 28], [15.4, 4.3, 4.4, '#ffdcae', 14],
   ] : [
     [0, 5.2, 21, '#ffe2bd', 34], [0, 4.4, 10, '#ffdcae', 34], [-12, 4.2, -9, '#ffdcae', 26],
-    [-15.5, 4, 9, '#ffcf9c', 24], [13, 4.6, -8, '#ffdcae', 30], [15.4, 4.3, 4.4, '#ffdcae', 11],
+    [-15.5, 4, 9, '#ffcf9c', 24], [13, 4.6, -8, '#ffdcae', 30], [15.4, 4.3, 4.4, '#ffdcae', 24],
   ]) { const l = new THREE.PointLight(c, i, 24, 1.4); l.position.set(x, y, z); scene.add(l); }
 
   // ---------- sols et plafonds
@@ -1116,14 +1117,14 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
 
 
   // écran des bornes : la courbe AgX du rendu final blanchit les images claires, on compense (plus sombre, plus saturé)
-  const screenMat = (map) => {
+  const screenMat = (map, lum = 0.62) => {
     const m = new THREE.MeshBasicMaterial({ map });
     m.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.35)) * 0.62;
+        diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.35)) * ${lum.toFixed(2)};
         diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, 1.45));`);
     };
-    m.customProgramCacheKey = () => 'ecran';
+    m.customProgramCacheKey = () => 'ecran' + lum;
     return m;
   };
   const GUESTS = VIP ? [1, 6, 10, 17] : [2, 5, 16, 24, 38, 8, 19, 31, 35]; // bornes prises par des clients : elles tournent toutes seules, on ne peut pas s'y asseoir
@@ -1573,7 +1574,7 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
   function keepWinners(n) { for (const m of matChips) if (m.n !== n) { m.at = Infinity; m.o.visible = false; } }
   round(...rlAt(0, 3.4), 3.45);
   spot({ id: 'roulette', kind: 'roulette', title: 'Roulette', x: rlAt(0, 7.6)[0], z: rlAt(0, 7.6)[1], reach: 7.5, stand: { x: rlAt(0, 13.6)[0], z: rlAt(0, 13.6)[1], yaw: RL.ry },
-    pose: { x: rlAt(0, 11.3)[0], y: 1.95, z: rlAt(0, 11.3)[1], yaw: RL.ry, pitch: 0.09, low: 0.48, wide: 1.1 }, ready: true });
+    pose: { x: rlAt(0, 11.3)[0], y: 1.95, z: rlAt(0, 11.3)[1], yaw: RL.ry, pitch: VIP ? 0.09 : -0.055, low: 0.48, wide: 1.1 }, ready: true });
   // gradins en arc de cercle autour de l'écran : 3 rangées qui montent, une allée au milieu
   const arc = (r0, r1, a0, a1) => { const s = new THREE.Shape(); s.absarc(0, 0, r1, a0, a1, false); s.absarc(0, 0, r0, a1, a0, true); return s; };
   const RC0 = 4; // centre des arcs, derrière l'écran
@@ -1601,6 +1602,7 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
   const pitTable = (k) => { const a = k * TAU / 5, x = PIT.x - Math.cos(a) * PIT.r, z = PIT.z + Math.sin(a) * PIT.r; return { x, z, ry: a, at: local(x, z, a) }; };
   const pose = (T, u, y, pitch) => { const [x, z] = T.at(u, 0); return { x, y, z, yaw: T.ry - Math.PI / 2, pitch, low: 0.6, wide: 0.85 }; };
   const BJ = pitTable(0), HE = pitTable(1), chairsAt = [], halves = [], ovals = [], shoes = [];
+  const cards = VIP ? plainCards(std) : createCards({ std, screenMat, canvasTex, aniso: 8 }); // le sous-sol garde ses cartes à lui
   // une table avec son sabot et ses chaises ; demi-lune : le côté rond vers les joueurs, le croupier derrière le côté droit
   function pitPlace(T, half) {
     T.chairs = [];
@@ -1621,64 +1623,40 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
   piece('pupitre', [[PIT.x, 0, PIT.z]]);
   round(PIT.x, PIT.z, 0.75);
   put(MD + 'Chandelier_02.glb', [[PIT.x, 0, PIT.z, 0, 0.95]], { hang: 4.7 });
-  spot({ id: ID + 'blackjack', kind: 'blackjack', title: 'Blackjack', x: BJ.x, z: BJ.z, reach: 3.2, stand: { x: BJ.at(-2.7, 0)[0], z: BJ.at(-2.7, 0)[1], yaw: BJ.ry - Math.PI / 2 }, pose: pose(BJ, -1.45, 1.5, -0.78), ready: true });
-  spot({ id: ID + 'poker', kind: 'poker', title: "Casino Hold'em", x: HE.x, z: HE.z, reach: 3.2, stand: { x: HE.at(-2.6, 0)[0], z: HE.at(-2.6, 0)[1], yaw: HE.ry - Math.PI / 2 }, pose: pose(HE, -1.25, 1.5, -0.72), ready: true });
+  spot({ id: ID + 'blackjack', kind: 'blackjack', title: 'Blackjack', x: BJ.x, z: BJ.z, reach: 3.2, stand: { x: BJ.at(-2.7, 0)[0], z: BJ.at(-2.7, 0)[1], yaw: BJ.ry - Math.PI / 2 }, pose: VIP ? pose(BJ, -1.45, 1.5, -0.78) : pose(BJ, -1.74, 1.72, -0.6), ready: true });
+  spot({ id: ID + 'poker', kind: 'poker', title: "Casino Hold'em", x: HE.x, z: HE.z, reach: 3.2, stand: { x: HE.at(-2.6, 0)[0], z: HE.at(-2.6, 0)[1], yaw: HE.ry - Math.PI / 2 }, pose: VIP ? pose(HE, -1.25, 1.5, -0.72) : pose(HE, -1.46, 1.76, -0.62), ready: true });
 
   // ---- cartes en 3D sur les tables : chaque carte part du sabot, glisse jusqu'à sa place sur le tapis et se retourne.
   // Une table reçoit des événements (tableEvents) : 'card' (place, carte ou 'XX' face cachée), 'flip', 'split', 'bet', 'clear'.
   // Les autres joueurs reçoivent les mêmes événements : ils voient la même donne.
-  const CARD_W = 0.15, CARD_H = 0.21, FELT_Y = 0.94; // un peu plus grandes que nature : on les lit d'une chaise
-  const cardGeo = new THREE.PlaneGeometry(CARD_W, CARD_H);
-  const cardMats = new Map();
-  function cardMat(code) {
-    if (cardMats.has(code)) return cardMats.get(code);
-    const c = document.createElement('canvas'); c.width = 320; c.height = 448;
-    const g = c.getContext('2d'); g.scale(2, 2);
-    g.fillStyle = '#fffdf6'; g.beginPath(); g.roundRect(2, 2, 156, 220, 14); g.fill();
-    if (code === 'XX') {
-      g.fillStyle = '#9b1023'; g.beginPath(); g.roundRect(12, 12, 136, 200, 10); g.fill();
-      g.strokeStyle = '#e8c86a'; g.lineWidth = 3;
-      for (let k = -200; k < 200; k += 18) { g.beginPath(); g.moveTo(12 + k, 12); g.lineTo(212 + k, 212); g.moveTo(148 - k, 12); g.lineTo(-52 - k, 212); g.stroke(); }
-      g.strokeRect(12, 12, 136, 200);
-    } else {
-      const red = code[1] === 'H' || code[1] === 'D', suit = { S: '♠', H: '♥', D: '♦', C: '♣' }[code[1]];
-      const rank = code[0] === 'T' ? '10' : code[0];
-      g.fillStyle = red ? '#c8102e' : '#141414';
-      // grand index dans les deux coins : on lit sa main sans se pencher
-      g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-      for (const flip of [0, 1]) {
-        g.save(); if (flip) { g.translate(160, 224); g.rotate(Math.PI); }
-        g.font = `900 ${rank === '10' ? 46 : 56}px Nunito, sans-serif`; g.fillText(rank, 34, 52); g.font = '40px serif'; g.fillText(suit, 34, 88);
-        g.restore();
-      }
-      g.font = '92px serif'; g.textBaseline = 'middle'; g.fillText(suit, 88, 116);
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    const m = std({ map: t, roughness: 0.55, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.22 }); // un peu plus claires que la salle : elles ressortent sur le feutre
-    cardMats.set(code, m);
-    return m;
-  }
-  const chipGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.007, 20);
+  const FELT_Y = 0.94;
+  const chipGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.007, 20); // jetons du tapis de la roulette
   const chipMats = ['#c0142e', '#1f4fb8', '#128a4c', '#121014'].map((c) => std({ color: c, roughness: 0.4 }));
   // tables : centre, sabot, et place de chaque carte (u : vers la banque, v : de côté), à partir du nom de la place
   const TABLES = {
-    blackjack: { ...BJ, shoe: [-0.2, -0.75], bet: [-0.95, -0.3], guests: [-1, 1], ring: [1, 1], slot(s, st) {
-      if (s[0] === 'd') { const n = +s.slice(1); return [-0.3, -0.12 + n * 0.17]; }
+    blackjack: { ...BJ, shoe: [-0.2, -0.75], bet: VIP ? [-0.95, -0.3] : [-1.07, -0.36], tray: [-0.06, 0], guests: [-1, 1], ring: [1, 1], slot(s, st) {
+      if (s[0] === 'd') { const n = +s.slice(1); return VIP ? [-0.3, -0.12 + n * 0.17] : [-0.29, -0.11 + n * 0.215]; }
       const [h, n] = s.slice(1).split('.').map(Number);
-      const base = st.split ? (h ? 0.34 : -0.34) : 0;
-      return [-0.8 + n * 0.035, base - 0.04 + n * 0.08];
+      const k = VIP ? 0.34 : 0.3, base = st.split ? (h ? k : -k) : 0;
+      if (VIP) return [-0.8 + n * 0.035, base - 0.04 + n * 0.08];
+      return [-0.87 + n * 0.035, base - 0.045 + n * 0.075];
     } },
-    poker: { ...HE, shoe: [0.4, -0.65], bet: [-0.72, -0.35], guests: [-0.85, 0.85], ring: [0.72, 1.05], slot(s) {
+    poker: { ...HE, shoe: [0.4, -0.65], bet: VIP ? [-0.72, -0.35] : [-0.6, -0.4], tray: [0.74, 0], guests: [-0.85, 0.85], ring: [0.72, 1.05], slot(s) {
       const n = +s.slice(1);
-      if (s[0] === 'd') return [0.42, -0.09 + n * 0.18];
-      if (s[0] === 'p') return [-0.5, -0.09 + n * 0.18];
-      return [0, -0.4 + n * 0.2];
+      if (VIP) return s[0] === 'd' ? [0.42, -0.09 + n * 0.18] : s[0] === 'p' ? [-0.5, -0.09 + n * 0.18] : [0, -0.4 + n * 0.2];
+      if (s[0] === 'd') return [0.45, -0.11 + n * 0.22];
+      if (s[0] === 'p') return [-0.56, -0.11 + n * 0.22];
+      return [0.02, -0.44 + n * 0.22];
     } },
   };
   TABLES.complet = { ...TABLES.blackjack, ...FULL, guests: [-1, -0.36, 0.36] };
+  if (!VIP) { const mise = (T) => T.guests.map((a) => [-Math.cos(a) * T.ring[0] * 0.66, Math.sin(a) * T.ring[1] * 0.66]);
+    scene.add(cards.printBlackjack(BJ, 0.9365, [TABLES.blackjack.bet, ...mise(TABLES.blackjack)]), cards.printBlackjack(FULL, 0.9365, mise(TABLES.complet)));
+    for (const k of [2, 4]) scene.add(cards.printBlackjack(pitTable(k), 0.9365, [-1, -0.36, 0.36, 1].map((a) => [-Math.cos(a), Math.sin(a)])));
+    const he = TABLES.poker; scene.add(cards.printHoldem(HE, 0.9365, he.bet, ['c0', 'c1', 'c2', 'c3', 'c4', 'd0', 'd1', 'p0', 'p1'].map((s) => he.slot(s)))); }
   // la place g<client>.<carte> : devant sa chaise, tournée vers lui ; `r` rapproche du centre (les jetons)
   const guestAt = (T, g, n = 0, r = 1) => { const a = T.guests[g], d = (n - 0.5) * 0.11; return [-Math.cos(a) * T.ring[0] * r - Math.sin(a) * d, Math.sin(a) * T.ring[1] * r - Math.cos(a) * d]; };
-  const tableState = new Map(Object.keys(TABLES).map((id) => [id, { cards: new Map(), chips: [], guestChips: new Map(), codes: new Map(), split: false, busyUntil: 0, tweens: [], next: 0, hands: null }]));
+  const tableState = new Map(Object.keys(TABLES).map((id) => [id, { cards: new Map(), chips: [], guestChips: new Map(), codes: new Map(), shown: new Map(), split: false, busyUntil: 0, tweens: [], next: 0, hands: null }]));
   const tablePos = (id, u, v, y) => { const [x, z] = TABLES[id].at(u, v); return new THREE.Vector3(x, y, z); };
   function tableEvents(id, events) {
     const T = TABLES[id], st = tableState.get(id);
@@ -1686,10 +1664,11 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
     const now = performance.now();
     for (const ev of events) {
       if (ev.k === 'clear') {
+        for (const tw of st.tweens) if (tw.gone) scene.remove(tw.grp);
         for (const c of st.cards.values()) scene.remove(c);
         for (const c of st.chips) scene.remove(c);
         for (let g = 0; g < T.guests.length; g++) guestChips(id, g, 0);
-        st.codes.clear(); st.hands = null; st.next = Infinity; // la donne des clients s'efface devant celle d'un joueur
+        st.codes.clear(); st.shown.clear(); st.hands = null; st.next = Infinity; // la donne des clients s'efface devant celle d'un joueur
         st.cards.clear(); st.chips = []; st.split = false; st.tweens = []; st.busyUntil = now;
       } else if (ev.k === 'card') {
         const t0 = Math.max(now, st.busyUntil); st.busyUntil = t0 + 260;
@@ -1701,44 +1680,52 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
       } else if (ev.k === 'split') {
         st.split = true;
         const moved = st.cards.get('p0.1'); st.cards.delete('p0.1'); if (moved) st.cards.set('p1.0', moved);
+        st.shown.set('p1.0', st.shown.get('p0.1')); st.shown.delete('p0.1'); st.codes.set('p1.0', st.codes.get('p0.1')); st.codes.delete('p0.1');
         for (const [s, grp] of st.cards) if (s[0] === 'p') { const [u, v] = T.slot(s, st); grp.position.copy(tablePos(id, u, v, grp.position.y)); }
       } else if (ev.k === 'bet') {
         for (const c of st.chips) scene.remove(c);
-        st.chips = []; onSound && onSound('chip', T.x, T.z);
-        const n = Math.max(1, Math.min(12, Math.round(ev.a / (VIP ? 2500 : 50))));
-        for (let i = 0; i < n; i++) {
-          const c = new THREE.Mesh(chipGeo, chipMats[Math.floor(i / 3) % chipMats.length]);
-          c.position.copy(tablePos(id, T.bet[0], T.bet[1] + Math.floor(i / 6) * 0.06, FELT_Y + 0.004 + (i % 6) * 0.0075));
-          scene.add(c); st.chips.push(c);
-        }
+        st.chips = VIP ? plainStack(id, Math.max(1, Math.min(12, Math.round(ev.a / 2500))), T.bet[0], T.bet[1], (i) => Math.floor(i / 3)) : stack(id, toChips(ev.a), T.bet[0], T.bet[1]);
+        onSound(VIP ? 'chip' : 'jetons', T.x, T.z);
       }
     }
     const wait = Math.max(0, st.busyUntil - now);
     withGuests(id, st, events);
     return wait;
   }
+  // une pile de jetons (deux au-delà de six) ; settleBet : les jetons perdus filent dans la rampe, le gain en sort
+  function stack(id, vals, u, v) {
+    return vals.map((val, i) => { const c = cards.chip(val); c.position.copy(tablePos(id, u + (i % 3 - 1) * 0.0012, v + Math.floor(i / 6) * 0.07, FELT_Y + 0.004 + (i % 6) * CHIP_H)); c.rotation.y = i * 1.7; scene.add(c); return c; });
+  }
+  const plainStack = (id, n, u, v, tint) => Array.from({ length: n }, (_, i) => { const c = new THREE.Mesh(chipGeo, chipMats[tint(i) % chipMats.length]); c.position.copy(tablePos(id, u, v + Math.floor(i / 6) * 0.06, FELT_Y + 0.004 + (i % 6) * 0.0075)); scene.add(c); return c; });
+  function tableScreen(id, u, v) { const p = tablePos(VIP ? id.slice(1) : id, u, v, FELT_Y).project(camera); return { x: (p.x + 1) / 2 * renderer.domElement.clientWidth, y: (1 - p.y) / 2 * renderer.domElement.clientHeight }; }
+  function settleBet(id, staked, back) {
+    const T = TABLES[id], st = tableState.get(id), now = performance.now(), rack = tablePos(id, T.tray[0], T.tray[1], FELT_Y + 0.03);
+    if (back === staked) return;
+    onSound(back > staked ? 'gain' : 'ramasse', T.x, T.z);
+    if (!back) { for (const c of st.chips) st.tweens.push({ grp: c, from: c.position.clone(), to: rack, t0: now, dur: 550, gone: true }); st.chips = []; return; }
+    const won = stack(id, toChips(back - staked), T.bet[0] + 0.02, T.bet[1] - 0.09);
+    won.forEach((c, i) => { const to = c.position.clone(); c.visible = false; st.tweens.push({ grp: c, from: rack, to, t0: now + i * 40, dur: 420 }); });
+    st.chips.push(...won);
+  }
   function layCard(id, ev, t0) {
-    const T = TABLES[id], st = tableState.get(id), grp = new THREE.Group(), mesh = new THREE.Mesh(cardGeo, cardMat(ev.c));
-    mesh.rotation.x = -Math.PI / 2; grp.add(mesh); grp.rotation.y = T.ry - Math.PI / 2;
+    const T = TABLES[id], st = tableState.get(id), grp = cards.card(ev.c); grp.rotation.y = T.ry - Math.PI / 2;
     let uv;
-    if (ev.s[0] === 'g') { const [g, n] = ev.s.slice(1).split('.').map(Number); uv = guestAt(T, g, n); grp.rotation.y += T.guests[g] * (id === 'poker' ? 0.7 : 1); } else uv = T.slot(ev.s, st);
-    const from = tablePos(id, T.shoe[0], T.shoe[1], FELT_Y + 0.08), to = tablePos(id, uv[0], uv[1], FELT_Y + st.cards.size * 0.0008);
+    if (ev.s[0] === 'g') { const [g, n] = ev.s.slice(1).split('.').map(Number); uv = guestAt(T, g, n); if (!VIP) grp.scale.setScalar(0.72); grp.rotation.y += T.guests[g] * (id === 'poker' ? 0.7 : 1); } else uv = T.slot(ev.s, st);
+    const from = tablePos(id, T.shoe[0], T.shoe[1], FELT_Y + 0.08), to = tablePos(id, uv[0], uv[1], FELT_Y + st.cards.size * (VIP ? 0.0008 : 0.0014));
     grp.position.copy(from); grp.visible = false; scene.add(grp);
     st.cards.set(ev.s, grp); st.codes.set(ev.s, ev.c);
-    st.tweens.push({ grp, from, to, t0, dur: 300 });
+    st.tweens.push({ grp, from, to, t0, dur: 300, s: ev.s, c: ev.c, k0: grp.scale.x });
   }
-  function flipCard(st, ev, t0) { st.codes.set(ev.s, ev.c); st.tweens.push({ grp: st.cards.get(ev.s), flip: ev.c, t0, dur: 300 }); }
+  function flipCard(st, ev, t0) { st.codes.set(ev.s, ev.c); st.tweens.push({ grp: st.cards.get(ev.s), flip: ev.c, t0, dur: 300, s: ev.s, k0: st.cards.get(ev.s).scale.x }); }
   // ---- les clients assis jouent aussi : une donne à eux quand la table est libre, sinon en même temps que le joueur.
   // Rien ne passe par le réseau et l'attente du joueur n'est pas allongée.
   const rint = (n) => Math.floor(Math.random() * n);
   function guestChips(id, g, n) {
     const T = TABLES[id], st = tableState.get(id);
     for (const c of st.guestChips.get(g) || []) scene.remove(c);
-    const [u, v] = guestAt(T, g, 0.5, 0.72);
-    st.guestChips.set(g, Array.from({ length: Math.min(12, Math.round(n)) }, (_, i) => {
-      const c = new THREE.Mesh(chipGeo, chipMats[(g + Math.floor(i / 4)) % chipMats.length]);
-      c.position.copy(tablePos(id, u, v + Math.floor(i / 6) * 0.06, FELT_Y + 0.004 + (i % 6) * 0.0075)); scene.add(c); return c;
-    }));
+    const [u, v] = guestAt(T, g, 0.5, VIP ? 0.72 : 0.66);
+    st.guestChips.set(g, VIP ? plainStack(id, Math.min(12, Math.round(n)), u, v, (i) => g + Math.floor(i / 4)) : stack(id, Array.from({ length: Math.min(12, Math.round(n)) }, (_, i) => [50, 100, 10, 200][(g + Math.floor(i / 4)) % 4]), u, v));
+    if (n || VIP) onSound(VIP ? 'chip' : 'jetons', T.x, T.z, VIP ? 1 : 0.5);
   }
   function playGuests(id, evs, start) {
     const st = tableState.get(id);
@@ -1791,19 +1778,20 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
     for (const [id, st] of tableState) {
       st.tweens = st.tweens.filter((tw) => {
         if (now < tw.t0) return true;
-        if (!tw.run && !tw.heard) { tw.heard = true; onSound && onSound(tw.flip ? 'flip' : 'card', TABLES[id].x, TABLES[id].z); }
-        if (tw.run) { tw.run(); const T = TABLES[id]; onSound && onSound('chip', T.x, T.z); return false; }
+        if (tw.run) { tw.run(); return false; }
+        const fresh = !tw.on; tw.on = true;
+        if (fresh && tw.s) { if (VIP) onSound(tw.flip ? 'flip' : 'card', TABLES[id].x, TABLES[id].z); else onSound(tw.flip ? 'retourne' : 'carte', tw.grp.position.x, tw.grp.position.z, tw.s[0] === 'g' ? 0.5 : 1); }
         const k = Math.min(1, (now - tw.t0) / tw.dur), e = k * k * (3 - 2 * k);
         if (tw.flip) {
           const mesh = tw.grp.children[0];
-          tw.grp.scale.x = Math.abs(Math.cos(k * Math.PI)) || 0.01; // la carte se retourne sur sa longueur
-          if (k >= 0.5 && !tw.done) { tw.done = true; mesh.material = cardMat(tw.flip); }
+          tw.grp.scale.x = tw.k0 * Math.abs(Math.cos(k * Math.PI)) || 0.01; // la carte se retourne sur sa longueur
+          if (k >= 0.5 && !tw.done) { tw.done = true; cards.show(mesh, tw.flip); st.shown.set(tw.s, tw.flip); }
         } else {
           tw.grp.visible = true;
           tw.grp.position.lerpVectors(tw.from, tw.to, e);
           tw.grp.position.y += Math.sin(k * Math.PI) * 0.06;
         }
-        if (k >= 1) { tw.grp.scale.x = 1; return false; }
+        if (k >= 1) { if (tw.k0) tw.grp.scale.x = tw.k0; if (tw.gone) scene.remove(tw.grp); if (tw.c) st.shown.set(tw.s, tw.c); return false; }
         return true;
       });
     }
@@ -1893,39 +1881,42 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
   // =============================================================== les gens : croupiers, barman, clients
   const gens = createGens(scene, model, Math.min(4, renderer.capabilities.getMaxAnisotropy()), quality);
   {
-    const who = (code, clips, x, z, ry, o = {}) => pending.push(gens.add({ code, clips, x, z, ry, ...o }));
+    const who = (id, code, clips, x, z, ry, o = {}) => pending.push(gens.add({ id: VIP ? null : id, code, clips, x, z, ry, ...o }));
     const look = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
     const NAVY = [1.6, 2.4, 5], GREY = [5, 5, 5.4], BROWN = [5, 3.4, 2.2], WINE = [2.6, 0.85, 1];
     const TALK = ['parle', 'ecoute'], IDLE = ['attend', 'patiente', 'regarde'], SEAT = ['assis', 'attable2'], TABLE = ['attable', 'attable2'];
     // croupiers derrière leur table, face aux joueurs
-    const dealer = (code, T, u) => { const [x, z] = T.at(u, 0), [tx, tz] = T.at(-2, 0); who(code, ['attend', 'patiente'], x, z, look(x, z, tx, tz)); round(x, z, 0.25); };
-    dealer('m005', BJ, 0.5); dealer('f014', HE, 1.0); dealer('m020', FULL, 0.5);
-    { const [x, z] = rlAt(0.3, 2.2); who('m016', IDLE, x, z, RL.ry, { y: 0.25 }); }
-    { const [x, z] = [BAR.x + 1.5, BAR.z + 0.15]; who('m025', IDLE, x, z, look(x, z, BAR.x + 9, BAR.z + 0.4)); }
+    const dealer = (id, code, T, u) => { const [x, z] = T.at(u, 0), [tx, tz] = T.at(-2, 0); who(id, code, ['attend', 'patiente'], x, z, look(x, z, tx, tz)); round(x, z, 0.25); };
+    dealer('edouard', 'm005', BJ, 0.5); dealer('victoria', 'f014', HE, 1.0); dealer('marcel', 'm020', FULL, 0.5);
+    { const [x, z] = rlAt(0.3, 2.2); who('anselme', 'm016', IDLE, x, z, RL.ry, { y: 0.25 }); }
+    { const [x, z] = [BAR.x + 1.5, BAR.z + 0.15]; who('gaspard', 'm025', IDLE, x, z, look(x, z, BAR.x + 9, BAR.z + 0.4)); }
     // clients assis
-    FULL.chairs.slice(0, 3).forEach(([x, , z, ry], k) => who(['f010', 'm008', 'f016'][k], TABLE, x, z, ry));
-    [[BJ.chairs[0], 'f020', NAVY], [BJ.chairs[3], 'm015'], [HE.chairs[0], 'm008', WINE], [HE.chairs[1], 'f022']].forEach(([[x, , z, ry], code, suit]) => who(code, TABLE, x, z, ry, { suit }));
-    for (const [u, v, code, suit] of [[2.1, 3.5, 'f016', NAVY], [0.9, 4.7, 'm005', GREY]]) { const [x, z] = rlAt(u, v), [tx, tz] = rlAt(0.3, 3.4); who(code, IDLE, x, z, look(x, z, tx, tz), { y: 0.25, suit }); }
+    FULL.chairs.slice(0, 3).forEach(([x, , z, ry], k) => who(['josiane', 'raymond', 'sylvie'][k], ['f010', 'm008', 'f016'][k], TABLE, x, z, ry));
+    [['nadia', BJ.chairs[0], 'f020', NAVY], ['karim', BJ.chairs[3], 'm015'], ['bernard', HE.chairs[0], 'm008', WINE], ['chloe', HE.chairs[1], 'f022']].forEach(([id, [x, , z, ry], code, suit]) => who(id, code, TABLE, x, z, ry, { suit }));
+    for (const [id, u, v, code, suit] of [['apolline', 2.1, 3.5, 'f016', NAVY], ['hubert', 0.9, 4.7, 'm005', GREY]]) { const [x, z] = rlAt(u, v), [tx, tz] = rlAt(0.3, 3.4); who(id, code, IDLE, x, z, look(x, z, tx, tz), { y: 0.25, suit }); }
     const bar = around(BAR.x, BAR.z, 3.3, 11, 0.15);
-    for (const [k, code] of [[2, 'f022'], [3, 'm015'], [8, 'm008']]) { const [x, z] = bar[k]; who(code, SEAT, x, z, look(x, z, BAR.x, BAR.z), { y: STOOL * 0.9 - SEAT_H }); }
-    GUESTS.forEach((i, k) => { const m = screens.get(ID + 'slot' + i), d = 0.85; who(['f015', 'm016', 'f020', 'm015', 'f010', 'm020', 'f016', 'm008', 'f014'][k], TABLE, m.x + Math.sin(m.ry) * d, m.z + Math.cos(m.ry) * d, m.ry + Math.PI, { y: STOOL * 0.85 - SEAT_H, suit: [null, GREY, null, null, null, BROWN, null, GREY, NAVY][k] }); });
-    for (const [k, code] of [[5, 'f020'], [7, 'm020']]) { const [x, , z, ry] = chairs[k]; who(code, k === 5 ? TABLE : SEAT, x, z, ry, { suit: k === 5 ? WINE : BROWN }); }
-    for (const [k, code] of [[15, 'f016'], [16, 'm005']]) { const s = rSeats[k]; who(code, SEAT, s.x, s.z, s.yaw + Math.PI, { y: s.y, suit: code === 'm005' ? NAVY : null }); }
+    for (const [id, k, code] of [['manon', 2, 'f022'], ['thierry', 3, 'm015'], ['lucien', 8, 'm008']]) { const [x, z] = bar[k]; who(id, code, SEAT, x, z, look(x, z, BAR.x, BAR.z), { y: STOOL * 0.9 - SEAT_H }); }
+    GUESTS.forEach((i, k) => { const m = screens.get(ID + 'slot' + i), d = 0.85; m.who = VIP ? null : ['ginette', 'patrick', 'solange', 'mehdi', 'oceane', 'robert', 'monique', 'didier', 'clara'][k]; who(m.who, ['f015', 'm016', 'f020', 'm015', 'f010', 'm020', 'f016', 'm008', 'f014'][k], TABLE, m.x + Math.sin(m.ry) * d, m.z + Math.cos(m.ry) * d, m.ry + Math.PI, { y: STOOL * 0.85 - SEAT_H, suit: [null, GREY, null, null, null, BROWN, null, GREY, NAVY][k] }); });
+    for (const [id, k, code] of [['helene', 5, 'f020'], ['fabrice', 7, 'm020']]) { const [x, , z, ry] = chairs[k]; who(id, code, k === 5 ? TABLE : SEAT, x, z, ry, { suit: k === 5 ? WINE : BROWN }); }
+    for (const [id, k, code] of [['constance', 15, 'f016'], ['philippe', 16, 'm005']]) { const s = rSeats[k]; who(id, code, SEAT, s.x, s.z, s.yaw + Math.PI, { y: s.y, suit: code === 'm005' ? NAVY : null }); }
     if (VIP) {
-      cabaret.people(who, look, { NAVY, GREY, BROWN, WINE, TALK, IDLE, SEAT, TABLE });
+      cabaret.people((...a) => who(null, ...a), look, { NAVY, GREY, BROWN, WINE, TALK, IDLE, SEAT, TABLE });
     } else {
     // deux couples qui discutent debout
-    for (const [x, z, a, one, two] of [[-4.2, 9.6, 0.5, 'f022', 'm015'], [2.6, -12.5, 2.2, 'f015', 'm008']]) {
+    for (const [x, z, a, id1, one, id2, two] of [[-4.2, 9.6, 0.5, 'jade', 'f022', 'bruno', 'm015'], [2.6, -12.5, 2.2, 'diane', 'f015', 'olivier', 'm008']]) {
       const dx = Math.sin(a) * 0.45, dz = Math.cos(a) * 0.45;
-      who(one, TALK, x - dx, z - dz, a); who(two, [...TALK].reverse(), x + dx, z + dz, a + Math.PI, { suit: BROWN }); round(x, z, 0.6);
+      who(id1, one, TALK, x - dx, z - dz, a); who(id2, two, [...TALK].reverse(), x + dx, z + dz, a + Math.PI, { suit: BROWN }); round(x, z, 0.6);
     }
     // Cabaret Le Velours : le trio de la revue, et deux spectateurs (le troisième fauteuil est celui du joueur)
-    ['f015', 'f022', 'f020'].forEach((code, k) => { const [x, z] = stAt(...PLACES[k]); who(code, ['attend'], x, z, STAGE.ry, { y: STAGE.y, dance: true, i3: k - 1 }); });
-    [[0, 'm008', NAVY], [3, 'm015', GREY]].forEach(([k, code, suit]) => { const [x, , z, ry] = cabaret.chairs[k]; who(code, SEAT, x, z, ry, { suit, focus: (v) => v.set(STAGE.x, STAGE.y + 1.45, STAGE.z) }); });
-    // trois promeneurs sur la boucle des allées
+    ['f015', 'f022', 'f020'].forEach((code, k) => { const [x, z] = stAt(...PLACES[k]); who(null, code, ['attend'], x, z, STAGE.ry, { y: STAGE.y, dance: true, i3: k - 1 }); });
+    [[0, 'm008', NAVY], [3, 'm015', GREY]].forEach(([k, code, suit]) => { const [x, , z, ry] = cabaret.chairs[k]; who(null, code, SEAT, x, z, ry, { suit, focus: (v) => v.set(STAGE.x, STAGE.y + 1.45, STAGE.z) }); });
+    // l'hôtesse et la sécurité à l'entrée, deux copains devant la grande roue, une habituée devant le classement
+    for (const [id, code, x, z, tx, tz, suit, greets] of [['ines', 'f015', 1.05, 19.4, 0, 24, WINE, 5.5], ['moussa', 'm016', -2.5, 17.2, 0, 22, [0.7, 0.7, 0.8], 3],
+      ['nico', 'm015', 2.9, 6.1, 1.2, 2, null, 0], ['samir', 'm020', 3.75, 5.5, 1.2, 2, NAVY, 0], ['rose', 'f010', -1.7, -18, 0, -19.7, null, 2.6]]) { who(id, code, IDLE, x, z, look(x, z, tx, tz), { suit, greets, free: true }); round(x, z, 0.28); }
+    // les promeneurs et la serveuse sur la boucle des allées
     const loop = new THREE.CatmullRomCurve3([[-2.6, 7.9], [-6.2, 5.6], [-9, 2], [-9.2, -2], [-9.7, -8], [-8.6, -13.6], [-3, -16.4], [3.6, -15], [4.7, -10.4], [6.8, -5.6], [8.4, 0], [8.2, 5], [4, 7.8]].map(([x, z]) => V(x, 0, z)), true);
     loop.arcLengthDivisions = 600;
-    for (const [code, at, side, suit] of [['f014', 0, 0.45, WINE], ['m016', 26, -0.45, NAVY], ['f020', 45, 0.45, GREY]]) { const body = { cx: 0, cz: 99, r: 0.25 }; colliders.push(body); pending.push(gens.add({ code, clips: ['marche', 'attend'], path: loop, at, side, body, suit })); }
+    for (const [id, code, at, side, suit] of [['margaux', 'f014', 0, 0.45, WINE], ['antoine', 'm016', 26, -0.45, NAVY], ['yasmine', 'f020', 45, 0.45, GREY], ['lea', 'f014', 13, -0.45, [0.6, 0.6, 0.7]]]) { const body = { cx: 0, cz: 99, r: 0.25 }; colliders.push(body); pending.push(gens.add({ id, greets: id === 'lea' ? 2.6 : 0, code, clips: ['marche', 'attend'], path: loop, at, side, body, suit })); }
     }
   }
   // les bornes des clients : un lancer de temps en temps, quand on est assez près pour le voir
@@ -1936,7 +1927,8 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
     const near = GUESTS.map((i) => screens.get(ID + 'slot' + i)).filter((o) => !o.anim && now > (o.rest || 0) && Math.hypot(P.x - o.x, P.z - o.z) < 12), m = near[rint(near.length)];
     if (!m) return;
     m.rest = now + 4500 + Math.random() * 3000; // le temps de voir le résultat
-    spinMachine(m.id, spinSlots(m.machine, 10, m.machine.coins[0], rint));
+    const res = spinSlots(m.machine, 10, m.machine.coins[0], rint);
+    spinMachine(m.id, res, { onDone: () => { if (m.who && Math.random() < (res.total > 10 ? 0.6 : 0.1)) onReact(m.who, res.total > 10); } });
   }
 
   // ---------- moins de dessins : le décor fixe est réuni, les détails des bornes et les meubles sont posés en série
@@ -2067,6 +2059,16 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
     }
     return best;
   }
+  // la personne qu'on regarde, à portée de voix ; aim : à quel point on la vise (1 = en plein dessus)
+  function nearestPerson() {
+    const f = fwd(); let best = null, bs = 0.9;
+    for (const p of gens.people) {
+      if (!p.id) continue;
+      const dx = p.root.position.x - P.x, dz = p.root.position.z - P.z, d = Math.hypot(dx, dz); if (d > 2.9 || d < 0.1) continue;
+      const aim = (dx * f.x + dz * f.z) / d - d * 0.012; if (aim > bs) { bs = aim; best = p; }
+    }
+    return best && { id: best.id, aim: bs };
+  }
   function teleport(s) {
     P.x = s.stand.x; P.z = s.stand.z; P.yaw = s.stand.yaw;
     P.pitch = s.kind === 'board' ? 0.32 : s.kind === 'wheel' ? 0.22 : s.kind === 'slots' ? -0.1 : 0;
@@ -2091,9 +2093,12 @@ export function createCasino(stage, { onLost, onTick, onSound, grouped = true, l
   }
 
   return {
-    spots, step, nearest, teleport, setInset: (px) => { inset = px; }, near: { bar: BAR, stage: VIP ? { x: 0, z: (RUN_WAY.z0 + RUN_WAY.z1) / 2, half: 9 } : STAGE, slots: CABINETS }, level, ground, speakers: VIP ? [[0, 2], [0, -12], [BAR.x, BAR.z], [PIT.x, PIT.z], [RL.x - 2, RL.z + 4], [-13, -11], [0, 13]] : [[STAGE.x, STAGE.z], [WHEEL.x, WHEEL.z], [BAR.x, BAR.z], [PIT.x, PIT.z], [RL.x - 2, RL.z + 4], [-3, -13], [0, 15]], cheer, setBeat: (b) => { heardBeat = b; }, setBoard, dispose, canvas: renderer.domElement, pos: P,
+    spots, step, nearest, nearestPerson, camera, teleport, setInset: (px) => { inset = px; }, near: { bar: BAR, stage: VIP ? { x: 0, z: (RUN_WAY.z0 + RUN_WAY.z1) / 2, half: 9 } : STAGE, slots: CABINETS }, level, ground, speakers: VIP ? [[0, 2], [0, -12], [BAR.x, BAR.z], [PIT.x, PIT.z], [RL.x - 2, RL.z + 4], [-13, -11], [0, 13]] : [[STAGE.x, STAGE.z], [WHEEL.x, WHEEL.z], [BAR.x, BAR.z], [PIT.x, PIT.z], [RL.x - 2, RL.z + 4], [-3, -13], [0, 15]], cheer, setBeat: (b) => { heardBeat = b; }, setBoard, dispose, canvas: renderer.domElement, pos: P,
     setMineBet: (id, bet) => { const m = screens.get(id); if (m && m.mine) { m.mine.setBet(bet); m.lastPaint = 0; } },
-    spinMachine, machineKind: (id) => (screens.get(id) && screens.get(id).mine ? 'mine' : 'fruits'), setOccupant, sit, sitAt, stand, tableEvents: (id, evs) => ((id[0] === 'v') === VIP ? tableEvents(VIP ? id.slice(1) : id, evs) : 0), machineIds: () => [...screens.keys()], seatIds: () => [...screens.keys(), ...[...seatSpots.keys()].map((k) => ID + k)],
+    spinMachine, machineKind: (id) => (screens.get(id) && screens.get(id).mine ? 'mine' : 'fruits'), setOccupant, sit, sitAt, stand, tableEvents: (id, evs) => ((id[0] === 'v') === VIP ? tableEvents(VIP ? id.slice(1) : id, evs) : 0), settleBet: (id, a, b) => { if (!VIP) settleBet(id, a, b); }, shownCards: (id) => tableState.get(VIP ? id.slice(1) : id).shown,
+    // où tombe à l'écran un point du tapis (u, v) d'une table, en pixels ; slotAt : la place d'une carte
+    tableScreen, slotAt: (id, s) => { const k = VIP ? id.slice(1) : id; return TABLES[k].slot(s, tableState.get(k)); },
+    machineIds: () => [...screens.keys()], seatIds: () => [...screens.keys(), ...[...seatSpots.keys()].map((k) => ID + k)],
     bake, gens, scene, posed, get settled() { return settled; }, lamps: { down: DOWN, sconces, hung, clouds: CLOUDS }, // lu par tools/casino-lumiere.html
     info: renderer.info, setBloom: (on) => { bloomOn = !!on; },
     // qualité : 0 haute, 1 moyenne (sans halo), 2 basse (image moins fine), 3 encore moins (allègement automatique seulement)

@@ -1,30 +1,50 @@
-// Arcadia Casino : bruitages synthétisés (WebAudio), par DDVolume 'fx' ; la musique de la salle ('music') et les applaudissements sont de
+// Arcadia Casino : les sons. Dans la grande salle, de vrais enregistrements (sons/sons.mp3 et le brouhaha sons/salle.mp3, faits par
+// tools/casino-sons.py) ; au salon VIP, et pour ce qui n'est pas enregistré, des bruitages synthétisés. Tout passe par un limiteur, et un
+// son demandé trop souvent est sauté. DDVolume 'fx' pour les effets et les voix, 'music' pour la musique de la salle et les applaudissements : de
 // vrais enregistrements libres (CC0), ceux de Birdie Party (golf/music, golf/sounds). Une courte réverbération commune : une grande salle.
 const rnd = (a, b) => a + Math.random() * (b - a);
 const MUSIC = '../golf/music/menu.mp3', CLAPS = '../golf/sounds/applause-big2.mp3';
 // pas enregistrés (Kenney, CC0, ceux d'Island Rush), selon le sol : filtre (Hz) et force. Feutrés : on marche, on ne claque pas des talons
 const STEPS = { tapis: ['pas-beton', 420, 0.085], marbre: ['pas-beton', 1900, 0.05], bois: ['pas-bois', 1100, 0.055] };
+// nom du son synthétisé → l'enregistrement de la grande salle, et l'inverse
+const REC = { chip: 'jetons', chips: 'jetons', card: 'carte', flip: 'retourne', shuffle: 'melange', lose: 'perdu', roll: 'bille', drink: 'verre', rake: 'ramasse', coin: 'petit', land: 'jetons', up: 'win', empty: 'tick', ball: '' };
+const SYN = { jetons: 'chips', carte: 'card', retourne: 'flip', melange: 'shuffle', perdu: 'lose', egal: 'chip', petit: 'win', bille: 'roll', verre: 'drink', ramasse: 'rake', gain: 'chips' };
+const GAP = { tick: 0.055, peg: 0.035, stop: 0.08, carte: 0.05, jetons: 0.07, ui: 0.05, deny: 0.25 }; // écart minimal entre deux fois le même son, en s
+const TURN = 48, FAR = 16; // boucle du brouhaha (le fichier dure 3 s de plus, pour le fondu) ; portée d'un son
 const BEAT = 0.75, LOOP = 114; // le morceau est à 160 à la minute : un temps de danse en vaut deux ; il boucle sur 304 temps justes
 
 export class Sfx {
-  constructor() { this.ctx = null; this.timers = []; this.k = 1; this.pos = { bar: 0.3, slots: 0.3, stage: 0 }; this.t0 = null; this.speakers = [[0, 0]]; }
+  constructor() { this.ctx = null; this.timers = []; this.k = 1; this.pos = { bar: 0.3, slots: 0.3, stage: 0 }; this.t0 = null; this.speakers = [[0, 0]];
+    this.last = {}; this.live = new Set(); this.buf = null; this.cues = null; this.hall = true; }
 
   unlock() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
+    if (!AC || this.dead) return;
     const c = this.ctx = new AC();
-    this.fx = DDVolume.gain(c, 'fx'); this.fx.connect(c.destination);
-    this.music = DDVolume.gain(c, 'music'); this.music.connect(c.destination);
+    const lim = c.createDynamicsCompressor();
+    lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.18; lim.connect(c.destination);
+    this.fx = DDVolume.gain(c, 'fx'); this.fx.connect(lim);
+    this.voice = c.createGain(); this.voice.connect(this.fx);
+    this.side = c.createGain(); this.side.connect(lim); // la musique baisse un peu quand quelqu'un te parle
+    this.music = DDVolume.gain(c, 'music'); this.music.connect(this.side);
+    this.crowd = c.createGain(); this.crowd.gain.value = this.hall ? 1 : 0; this.crowd.connect(this.music);
     // réverbération courte : un bruit qui s'éteint en une seconde
     const n = Math.ceil(c.sampleRate * 1.1), ir = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.45; d[i] = lp * Math.pow(1 - i / n, 3.2); } }
-    for (const [bus, wet] of [[this.fx, 0.22], [this.music, 0.3]]) { const v = c.createConvolver(), g = c.createGain(); v.buffer = ir; g.gain.value = wet; bus.connect(v).connect(g).connect(c.destination); }
+    for (const [bus, wet] of [[this.fx, 0.22], [this.music, 0.3]]) { const v = c.createConvolver(), g = c.createGain(); v.buffer = ir; g.gain.value = wet; bus.connect(v).connect(g).connect(bus === this.music ? this.side : lim); }
     // une seconde de bruit blanc, partagée par tous les effets
     this.white = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const w = this.white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
     this.ambience();
+    const get = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r; });
+    Promise.all([get('sons/sons.mp3').then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)), get('sons/reperes.json').then((r) => r.json())])
+      .then(([b, q]) => { this.buf = b; this.cues = q; }).catch((e) => console.warn('Sons du casino', e));
+    get('sons/salle.mp3').then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((b) => this.room(b)).catch((e) => console.warn('Ambiance du casino', e));
   }
+  get ready() { return !!this.ctx && this.ctx.state === 'running'; }
+  // l'étage où l'on est : la grande salle a ses enregistrements et son brouhaha
+  floor(level) { this.hall = level === 'hall'; if (this.crowd) this.crowd.gain.setTargetAtTime(this.hall ? 1 : 0, this.ctx.currentTime, 0.4); }
 
   tone(freq, dur, { type = 'sine', vol = 0.2, at = 0, slide = 0, out = this.fx, attack = 0.002 } = {}) {
     const c = this.ctx; if (!c) return;
@@ -54,9 +74,20 @@ export class Sfx {
     for (const [r, v, d] of [[1, 1, 1], [2.01, 0.45, 0.6], [3.02, 0.2, 0.35], [5.4, 0.08, 0.15]]) this.tone(freq * r, dur * d, { vol: vol * v, at, out });
   }
 
-  // vol : distance (1 = juste devant soi)
-  play(name, { vol = 1, dur = 0 } = {}) {
-    if (!this.ctx || vol < 0.02) return;
+  // vol : distance (1 = juste devant soi), ou une place dans la salle (x, z) ; game : s'arrête quand on se lève
+  play(name, { vol = 1, dur = 0, x = null, z = null, game = false } = {}) {
+    if (!this.ready || vol < 0.02) return null; // rien n'est mis en attente tant que le navigateur bloque le son
+    if (this.hall && this.cues) {
+      const k = this.cues[name] ? name : REC[name];
+      if (k === '') return null;
+      if (k && this.cues[k]) {
+        const t = this.ctx.currentTime; if (t - (this.last[k] ?? -9) < (GAP[k] ?? 0.03)) return null;
+        this.last[k] = t;
+        const takes = this.cues[k], [at, len] = takes[Math.floor(Math.random() * takes.length)];
+        return this.clip(this.buf, at, len, { vol, x, z, game });
+      }
+    }
+    name = SYN[name] || name;
     this.k = vol;
     switch (name) {
       // --- cartes et jetons
@@ -98,6 +129,43 @@ export class Sfx {
       case 'tip': [1318, 1760, 2093].forEach((f, i) => this.bell(f, { vol: 0.06, at: i * 0.06, dur: 0.55 })); for (let i = 0; i < 10; i++) this.noise(0.035, { vol: 0.04 + Math.sin(i / 10 * Math.PI) * 0.05, at: 0.12 + i * 0.075 + rnd(0, 0.025), hp: 1400 + rnd(0, 800), type: 'bandpass', q: 1.2 }); break;
     }
     this.k = 1;
+  }
+
+  clip(buffer, at, dur, { vol = 1, x = null, z = null, game = false, out = this.fx, y = 1.5, near = 2.2 } = {}) {
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
+    let p = null;
+    s.buffer = buffer; g.gain.value = vol; s.connect(g);
+    if (x != null) {
+      p = c.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = near; p.rolloffFactor = 1.5; p.maxDistance = FAR;
+      if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
+      g.connect(p).connect(out);
+    } else g.connect(out);
+    const o = { s, g, p, game, done: false, end: null };
+    o.stop = (fade = 0.12) => { if (o.done) return; const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); s.stop(t + fade + 0.02); };
+    s.onended = () => { o.done = true; this.live.delete(o); s.disconnect(); g.disconnect(); p && p.disconnect(); o.end && o.end(); };
+    s.start(0, at, dur); this.live.add(o);
+    return o;
+  }
+  // on se lève : les sons du jeu en cours s'arrêtent
+  hush() { for (const o of this.live) if (o.game) o.stop(); }
+
+  lower(on) { if (this.ctx) this.side.gain.setTargetAtTime(on ? 0.5 : 1, this.ctx.currentTime, 0.25); }
+
+  // le brouhaha de la salle : deux lectures qui se recouvrent en fondu, sans claquement au raccord
+  room(b) {
+    const c = this.ctx; if (!c) return;
+    const fade = Math.min(2.5, b.duration - TURN);
+    const turn = (t0) => {
+      if (!this.ctx) return;
+      const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.connect(g).connect(this.crowd);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.24, t0 + fade); g.gain.setValueAtTime(0.24, t0 + TURN); g.gain.linearRampToValueAtTime(0.0001, t0 + TURN + fade);
+      s.start(t0); s.stop(t0 + TURN + fade);
+      s.onended = () => { s.disconnect(); g.disconnect(); };
+      // l'horloge audio s'arrête avec le contexte : on regarde l'heure plutôt que de compter sur un seul délai
+      const next = () => { if (!this.ctx) return; const left = t0 + TURN - c.currentTime; if (left < 1.5) turn(Math.max(c.currentTime, t0 + TURN)); else this.amb = setTimeout(next, Math.min(5000, (left - 1) * 1000)); };
+      this.amb = setTimeout(next, 5000);
+    };
+    turn(c.currentTime + 0.05);
   }
 
   // pluie de pièces dans le bac
@@ -142,6 +210,10 @@ export class Sfx {
   }
   // l'oreille du joueur : la part de chaque haut-parleur selon la distance, à gauche ou à droite selon où l'on regarde
   listen(x, z, yaw) {
+    if (!this.ready) return;
+    const l = this.ctx.listener, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    if (l.positionX) { l.positionX.value = x; l.positionY.value = 1.6; l.positionZ.value = z; l.forwardX.value = fx; l.forwardY.value = 0; l.forwardZ.value = fz; }
+    else { l.setPosition(x, 1.6, z); l.setOrientation(fx, 0, fz, 0, 1, 0); }
     if (!this.rad) return;
     const t = this.ctx.currentTime, w = this.rad.sp.map((s) => 1 / (1 + ((s.x - x) ** 2 + (s.z - z) ** 2) / 30)), sum = Math.hypot(...w), near = Math.max(...w);
     this.rad.sp.forEach((s, i) => {
@@ -184,5 +256,5 @@ export class Sfx {
     }).catch((e) => console.warn('musique', e)); // sans elle, la salle est seulement plus calme
   }
 
-  dispose() { for (const t of this.timers) clearTimeout(t); if (this.ctx) this.ctx.close(); this.ctx = null; }
+  dispose() { this.dead = true; clearTimeout(this.amb); for (const t of this.timers) clearTimeout(t); if (this.ctx) this.ctx.close(); this.ctx = null; }
 }

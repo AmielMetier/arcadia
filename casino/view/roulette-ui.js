@@ -5,8 +5,9 @@
 // des chiffres puis Entrée pour un plein, ← → le jeton, Retour arrière pour annuler.
 import { RED, labelOf, betNums } from '../engine/games/roulette.js';
 import { fmt } from '../engine/economy.js';
+import { ICO, jetons, meter, solde } from './barre.js';
 
-const chipTxt = (c) => (c >= 100 ? `${c / 100}€` : `${c}c`);
+const chipTxt = (c) => (c >= 100000 ? `${c / 100000}k` : c >= 100 ? `${c / 100}€` : `${c}c`);
 const cellOf = (n) => ({ c: Math.ceil(n / 3) - 1, r: 2 - ((n - 1) % 3) }); // colonne 0..11, rangée 0 (haut) à 2 (bas)
 
 export function mountRoulette(root, { sfx, chips: CHIPS, onBet, onUndo, onClear, onRepeat, onClose }) {
@@ -27,9 +28,7 @@ export function mountRoulette(root, { sfx, chips: CHIPS, onBet, onUndo, onClear,
 
   root.innerHTML = `
   <div class="rl-bar">
-    <div class="sb-head"><b>Roulette</b><span class="rl-phase" aria-live="polite"></span><span class="slot-msg rl-msg"></span>
-      <button class="ghost" data-act="undo" title="Retour arrière">↶ Annuler</button><button class="ghost" data-act="clear">Effacer</button>
-      <button class="ghost" data-act="repeat" title="Entrée">↻ Rejouer</button><button class="x" data-act="close" aria-label="Se lever (Échap)">✕</button></div>
+    <p class="slot-msg"><span class="rl-phase" aria-live="polite"></span><span class="rl-msg"></span></p>
     <div class="rl-table">
       <button class="rn zero" data-k="n:0">0</button>
       <div class="rl-nums">${nums.join('')}${zones.map((z) => `<button class="rz ${z.cls}" data-k="${z.key}" title="${labelOf(z.key)}" style="left:${pct(z.x * 100)};top:${pct(z.y * 100)}"></button>`).join('')}</div>
@@ -37,10 +36,10 @@ export function mountRoulette(root, { sfx, chips: CHIPS, onBet, onUndo, onClear,
       <div class="rl-doz">${[1, 2, 3].map((k) => `<button class="rn out" data-k="dozen:${k}">${['1re', '2e', '3e'][k - 1]} 12</button>`).join('')}</div>
       <div class="rl-even">${[['low', '1-18'], ['even', 'Pair'], ['red', '◆'], ['black', '◆'], ['odd', 'Impair'], ['high', '19-36']].map(([k, t]) => `<button class="rn out ${k === 'red' ? 'red' : k === 'black' ? 'blk' : ''}" data-k="${k}">${t}</button>`).join('')}</div>
     </div>
-    <div class="slot-ctl">
-      <div class="ctl-group"><span>Jeton <small>← →</small></span><div class="bets" role="radiogroup" aria-label="Valeur du jeton">${CHIPS.map((c) => `<button role="radio" data-chip="${c}">${fmt(c)}</button>`).join('')}</div></div>
-      <div class="ctl-total"><span>Tes mises</span><b data-total>0,00 €</b></div>
-      <div class="ctl-total"><span>Dernier numéro</span><b data-last>—</b></div>
+    <div class="rl-rail">
+      <div class="b-left"><div class="tools"><button data-act="close" aria-label="Se lever" title="Se lever (Échap)">${ICO.door}</button></div>${solde()}${meter('Mise', 'total', fmt(0))}</div>
+      <div class="b-mid">${jetons(CHIPS, 'data-chip', 'Valeur du jeton')}</div>
+      <div class="b-right">${meter('Dernier', 'last', '—')}<div class="tools"><button data-act="undo" title="Annuler (Retour arrière)" aria-label="Annuler">${ICO.undo}</button><button data-act="clear" title="Tout effacer" aria-label="Tout effacer">${ICO.trash}</button><button class="hot" data-act="repeat" title="Rejouer les mêmes mises (Entrée)" aria-label="Rejouer">${ICO.spin}</button></div></div>
     </div>
   </div>`;
 
@@ -52,9 +51,10 @@ export function mountRoulette(root, { sfx, chips: CHIPS, onBet, onUndo, onClear,
     const open = st.phase === 'bets';
     root.classList.toggle('closed', !open);
     const left = Math.max(0, Math.ceil((st.endsAt - Date.now()) / 1000));
-    $('.rl-phase').textContent = open ? `Faites vos jeux · ${left} s` : st.phase === 'spin' ? 'Rien ne va plus' : 'Résultat';
+    $('.rl-phase').textContent = open ? `Faites vos jeux · ${left}` : st.phase === 'spin' ? 'Rien ne va plus' : 'Résultat';
+    $('.rl-phase').dataset.p = open ? (left <= 5 ? 'vite' : 'open') : st.phase;
     $('[data-total]').textContent = fmt(st.total);
-    $('[data-last]').innerHTML = st.last == null ? '—' : `<i class="dot ${st.last === 0 ? 'grn' : RED.has(st.last) ? 'red' : 'blk'}"></i>${st.last}`;
+    $('[data-last]').innerHTML = st.last == null ? '—' : `<i class="num ${st.last === 0 ? 'grn' : RED.has(st.last) ? 'red' : 'blk'}">${st.last}</i>`;
     if (st.msg != null) $('.rl-msg').innerHTML = st.msg;
     for (const [k, e] of els) {
       const amt = st.bets.get(k) || 0;
@@ -64,7 +64,7 @@ export function mountRoulette(root, { sfx, chips: CHIPS, onBet, onUndo, onClear,
     }
   }
 
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => { // un seul à la fois : celui du jeu d'avant ne doit plus répondre
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) onBet(b.dataset.k, chip);
     else if (b.dataset.chip) { chip = +b.dataset.chip; sfx.play('ui'); onBet(null); }
@@ -72,7 +72,7 @@ export function mountRoulette(root, { sfx, chips: CHIPS, onBet, onUndo, onClear,
     else if (b.dataset.act === 'clear') onClear();
     else if (b.dataset.act === 'repeat') onRepeat();
     else if (b.dataset.act === 'close') onClose();
-  });
+  };
 
   const QUICK = { KeyR: 'red', KeyN: 'black', KeyP: 'even', KeyI: 'odd', KeyM: 'low', KeyS: 'high' };
   return {

@@ -2,6 +2,7 @@
 // Une mise par lancer, la table des gains et les règles des bonus à la demande.
 import { BETS as HALL_BETS, PAYS, JACKPOTS, JP_NAME } from '../engine/games/mine.js';
 import { fmt } from '../engine/economy.js';
+import { ICO, meter, solde, stepper, outils, rond } from './barre.js';
 
 const NAMES = { wild: 'Grand Loup (WILD)', mineur: 'Cochon bâtisseur', chariot: 'Cochon notable', lanterne: 'Caisse à outils', dynamite: 'Mètre ruban', A: 'A', K: 'K', Q: 'Q', J: 'J' };
 
@@ -19,25 +20,20 @@ export function mountMine(root, { title, sfx, capital, onSpin, onClose, onBet, b
     <p class="rtp">Retour au joueur : environ 96 % (mesuré sur un million de lancers).</p>
   </aside>
   <div class="slot-bar mine-bar">
-    <div class="sb-head"><b>Huff N' More Puff</b> <small>${title || ''}</small><span class="slot-msg" aria-live="polite">Choisis ta mise et lance !</span>
-      <button class="ghost" data-pay>Règles</button><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
-    <div class="slot-ctl">
-      <div class="ctl-group"><span>Mise par lancer <small>← →</small></span>
-        <div class="bets" role="radiogroup" aria-label="Mise">${BETS.map((b) => `<button role="radio" data-bet="${b}">${fmt(b)}</button>`).join('')}</div></div>
-      <div class="spin-wrap">
-        <button class="auto" data-auto aria-pressed="false">AUTO <small>A</small></button>
-        <button class="spin" data-spin>LANCER <small>Espace</small></button>
-      </div>
-    </div>
+    <p class="slot-msg" aria-live="polite">Choisis ta mise et lance !</p>
+    <div class="b-left">${outils()}${solde()}</div>
+    <div class="b-mid">${stepper('Mise par lancer', 'bet', ['←', '→'])}${meter('Gain', 'win', fmt(0))}</div>
+    <div class="b-right">${rond({ attr: 'data-auto aria-pressed="false"', tone: 'or', icon: 'auto', label: 'Auto', hint: 'A', cls: 'petit' })}${rond({ attr: 'data-spin', tone: 'go', icon: 'spin', label: 'Lancer', hint: 'Espace', cls: 'gros' })}</div>
   </div>`;
   const $ = (s) => root.querySelector(s);
   const msg = $('.slot-msg'), pay = $('.paytable'), autoBtn = $('[data-auto]');
   function refresh() {
     const cap = capital();
-    for (const b of root.querySelectorAll('[data-bet]')) { b.setAttribute('aria-checked', +b.dataset.bet === bet); b.disabled = busy; }
+    $('[data-v=bet]').textContent = fmt(bet);
+    for (const b of root.querySelectorAll('[data-step]')) b.disabled = busy || !BETS[BETS.indexOf(bet) + +b.dataset.step.split(':')[1]];
     $('[data-spin]').disabled = busy || bet > cap;
     autoBtn.setAttribute('aria-pressed', String(auto));
-    autoBtn.innerHTML = `${auto ? 'STOP' : 'AUTO'} <small>A</small>`;
+    autoBtn.querySelector('i').innerHTML = auto ? ICO.stop : ICO.auto; autoBtn.querySelector('span').textContent = auto ? 'Stop' : 'Auto';
     autoBtn.disabled = !auto && bet > cap;
   }
   function setBet(v) { if (busy || !BETS.includes(v)) return; bet = v; sfx.play('ui'); refresh(); onBet && onBet(bet); }
@@ -53,30 +49,32 @@ export function mountMine(root, { title, sfx, capital, onSpin, onClose, onBet, b
     clearTimeout(autoTimer);
     if (bet > capital()) { auto = false; refresh(); sfx.play('deny'); msg.textContent = 'Pas assez pour cette mise.'; return; }
     if (!onSpin(bet)) { auto = false; refresh(); sfx.play('deny'); return; }
-    busy = true; refresh(); root.classList.remove('won', 'bigwon');
+    busy = true; refresh(); $('[data-win]').textContent = fmt(0); root.classList.remove('won', 'bigwon');
     msg.textContent = 'Ça tourne…'; sfx.play('lever');
   }
+  let gone = false;
   function finish(res) {
-    busy = false;
+    if (gone) return; // levé pendant que les rouleaux tournaient : le gain est déjà au porte-monnaie
+    busy = false; $('[data-win]').textContent = fmt(res.total);
     const big = res.total >= res.bet * 20;
     if (res.total > 0) {
       root.classList.add(big ? 'bigwon' : 'won');
       const what = [res.wheel && 'roue bonus', res.hold && 'garde et relance'].filter(Boolean).join(' + ');
-      msg.innerHTML = `${big ? '<b>GROS GAIN !</b> ' : ''}Gagné <b>${fmt(res.total)}</b>${what ? ` <small>· ${what}</small>` : ''}`;
+      msg.innerHTML = `${big ? '<b>Gros gain !</b> ' : ''}Gagné <b>${fmt(res.total)}</b>${what ? ` <small>· ${what}</small>` : ''}`;
     } else msg.textContent = 'Perdu… on retente ?';
     if (auto && bet > capital()) auto = false;
     refresh();
     onSpinEnd && onSpinEnd(res);
     if (auto) autoTimer = setTimeout(() => { if (auto && !busy) spin(); }, res.total > 0 ? 750 : 400);
   }
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => { // un seul à la fois : celui du jeu d'avant ne doit plus répondre
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.bet) setBet(+b.dataset.bet);
+    if (b.dataset.step) setBet(BETS[Math.max(0, Math.min(BETS.length - 1, BETS.indexOf(bet) + +b.dataset.step.split(':')[1]))]);
     else if (b.hasAttribute('data-spin')) spin();
     else if (b.hasAttribute('data-auto')) toggleAuto();
-    else if (b.hasAttribute('data-pay')) { pay.hidden = !pay.hidden; sfx.play('ui'); }
+    else if (b.hasAttribute('data-pay') || b.hasAttribute('data-help')) { pay.hidden = !pay.hidden; sfx.play('ui'); }
     else if (b.hasAttribute('data-close')) onClose();
-  });
+  };
   refresh(); onBet && onBet(bet);
   const i = () => BETS.indexOf(bet);
   return {
@@ -92,6 +90,6 @@ export function mountMine(root, { title, sfx, capital, onSpin, onClose, onBet, b
       if (code === 'KeyG') { pay.hidden = !pay.hidden; return true; }
       return false;
     },
-    dispose() { clearTimeout(autoTimer); auto = false; root.innerHTML = ''; root.classList.remove('won', 'bigwon'); },
+    dispose() { gone = true; clearTimeout(autoTimer); auto = false; root.innerHTML = ''; root.classList.remove('won', 'bigwon'); },
   };
 }

@@ -1,0 +1,9 @@
+Voix des gens d'Arcadia Casino : des voix de synthèse, une par personnage, fabriquées par tools/casino-voix.py
+à partir de textes.json (écrit pour le jeu). Personne n'a enregistré ces phrases, et aucune ne reprend la voix d'un joueur.
+
+  Modèle : Pocket TTS © Kyutai, version française (french_24l), poids sous licence CC BY 4.0
+      https://github.com/kyutai-labs/pocket-tts   https://creativecommons.org/licenses/by/4.0/
+      (export ONNX du modèle ; les sons produits ont été coupés, et le ton de quelques-uns décalé)
+  Voix de départ, dépôt https://huggingface.co/kyutai/tts-voices :
+      voix numérotées (« voix » de textes.json) : corpus CML-TTS, partie française, CC BY 4.0
+      developpeuse, fabieng, Hugo : voix données par leurs auteurs, domaine public (CC0 1.0)

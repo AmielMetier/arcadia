@@ -13,7 +13,7 @@ import { shoe, isCard } from '../casino/engine/cards.js';
 
 import * as RA from '../casino/engine/radio.js';
 import * as VP from '../casino/engine/vip.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 let fails = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fails++; console.error('ÉCHEC :', msg); } };
@@ -357,6 +357,23 @@ ok(CA.CASES.risquee.items.at(-1).value === 2500 && CA.CASES.highroller.items.at(
   ok(up.length === 3 && down.length === 3 && down.every((id, i) => CA.CASES[id].price === CA.CASES[up[i]].price * VP.K && Math.abs(CA.rtp(CA.CASES[id]) - CA.rtp(CA.CASES[up[i]])) < 1e-9), 'caisses du sous-sol : prix × 50, même retour');
   ok(['slot0', 'vslot18', 'vblackjack', 'poker', 'vcases'].every(VP.isSeat) && ['', null, 'v', 'xslot1', 'slot123', 'vroulette', '__proto__'].every((id) => !VP.isSeat(id)), 'places reconnues, noms inventés refusés');
   ok(VP.isMine('slot13') && VP.isMine('vslot14') && !VP.isMine('vslot15') && !VP.isMine('slot1') && !VP.isMachine('vpoker') && VP.isTable('vpoker'), 'grandes bornes et tables reconnues aux deux étages');
+}
+
+// ---------- voix et sons : chaque personne de la salle a ses phrases, chaque phrase a son enregistrement
+{
+  const at = (f) => new URL('../casino/' + f, import.meta.url), js = (f) => JSON.parse(readFileSync(at(f), 'utf8'));
+  const T = js('voix/textes.json'), R = js('voix/reperes.json'), sons = js('sons/reperes.json'), scene = readFileSync(at('view/casino3d.js'), 'utf8');
+  const manque = [];
+  for (const [id, g] of Object.entries(T.gens)) {
+    if (!existsSync(at(`voix/${id}.mp3`)) || !scene.includes(`'${id}'`)) manque.push(id);
+    for (const k of Object.keys(g.l)) if (!R[id]?.[k]) manque.push(`${id}.${k}`);
+  }
+  T.dialogues.forEach((d, i) => d.l.forEach(([id], j) => { if (!R[id]?.[`d${i}.${j}`]) manque.push(`${id}.d${i}.${j}`); }));
+  ok(!manque.length, `voix : ${Object.keys(T.gens).length} personnes présentes et enregistrées ${manque.slice(0, 5)}`);
+  const src = ['app.js', 'view/slots-ui.js', 'view/mine-ui.js', 'view/roulette-ui.js', 'view/table-ui.js', 'play/blackjack.js', 'play/holdem.js', 'play/cases.js'].map((f) => readFileSync(at(f), 'utf8')).join('\n');
+  const joues = [...src.matchAll(/sfx\.play\(([^)]*)\)/g)].flatMap((m) => [...m[1].replace(/=== '[a-z]+'/g, '').matchAll(/'([a-z]+)'/g)].map((x) => x[1])).concat([...scene.matchAll(/onSound\(([^,]*),/g)].flatMap((m) => [...m[1].matchAll(/'([a-z]+)'/g)].map((x) => x[1])));
+  const synth = readFileSync(at('view/sfx.js'), 'utf8'), muets = [...new Set(joues)].filter((n) => !sons[n] && !synth.includes(`case '${n}'`));
+  ok(joues.length > 20 && !muets.length, `sons : tous ceux que le jeu demande existent ${muets}`);
 }
 
 console.log(fails ? `${fails} échec(s) sur ${n}` : `OK : ${n} vérifications`);

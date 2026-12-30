@@ -4,6 +4,7 @@
 import { SYMBOLS, rtp, hitRate, totalBet } from '../engine/games/slots.js';
 import { symbolUrl } from './casino3d.js';
 import { fmt } from '../engine/economy.js';
+import { ICO, meter, solde, stepper, outils, rond } from './barre.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const icon = (k) => { const u = symbolUrl(k); return u ? `<img src="${u}" alt="${SYMBOLS[k].name}">` : k === 'bar' ? 'BAR' : k === 'seven' ? '7' : SYMBOLS[k].icon; };
@@ -27,19 +28,10 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
     <p class="fake">Argent fictif, pour jouer entre potes.</p>
   </aside>
   <div class="slot-bar">
-    <div class="sb-head"><b>${esc(machine.name)}</b> <small>${esc(title || '')}</small><span class="slot-msg" aria-live="polite">Choisis tes lignes et ta mise, puis lance !</span>
-      <button class="ghost" data-pay>Gains</button><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
-    <div class="slot-ctl">
-      <div class="ctl-group"><span>Lignes <small>↑ ↓</small></span>
-        <div class="bets" role="radiogroup" aria-label="Lignes jouées">${machine.lineOptions.map((l) => `<button role="radio" data-lines="${l}">${l}</button>`).join('')}</div></div>
-      <div class="ctl-group"><span>Mise par ligne <small>← →</small></span>
-        <div class="bets" role="radiogroup" aria-label="Mise par ligne">${machine.coins.map((c) => `<button role="radio" data-coin="${c}">${fmt(c)}</button>`).join('')}</div></div>
-      <div class="ctl-total"><span>Mise totale</span><b data-total></b></div>
-      <div class="spin-wrap">
-        <button class="auto" data-auto aria-pressed="false">AUTO <small>A</small></button>
-        <button class="spin" data-spin>LANCER <small>Espace</small></button>
-      </div>
-    </div>
+    <p class="slot-msg" aria-live="polite">Choisis tes lignes et ta mise, puis lance !</p>
+    <div class="b-left">${outils('Gains')}${solde()}</div>
+    <div class="b-mid">${stepper('Lignes', 'lines', ['↓', '↑'])}${stepper('Mise par ligne', 'coin', ['←', '→'])}${meter('Mise', 'total')}${meter('Gain', 'win', fmt(0))}</div>
+    <div class="b-right">${rond({ attr: 'data-auto aria-pressed="false"', tone: 'or', icon: 'auto', label: 'Auto', hint: 'A', cls: 'petit' })}${rond({ attr: 'data-spin', tone: 'go', icon: 'spin', label: 'Lancer', hint: 'Espace', cls: 'gros' })}</div>
   </div>`;
 
   const $ = (s) => root.querySelector(s);
@@ -47,15 +39,15 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
 
   function refresh() {
     const cap = capital();
-    for (const b of root.querySelectorAll('[data-lines]')) { b.setAttribute('aria-checked', +b.dataset.lines === lines); b.disabled = busy; }
-    for (const b of root.querySelectorAll('[data-coin]')) { b.setAttribute('aria-checked', +b.dataset.coin === coin); b.disabled = busy; }
+    $('[data-v=lines]').textContent = lines; $('[data-v=coin]').textContent = fmt(coin);
+    for (const b of root.querySelectorAll('[data-step]')) { const [k, d] = b.dataset.step.split(':'), list = k === 'lines' ? machine.lineOptions : machine.coins; b.disabled = busy || !list[list.indexOf(k === 'lines' ? lines : coin) + +d]; }
     const tot = totalBet(lines, coin);
     $('[data-total]').textContent = fmt(tot);
     $('[data-total]').classList.toggle('neg', tot > cap);
     $('[data-hit]').textContent = `Avec ${lines} lignes, un lancer sur ${(1 / hitRate(machine, lines)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} rapporte quelque chose.`;
     spinBtn.disabled = busy || tot > cap;
     autoBtn.setAttribute('aria-pressed', String(auto));
-    autoBtn.innerHTML = `${auto ? 'STOP' : 'AUTO'} <small>A</small>`;
+    autoBtn.querySelector('i').innerHTML = auto ? ICO.stop : ICO.auto; autoBtn.querySelector('span').textContent = auto ? 'Stop' : 'Auto';
     autoBtn.disabled = !auto && tot > cap;
   }
   function setLines(v) { if (busy || !machine.lineOptions.includes(v)) return; lines = v; sfx.play('ui'); refresh(); }
@@ -74,21 +66,23 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
     if (totalBet(lines, coin) > capital()) { auto = false; refresh(); sfx.play('deny'); msg.textContent = 'Pas assez pour cette mise : baisse les lignes ou la mise par ligne.'; return; }
     const res = onSpin({ lines, coin });
     if (!res) { auto = false; refresh(); sfx.play('deny'); return; }
-    busy = true; refresh();
+    busy = true; refresh(); $('[data-win]').textContent = fmt(0);
     root.classList.remove('won', 'bigwon');
     msg.textContent = 'Ça tourne…';
     sfx.play('lever');
   }
   // les rouleaux de la borne se sont arrêtés
+  let gone = false;
   function finish(res) {
-    busy = false;
+    if (gone) return; // levé pendant que les rouleaux tournaient : le gain est déjà au porte-monnaie
+    busy = false; $('[data-win]').textContent = fmt(res.total);
     const big = res.total >= res.bet * 10;
     if (res.total > 0) {
       root.classList.add(big ? 'bigwon' : 'won');
       const best = res.wins.reduce((a, w) => (w.amount > a.amount ? w : a));
-      msg.innerHTML = `${big ? '<b>GROS GAIN !</b> ' : ''}Gagné <b>${fmt(res.total)}</b> sur ${res.wins.length} ligne${res.wins.length > 1 ? 's' : ''}`
+      msg.innerHTML = `${big ? '<b>Gros gain !</b> ' : ''}Gagné <b>${fmt(res.total)}</b> sur ${res.wins.length} ligne${res.wins.length > 1 ? 's' : ''}`
         + ` <small>· meilleure : ${best.count} × <span class="mini s-${best.sym}">${icon(best.sym)}</span> ligne ${best.line + 1}</small>`;
-      sfx.play(big ? 'big' : res.total > res.bet ? 'win' : 'coin');
+      sfx.play(big ? 'big' : res.total > res.bet ? 'win' : 'petit');
     } else msg.textContent = 'Perdu… on retente ?';
     if (auto && totalBet(lines, coin) > capital()) auto = false;
     refresh();
@@ -96,15 +90,14 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
     if (auto) autoTimer = setTimeout(() => { if (auto && !busy) spin(); }, res.total > 0 ? 750 : 400);
   }
 
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => { // un seul à la fois : celui du jeu d'avant ne doit plus répondre
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.lines) setLines(+b.dataset.lines);
-    else if (b.dataset.coin) setCoin(+b.dataset.coin);
+    if (b.dataset.step) { const [k, d] = b.dataset.step.split(':'); if (k === 'lines') setLines(stepIn(machine.lineOptions, lines, +d)); else setCoin(stepIn(machine.coins, coin, +d)); }
     else if (b.hasAttribute('data-spin')) spin();
     else if (b.hasAttribute('data-auto')) toggleAuto();
-    else if (b.hasAttribute('data-pay')) { pay.hidden = !pay.hidden; sfx.play('ui'); }
+    else if (b.hasAttribute('data-pay') || b.hasAttribute('data-help')) { pay.hidden = !pay.hidden; sfx.play('ui'); }
     else if (b.hasAttribute('data-close')) onClose();
-  });
+  };
   refresh();
 
   const stepIn = (list, v, d) => list[Math.max(0, Math.min(list.length - 1, list.indexOf(v) + d))];
@@ -125,6 +118,6 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
       return false;
     },
     refresh,
-    dispose() { clearTimeout(autoTimer); auto = false; root.innerHTML = ''; root.classList.remove('won', 'bigwon'); },
+    dispose() { gone = true; clearTimeout(autoTimer); auto = false; root.innerHTML = ''; root.classList.remove('won', 'bigwon'); },
   };
 }

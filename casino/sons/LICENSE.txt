@@ -1,0 +1,5 @@
+Sons d'Arcadia Casino, assemblés par tools/casino-sons.py.
+
+  Cartes et jetons : « Casino Audio » de Kenney (https://kenney.nl/assets/casino-audio), domaine public (CC0 1.0)
+  Cloches, bois, bille, souffle du loup : calculés par l'outil, faits pour le jeu
+  salle.mp3 (le brouhaha) : les voix de casino/voix mêlées et réverbérées (voir casino/voix/LICENSE.txt)

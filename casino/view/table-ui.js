@@ -1,54 +1,70 @@
 // Arcadia Casino : la barre de commandes d'une table de cartes (blackjack, Hold'em), en bas de l'écran quand on est
-// assis ; les cartes sont distribuées en 3D sur le tapis. Un choix de jeton (la mise), des boutons d'action avec leur
-// touche, un message, et un encadré d'aide (table des gains) qui s'ouvre à la demande.
+// assis ; les cartes sont distribuées en 3D sur le tapis, avec une pastille (total, main) à côté de chaque main.
+// Un choix de jeton (la mise), des boutons d'action avec leur touche, un message, et un encadré d'aide.
+import { jetons, meter, solde, outils, rond } from './barre.js';
 import { fmt } from '../engine/economy.js';
+
+// chaque action a sa couleur et son dessin, les mêmes à toutes les tables
+const LOOK = { deal: ['go', 'play'], hit: ['go', 'plus'], call: ['go', 'check'], stand: ['no', 'hand'], fold: ['no', 'cross'], double: ['or', 'two'], split: ['bleu', 'split'], insure: ['bleu', 'shield'], noinsure: ['no', 'cross'] };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // actions : [{ id, label, key (code clavier), hint (texte de la touche) }]
-export function mountTable(root, { title, chips, chip: chip0, actions, help, sfx, onAction, onClose }) {
+export function mountTable(root, { title, chips, chip: chip0, actions, help, sfx, where, onAction, onClose }) {
   let chip = chips.includes(chip0) ? chip0 : chips[1];
-  let enabled = new Set(), chipLocked = false;
+  let enabled = new Set(), chipLocked = false, stake = 0;
   root.innerHTML = `
   <aside class="paytable" hidden><h3>Règles <button class="x" data-help aria-label="Fermer l'aide">✕</button></h3>${help}</aside>
+  <div class="tags" aria-live="polite"></div>
   <div class="slot-bar tb-bar">
-    <div class="sb-head"><b>${esc(title)}</b><span class="slot-msg" aria-live="polite"></span>
-      <button class="ghost" data-help>Règles</button><button class="x" data-close aria-label="Se lever (Échap)">✕</button></div>
-    <div class="tb-hands"></div>
-    <div class="slot-ctl">
-      <div class="ctl-group"><span>Mise <small>← →</small></span>
-        <div class="bets" role="radiogroup" aria-label="Mise">${chips.map((c) => `<button role="radio" data-chip="${c}">${fmt(c)}</button>`).join('')}</div></div>
-      <div class="tb-acts">${actions.map((a) => `<button class="spin tb-act" data-a="${a.id}">${esc(a.label)}<small>${esc(a.hint)}</small></button>`).join('')}</div>
-    </div>
+    <p class="slot-msg" aria-live="polite"></p>
+    <div class="b-left">${outils()}${solde()}${meter('Mise', 'total')}</div>
+    <div class="b-mid">${jetons(chips, 'data-chip')}
+      <div class="tb-acts">${actions.map((a) => rond({ attr: `data-a="${a.id}"`, tone: LOOK[a.id][0], icon: LOOK[a.id][1], label: esc(a.label), hint: esc(a.hint) })).join('')}</div></div>
+    <div class="b-right"><b class="name">${esc(title)}</b></div>
   </div>`;
   const $ = (s) => root.querySelector(s);
   const pay = $('.paytable');
 
   function paint() {
+    root.classList.toggle('playing', chipLocked); // pendant la donne, les actions prennent la place des jetons
+    $('[data-total]').textContent = fmt(stake || chip);
     for (const b of root.querySelectorAll('[data-chip]')) { b.setAttribute('aria-checked', +b.dataset.chip === chip); b.disabled = chipLocked; }
-    for (const b of root.querySelectorAll('[data-a]')) { const on = enabled.has(b.dataset.a); b.disabled = !on; b.hidden = !on && b.dataset.a !== actions[0].id; }
+    for (const b of root.querySelectorAll('[data-a]')) {
+      const on = enabled.has(b.dataset.a), first = b.dataset.a === actions[0].id; b.disabled = !on;
+      if (enabled.size) b.hidden = !on; else if (first) b.hidden = chipLocked; else if (!chipLocked) b.hidden = true; // pendant que les cartes tombent, les boutons restent en place
+    }
   }
-  // msg : message (HTML) ; hands : lignes de l'état de la donne (HTML) ; enabled : actions possibles ; lock : mise figée
-  function set({ msg, hands, enabled: en, lock }) {
+  // pastilles posées à côté des cartes : tags() → [{ u, v, html, cls }] en mètres sur le tapis, relu à chaque image
+  let tags = () => [], raf = 0, alive = true, old = '';
+  const tagBox = $('.tags');
+  (function follow() {
+    if (!alive) return;
+    raf = requestAnimationFrame(follow);
+    const list = tags(), html = list.map((t) => `<span class="${t.cls || ''}">${t.html}</span>`).join('');
+    if (html !== old) { old = html; tagBox.innerHTML = html; }
+    list.forEach((t, i) => { const p = where(t.u, t.v); tagBox.children[i].style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`; });
+  })();
+  // msg : message (HTML) ; tags : pastilles ; enabled : actions possibles ; lock : mise figée
+  function set({ msg, tags: tg, enabled: en, lock, stake: st }) {
+    if (st != null) stake = st;
     if (msg != null) $('.slot-msg').innerHTML = msg;
-    if (hands != null) $('.tb-hands').innerHTML = hands;
+    if (tg) tags = tg;
     if (en) enabled = new Set(en);
     if (lock != null) chipLocked = lock;
     paint();
   }
-  root.addEventListener('click', (e) => {
+  root.onclick = (e) => { // un seul à la fois : celui du jeu d'avant ne doit plus répondre
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.chip && !chipLocked) { chip = +b.dataset.chip; sfx.play('ui'); paint(); }
     else if (b.dataset.a && enabled.has(b.dataset.a)) onAction(b.dataset.a);
     else if (b.hasAttribute('data-help')) { pay.hidden = !pay.hidden; sfx.play('ui'); }
     else if (b.hasAttribute('data-close')) onClose();
-  });
+  };
   paint();
   return {
     get chip() { return chip; },
     set,
-    // le résultat de la donne, en grand au-dessus du tapis
-    result(text, cls) { const d = document.createElement('div'); d.className = `tb-result ${cls}`; d.textContent = text; root.querySelector('.tb-result')?.remove(); root.append(d); setTimeout(() => d.remove(), 2200); },
     key(code) {
       // plusieurs actions peuvent partager une touche (Espace : distribuer puis tirer) : celle qui est possible passe devant
       const hits = actions.filter((x) => x.key === code), a = hits.find((x) => enabled.has(x.id)) || hits[0];
@@ -58,6 +74,6 @@ export function mountTable(root, { title, chips, chip: chip0, actions, help, sfx
       if (code === 'KeyG') { pay.hidden = !pay.hidden; return true; }
       return false;
     },
-    dispose() { root.innerHTML = ''; },
+    dispose() { root.classList.remove('playing'); alive = false; cancelAnimationFrame(raf); root.innerHTML = ''; },
   };
 }
