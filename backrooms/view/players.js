@@ -696,6 +696,17 @@ export function createPlayerAvatars(scene, lamps = LAMPS) {
       poseHand(a, 'L', fp && fp.grips.L ? fp.grips.L.kind : null, dt);
     }
     a.g.updateMatrixWorld(true);
+    // ses propres bras sont devant l'ampoule : ils ne font pas d'ombre ; le corps des autres, si
+    if (a.castFp !== !!fp || a.castOf !== a.root) {
+      a.castFp = !!fp;
+      a.castOf = a.root;
+      a.g.traverse((o) => {
+        if (!o.isMesh) return;
+        o.userData.shade = 1;
+        o.receiveShadow = true;
+        o.castShadow = !fp;
+      });
+    }
     a.reached = null;
     if (fp && a.bones) {
       // la caméra à la place des yeux : le corps glisse sous elle (de côté et en hauteur : accroupi, la caméra descend

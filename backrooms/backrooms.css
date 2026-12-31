@@ -715,6 +715,9 @@ body.touch .click-prompt .ctrl-choice { display: none; }
   .grab-bar { width: 220px; }
 }
 
+/* ⚙ ouvert : la fiche de pause s'efface, on voit l'effet des réglages sur l'image ; le calibrage passe à gauche du panneau */
+body:has(.ddvol:not([hidden])) .click-prompt { visibility: hidden; }
+body:has(.ddvol:not([hidden])) .calib { left: 24%; }
 /* calibrage de la luminosité (réglages) */
 .calib { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; background: #000; padding: 18px 22px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; justify-content: center; width: 320px; }
 .calib i { width: 70px; height: 70px; display: block; }

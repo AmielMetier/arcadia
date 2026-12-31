@@ -16,7 +16,7 @@ import { createBackroomsTextures } from './textures.js';
 import { createVhsFilter } from './vhs.js';
 import { autoRes, RES_MIN, AUTO_MIN } from './autores.js';
 import { runBlur } from './runblur.js';
-import { leafShade, createGfx, gfxU, DBG_GLSL, GFX_PARS, REL_GLSL, PRESETS, LOOKS, detailTex, gfxKey, gfxPatch, gfxShader } from './gfx.js';
+import { leafShade, createGfx, gfxU, DBG_GLSL, GFX_PARS, REL_GLSL, PRESETS, presetOf, LOOKS, detailTex, gfxKey, gfxPatch, gfxShader } from './gfx.js';
 import { mirrorU, renderMirror } from './mirror.js';
 import { createAir } from './air.js';
 import { createMotes } from './motes.js';
@@ -194,7 +194,7 @@ const modelsLoaded = async () => {
 };
 
 // Réglages d'image du joueur (view/../app.js) : champ de vision, mouvements de caméra, luminosité, flashs, qualité
-const OPTS = { fov: 72, motion: 1, blur: 1, brightness: 1, reduceFlashes: false, quality: 'auto', tape: false };
+const OPTS = { fov: 72, motion: 1, blur: 1, brightness: 1, reduceFlashes: false, quality: 'auto', gfx: {}, tape: false }; // gfx : les niveaux choisis un par un (qualité « custom »)
 // L'étalonnage de chaque niveau (vhs.setGrade) : low teinte les ombres (couloirs sombres), high les zones éclairées.
 // Le contraste : 0,12 à 0,18 là où c'est éclairé, 0,08 au plus dans les niveaux sombres (la courbe épargne les noirs, mais
 // une pénombre y perdrait encore). shade : la pénombre relevée, noir compris à zéro (la lampe reste utile)
@@ -2114,7 +2114,7 @@ float bkCaust(vec2 uv, float t) {
                 if (n >= NUM_POINT_LIGHTS && spotLights[n - NUM_POINT_LIGHTS].color.r > 0.0 && distance(spotLights[n - NUM_POINT_LIGHTS].position, -vViewPosition) < spotLights[n - NUM_POINT_LIGHTS].distance) lv = spotLights[n - NUM_POINT_LIGHTS].position;
                 #endif
                 // (la sienne part de l'œil : ce qu'elle ne touche pas ne se voit pas)
-                if (uWalls > 0.5 && dot(lv, lv) > 0.25) a = 1.0;
+                if (uWalls > 0.5 && dot(lv, lv) > 0.5) a = 1.0;
                 from = cameraPosition + lv * mat3(viewMatrix);
               }
               if (a < 0.0005) continue;
@@ -4943,12 +4943,12 @@ void main() {
         return alarm ? -1 : power; // -1 : la phase rouge
       },
       floorY: group.position.y,
-      lightQuality(low) {
-        bakeUniforms.uLowQ.value = low ? 1 : 0;
-        if (dynU.uOccInfo) dynU.uOccInfo.value.w = low ? 0 : 1;
+      lightQuality(q) {
+        bakeUniforms.uLowQ.value = q.rel ? 0 : 1;
+        if (dynU.uOccInfo) dynU.uOccInfo.value.w = q.shadow ? 1 : 0;
         if (groundFog) {
-          groundFog.u.uHaze.value = low ? 0 : L2 ? 0.01 : 0.006;
-          groundFog.u.uHazeLamp.value = low ? 0 : L2 ? 0.0025 : 0.0035;
+          groundFog.u.uHaze.value = (L2 ? 0.01 : 0.006) * q.haze;
+          groundFog.u.uHazeLamp.value = (L2 ? 0.0025 : 0.0035) * q.haze;
         }
       },
       update(sim, P, time, dt) {
@@ -5765,12 +5765,21 @@ void main() {
   const look = LOOKS[L1 ? 'l1' : L2 ? 'pool' : PIPES ? 'pipes' : L3 ? 'hotel' : MALL ? 'mall' : OCEAN ? 'ocean' : 'l0'];
   let q = PRESETS.high;
   const setPreset = (name) => {
-    q = PRESETS[name] || PRESETS.high;
+    q = name === 'custom' ? presetOf(OPTS.gfx) : PRESETS[name] || PRESETS.high;
     gfxU.uGfx.value = q.rel;
     gfxU.uPar.value = q.par;
     gfxU.uPud.value = q.mirror ? 1 : 0;
     mirrorU.uReflOn.value = 0;
-    for (const fl of floorViews) fl.lightQuality?.(name === 'low');
+    for (const fl of floorViews) fl.lightQuality?.(q);
+    const sh = flashLight.shadow;
+    sh.intensity = q.shadow ? 1 : 0;
+    if (q.shadow && sh.mapSize.x !== q.shadow) {
+      sh.mapSize.setScalar(q.shadow);
+      sh.map?.dispose();
+      sh.map = null;
+    }
+    setShade(q.shadow > 0);
+    tickT = 0; // (les textures changent de finesse à l'image suivante)
   };
   const air = createAir();
   // le miroir de l'image qui vient (l'eau, sinon le sol de l'étage où l'on est) ; aucun sur une caméra de surveillance
@@ -5794,11 +5803,13 @@ void main() {
 
   // Lampe torche du joueur (attachée à la caméra)
   // un faisceau serré au bord très doux, et un halo large et faible autour (comme une vraie torche) : pas de disque net
+  // tenue à la hanche, pas à l'œil : c'est cet écart qui fait voir ses ombres (partie de l'œil, une ombre se cache
+  // derrière ce qui la fait). De côté puis sous l'œil, en mètres ; moins de 0,38 de côté, le rayon d'un joueur : elle
+  // n'entre jamais dans un mur. Placée à chaque image (holdLamp)
+  const LAMP_AT = [0.3, 0.52];
   const flashLight = new THREE.SpotLight('#fff1d0', 17, 24, Math.PI / 8, 0.85, 1.5);
-  flashLight.position.set(0.15, -0.12, 0);
   camera.add(flashLight);
   const flashSpill = new THREE.SpotLight('#ffe9c4', 4, 14, Math.PI / 4.2, 1, 1.8);
-  flashSpill.position.set(0.15, -0.12, 0);
   camera.add(flashSpill);
   const flashTarget = new THREE.Object3D();
   flashTarget.position.set(0, -0.2, -5);
@@ -5806,6 +5817,71 @@ void main() {
   flashLight.target = flashTarget;
   flashSpill.target = flashTarget;
   scene.add(camera);
+  // à la verticale sous l'œil quel que soit le regard (sinon lever la tête l'enverrait dans le mur d'en face), et jamais sous
+  // le plancher, même accroupi ou sous un lit
+  const holdLamp = (floorY) => {
+    const drop = Math.max(0.1, Math.min(LAMP_AT[1], camera.position.y - floorY - 0.25));
+    const a = camera.rotation.x;
+    flashLight.position.set(LAMP_AT[0], -drop * Math.cos(a), drop * Math.sin(a));
+    flashSpill.position.copy(flashLight.position);
+  };
+  holdLamp(0);
+  // Ses ombres portées : une carte de profondeur vue de la lampe, refaite pour l'image du joueur seulement (ni pour le
+  // miroir ni pour le médaillon), et seulement lampe allumée. Le halo large, lui, n'en fait pas : il adoucit l'ombre.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  flashLight.shadow.camera.near = 0.45; // (plus près : la main, et le meuble contre lequel on est collé)
+  flashLight.shadow.bias = -0.0005;
+  flashLight.shadow.radius = 2;
+  let shadeCold = true; // la première, même éteinte : ses programmes se préparent pendant le chargement
+  scene.onBeforeRender = (r, s, cam) => {
+    if (cam !== camera || !flashLight.castShadow || !(shadeCold || (flashLight.intensity > 0 && flashLight.shadow.intensity > 0))) return;
+    shadeCold = false;
+    r.shadowMap.needsUpdate = true;
+  };
+  // Avec ou sans ombre, chaque matière a un autre programme : couper le réglage enlève aussi son coût. En pleine partie, les
+  // nouveaux se préparent à côté pendant que l'image continue avec les anciens, puis on bascule d'un coup (jamais d'arrêt)
+  let shadeRun = 0;
+  const setShade = async (on) => {
+    const run = ++shadeRun;
+    if (flashLight.castShadow === on) return;
+    if (compiled) await compile(on);
+    if (run === shadeRun && liveScene === api) flashLight.castShadow = on;
+  };
+  // La finesse des textures, sans les recharger : la carte part d'une version plus petite (mip) et lit plus ou moins de points
+  // sur ce qui est vu en biais (aniso). Seulement celles qui se répètent (murs, sols, modèles) : un panneau ou un code écrit
+  // reste lisible
+  const texSet = new WeakMap(); // texture → le réglage déjà posé
+  const fitTextures = (mats) => {
+    const key = q.mip * 100 + q.aniso;
+    for (const m of [].concat(mats)) for (const k of ['map', 'bumpMap', 'normalMap', 'specularMap', 'roughnessMap']) {
+      const t = m && m[k];
+      if (!t || t.wrapS !== THREE.RepeatWrapping || !t.generateMipmaps || (texSet.get(t) || 0) === key) continue;
+      const tex = renderer.properties.get(t).__webglTexture;
+      if (!tex) continue; // (pas encore sur la carte : au prochain passage)
+      texSet.set(t, key);
+      const gl = renderer.getContext();
+      const ext = renderer.extensions.get('EXT_texture_filter_anisotropic');
+      renderer.state.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, Math.min(q.mip, Math.max(0, Math.floor(Math.log2((t.image?.width || 1) / 256)))));
+      if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(q.aniso || t.anisotropy, renderer.capabilities.getMaxAnisotropy()));
+    }
+  };
+  // qui en fait : tout ce qui est plein, sauf ce que l'on tient (devant l'ampoule). Un objet n'est vu qu'une fois ; ceux qui
+  // arrivent en route (modèle chargé, joueur qui entre) le sont dans la seconde
+  let tickT = 0;
+  const tagCasters = () => scene.traverse((o) => {
+    if (!o.isMesh) return;
+    fitTextures(o.material);
+    if (o.userData.shade) return;
+    o.userData.shade = 1;
+    o.receiveShadow = true;
+    const m = [].concat(o.material)[0];
+    let mine = false;
+    for (let p = o; p && !mine; p = p.parent) mine = p === camera;
+    o.castShadow = !mine && !!m && !m.transparent && !m.isShaderMaterial;
+  });
 
   // Ce que l'on tient devant soi : la lampe torche dans la main droite, et dans la main gauche l'objet de la case
   // choisie (eau d'amande ou piles ; l'échelle, trop grande, reste dans le sac). Ils suivent la caméra et prennent
@@ -6197,7 +6273,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     monsterGroup,
     vhs,
     // les effets de l'image, un par un (diagnostic : gfxdebug.js)
-    gfx: createGfx({ vhs, scene, grade, air, motes, preset: () => q, reflect: mirrorPass, water: L2 }),
+    gfx: createGfx({ vhs, scene, grade, air, motes, preset: () => q, reflect: mirrorPass, water: L2, lamp: flashLight }),
     get lightHere() {
       return lightNow;
     },
@@ -6272,6 +6348,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
           m.dispose();
         }
       });
+      flashLight.dispose(); // (sa carte d'ombre)
       vhs.dispose?.();
       inset.dispose();
       renderer.renderLists.dispose();
@@ -6286,11 +6363,16 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       // « auto » : la bande de la qualité haute (720 lignes, halo), puis la résolution dynamique (dans render) ajuste
       // les lignes. Avant, « auto » ne rappelait pas setQuality : revenir de « basse » à « auto » restait en basse.
       // Seulement quand la qualité change : setQuality remet les lignes au maximum et retaille l'image
-      if (OPTS.quality !== qualityWas) {
-        qualityWas = OPTS.quality;
+      // (« custom » : la bande de la haute, chaque réglage choisi un par un dans OPTS.gfx)
+      const custom = OPTS.quality === 'custom';
+      const wanted = OPTS.quality + (custom ? JSON.stringify(OPTS.gfx) : '');
+      if (wanted !== qualityWas) {
+        qualityWas = wanted;
         vhs.setQuality?.(OPTS.quality === 'auto' ? 'high' : OPTS.quality);
+        if (custom && OPTS.gfx.lines > 0) vhs.setLines(OPTS.gfx.lines);
         // Level 1, qualité basse : ni ombres des feux de couleur, ni lumière dans la poussière
         setPreset(OPTS.quality === 'auto' ? 'high' : OPTS.quality);
+        vhs.setLook(q.halo, q.grain);
         autoLow = false;
         autoMid = false;
         floorT = 0;
@@ -6468,6 +6550,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
 
       // allumer ou éteindre la lampe ne change pas le nombre de lumières (sinon tous les matériaux se recompilent)
       const lampOn = P.flashlight && P.status === 'alive';
+      holdLamp(feetY(sim.stairs, P.x, P.z, P.floor || 0));
       // pile faible : la lampe faiblit et clignote
       const bat = P.battery ?? 100;
       flashLight.intensity = !lampOn ? 0 : 17 * (bat < 15 ? 0.45 + (Math.random() < 0.12 ? -0.4 : 0.15) : bat < 35 ? 0.75 : 1);
@@ -6830,16 +6913,17 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
 
       // résolution dynamique : moins de lignes quand l'image peine, plus quand elle tient la cadence de l'écran
       // (jusqu'à la pleine définition de l'écran à l'œil nu, aux lignes de la bande au caméscope)
-      if (OPTS.quality === 'auto' && vhs.setLines) {
+      const auto = OPTS.quality === 'auto';
+      if (auto || (OPTS.quality === 'custom' && OPTS.gfx.lines === 'auto')) {
         // (tant que les effets ajoutés n'ont pas été allégés, la définition ne descend pas sous 600 lignes : une image nette
         // sans miroir vaut mieux qu'une image floue avec)
-        const floor = autoMid ? RES_MIN : AUTO_MIN;
+        const floor = autoMid || !auto ? RES_MIN : AUTO_MIN; // (réglages choisis un par un : on n'y touche pas, seule la définition s'adapte)
         const ln = res.step(dt * 1000, time, vhs.maxLines || 720, floor);
         vhs.setLines(ln);
         // « Auto » sur une machine modeste : la définition est au plancher depuis 4 s et l'image peine encore. On passe
         // aux effets de la qualité basse (ni reflet de la salle dans l'eau, ni usure fine du carrelage, ni lumière dans
         // la poussière) pour le reste du niveau : la définition peut alors remonter
-        if (!autoLow && ln <= Math.min(floor, vhs.maxLines || 720) && res.avg > 20) {
+        if (auto && !autoLow && ln <= Math.min(floor, vhs.maxLines || 720) && res.avg > 20) {
           floorT += dt;
           if (floorT > (autoMid ? 4 : 1.5)) {
             // d'abord sans miroir ni parallaxe ; si ça ne suffit pas, 4 s plus tard, le strict nécessaire
@@ -6893,6 +6977,10 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       motes.update(dt, time, vhs.lines, cctvCam ? 0 : q.motes, camera, (floorViews[P.floor || 0] || floorViews[0]).bake, (floorViews[P.floor || 0] || floorViews[0]).floorY, CEIL, air.u);
       motes.points.material.uniforms.uK.value = look.motes;
       mirrorPass(cctvCam);
+      if ((tickT -= dt) <= 0) {
+        tickT = 1;
+        tagCasters();
+      }
       if (!compiled) {
         primed();
         primed = null;
@@ -6936,6 +7024,51 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   };
   liveScene = api;
   detailTex();
+  // Un matériau à la fois, en rendant la main à la page toutes les 25 ms : même préparés d'avance, cinquante programmes
+  // lancés d'un trait puis relus d'un trait figeaient l'écran de chargement plusieurs secondes
+  const seenBy = [new WeakMap(), new WeakMap()]; // sans et avec l'ombre de la torche : matériau → les formes déjà compilées (couleur par exemplaire, squelette…)
+  const compile = async (shade = flashLight.castShadow) => {
+    const seen = seenBy[+shade];
+    const todo = [];
+    scene.traverse((o) => {
+      if (!o.material) return;
+      const kind = `${!!o.isInstancedMesh}${!!o.instanceColor}${!!o.isSkinnedMesh}${!!o.receiveShadow}${Object.keys(o.geometry?.attributes || {})}`;
+      for (const m of [].concat(o.material)) {
+        const had = seen.get(m) || seen.set(m, new Set()).get(m);
+        if (had.has(kind)) continue;
+        had.add(kind);
+        todo.push(o);
+        break;
+      }
+    });
+    const waits = [];
+    let t0 = performance.now();
+    const breathe = async () => {
+      if (performance.now() - t0 < 25) return;
+      await new Promise((r) => setTimeout(r));
+      t0 = performance.now();
+    };
+    for (const o of todo) {
+      if (liveScene !== api) return;
+      // (l'objet seul, avec les lumières de toute la scène)
+      const only = { traverse: (fn) => fn(o), traverseVisible: () => {} };
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(vhs.target);
+      const was = flashLight.castShadow; // (l'image en cours garde ses programmes : voir setShade)
+      flashLight.castShadow = shade;
+      waits.push(renderer.compileAsync(only, camera, scene));
+      flashLight.castShadow = was;
+      renderer.setRenderTarget(before);
+      await breathe();
+    }
+    await Promise.all(waits);
+    for (const p of [...renderer.info.programs]) {
+      if (liveScene !== api) return;
+      while (!p.isReady() && liveScene === api) await new Promise((r) => setTimeout(r, 20)); // (une image dessinée entre-temps fait croire à compileAsync que tout est prêt)
+      p.getUniforms();
+      await breathe();
+    }
+  };
   api.applyOptions();
   // les matériaux se compilent en arrière-plan AVANT la première image : tant que ce n'est pas fini, rien n'est
   // dessiné (render ne fait rien). Avant, le dessin commençait tout de suite, et chaque matériau pas encore prêt
@@ -6949,46 +7082,6 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     setTimeout(ok, 40000);
     // pour la cible du caméscope, pas pour l'écran : three.js en tire des programmes différents. Compilés pour l'écran,
     // ils ne servaient à rien, et la première image les refaisait tous d'un coup (page figée 15 s : « ne répond pas »)
-    // Un matériau à la fois, en rendant la main à la page toutes les 25 ms : même préparés d'avance, cinquante programmes
-    // lancés d'un trait puis relus d'un trait figeaient l'écran de chargement plusieurs secondes
-    const seen = new WeakMap(); // matériau → les formes déjà compilées (couleur par exemplaire, squelette…)
-    const compile = async () => {
-      const todo = [];
-      scene.traverse((o) => {
-        if (!o.material) return;
-        const kind = `${!!o.isInstancedMesh}${!!o.instanceColor}${!!o.isSkinnedMesh}${!!o.receiveShadow}${Object.keys(o.geometry?.attributes || {})}`;
-        for (const m of [].concat(o.material)) {
-          const had = seen.get(m) || seen.set(m, new Set()).get(m);
-          if (had.has(kind)) continue;
-          had.add(kind);
-          todo.push(o);
-          break;
-        }
-      });
-      const waits = [];
-      let t0 = performance.now();
-      const breathe = async () => {
-        if (performance.now() - t0 < 25) return;
-        await new Promise((r) => setTimeout(r));
-        t0 = performance.now();
-      };
-      for (const o of todo) {
-        if (liveScene !== api) return;
-        // (l'objet seul, avec les lumières de toute la scène)
-        const only = { traverse: (fn) => fn(o), traverseVisible: () => {} };
-        const before = renderer.getRenderTarget();
-        renderer.setRenderTarget(vhs.target);
-        waits.push(renderer.compileAsync(only, camera, scene));
-        renderer.setRenderTarget(before);
-        await breathe();
-      }
-      await Promise.all(waits);
-      for (const p of [...renderer.info.programs]) {
-        if (liveScene !== api) return;
-        p.getUniforms();
-        await breathe();
-      }
-    };
     // une première passe pendant que les modèles se chargent (la carte travaille déjà), une seconde quand ils sont tous
     // là (au plus 15 s) : un modèle arrivé après la première avait encore ses matériaux à compiler en pleine image
     (async () => {

@@ -59,6 +59,7 @@ uniform float uExposure;
 uniform vec2 uRes;      // taille du canvas, en pixels
 uniform float uLines;   // lignes de la bande (balayage, bruit par ligne)
 uniform float uBloomOn;
+uniform float uGrain;
 uniform float uHead;    // commutation des têtes
 uniform float uTracking;
 uniform float uSignal;  // perte de signal
@@ -223,7 +224,7 @@ void main() {
   // mise au point qui cherche
   if (uFocus > 0.001) col = mix(col, texture2D(tFocus, S(uv)).rgb, smoothstep(0.0, 0.35, uFocus));
   // halo des néons et des lumières vives (il bave plus sur la bande)
-  if (uBloomOn > 0.5) col += texture2D(tBloom, S(uv)).rgb * (mix(1.1, 0.8, uFin) + cm * 0.5);
+  if (uBloomOn > 0.0) col += texture2D(tBloom, S(uv)).rgb * (mix(1.1, 0.8, uFin) + cm * 0.5) * uBloomOn;
   // balance des blancs du caméscope
   col *= uWhite;
 
@@ -346,9 +347,10 @@ void main() {
   float cyc = uLines * 0.4;
   float sAmp = 0.06 * cm * clamp((uRes.y / cyc - 1.8) / 0.8, 0.0, 1.0);
   col *= 1.0 - sAmp + sAmp * sin(vUv.y * cyc * 6.2831853);
-  // grain : à peine à l'œil nu ; fort au caméscope, et plus encore dans le noir et en mode nuit
+  // grain : à peine à l'œil nu (ce peu-là reste toujours : sans lui, les dégradés sombres font des bandes) ; fort au
+  // caméscope, et plus encore dans le noir et en mode nuit ; réglé sur « fort », il se voit aussi à l'œil nu
   float gain = clamp((uExposure - 1.0) * 0.06, 0.0, 0.04);
-  col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * (0.006 + dg0 * 0.05 + cm * (0.03 + gain) + uNight * mix(0.09, 0.055, uNightGain) + dg * 0.18);
+  col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * (0.006 + uGrain * (dg0 * 0.05 + cm * (0.03 + gain) + uNight * mix(0.09, 0.055, uNightGain) + dg * 0.18) + max(uGrain - 1.0, 0.0) * 0.03);
   col += band * dg * 0.05;
   // parasites blancs : seulement quand l'entité est là
   if (dg > 0.05 && hash(vec2(floor(vUv.x * 160.0), floor(vUv.y * 120.0) + floor(uTime * 20.0))) > 1.0 - dg * 0.004) col += soft > 0.5 ? 0.2 : 0.5;
@@ -440,7 +442,8 @@ export function createVhsFilter(renderer) {
       uExposure: { value: 1.2 },
       uRes: { value: new THREE.Vector2(1, 1) },
       uLines: { value: LINES },
-      uBloomOn: { value: 1 },
+      uBloomOn: { value: 1 }, // la force du halo (0 : aucun)
+      uGrain: { value: 1 }, // la force du grain
       uHead: { value: FX_DEFAULTS.headSwitch },
       uTracking: { value: 0 },
       uSignal: { value: 0 },
@@ -684,9 +687,13 @@ void main() {
       tapeLines = QUALITY[quality];
       fullOk = quality === 'high';
       wantLines = fullOk ? MAX_LINES : tapeLines;
-      bloomOn = quality !== 'low';
-      U.uBloomOn.value = bloomOn ? 1 : 0;
       applySize();
+    },
+    // les réglages du joueur : la force du halo des lampes et celle du grain (1 : normale)
+    setLook(halo, grain) {
+      bloomOn = halo > 0;
+      U.uBloomOn.value = halo;
+      U.uGrain.value = grain;
     },
     // résolution dynamique : n lignes de rendu (240 à 1080, arrondi à 8). Le balayage reste calé sur la qualité,
     // et la taille ne change qu'au plus toutes les 0,5 s (appliquée au rendu suivant)

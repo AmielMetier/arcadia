@@ -46,15 +46,32 @@ export const gfxU = {
   ...mirrorU,
 };
 
-// Ce que chaque qualité calcule (« auto » part de high et descend si la machine peine) :
-//   rel : relief et brillance variable ; par : parallaxe ; ao : échantillons d'occlusion ; haze : poussière éclairée et
-//   faisceau ; mirror : lignes du miroir des sols mouillés ; water : lignes du miroir de l'eau ; motes : grains de poussière
-export const PRESETS = {
-  low: { rel: 0, par: 0, ao: 0, haze: 0, mirror: 0, water: 0, motes: 0 },
-  medium: { rel: 1, par: 0, ao: 8, haze: 1, mirror: 0, water: 360, motes: 0.4 },
-  high: { rel: 1, par: 1, ao: 12, haze: 1, mirror: 288, water: 360, motes: 0.7 },
-  ultra: { rel: 1, par: 1, ao: 20, haze: 1, mirror: 720, water: 720, motes: 1 },
+// Les réglages de l'image un par un (menu ⚙ Graphismes) : pour chacun ses quatre niveaux, du coupé au plus fort.
+//   tex : mip (0 : pleine finesse, 1 : moitié, 2 : quart) et aniso (netteté vue en biais ; 0 : celle prévue par la matière)
+//   rel, par : relief et brillance variable, parallaxe ; shadow : côté de la carte d'ombre de la torche ; ao : échantillons
+//   d'occlusion ; mirror, water : lignes du miroir des sols mouillés et de l'eau ; haze : poussière éclairée et faisceau ;
+//   motes : grains de poussière ; halo, grain : passe finale (vhs.js)
+export const LEVELS = {
+  tex: [{ mip: 2, aniso: 1 }, { mip: 1, aniso: 4 }, { mip: 0, aniso: 0 }, { mip: 0, aniso: 16 }],
+  relief: [{ rel: 0, par: 0 }, { rel: 0.5, par: 0 }, { rel: 1, par: 0 }, { rel: 1, par: 1 }],
+  shadow: [{ shadow: 0 }, { shadow: 512 }, { shadow: 1024 }, { shadow: 2048 }],
+  ao: [{ ao: 0 }, { ao: 8 }, { ao: 12 }, { ao: 20 }],
+  mirror: [{ mirror: 0, water: 0 }, { mirror: 0, water: 360 }, { mirror: 288, water: 360 }, { mirror: 720, water: 720 }],
+  haze: [{ haze: 0 }, { haze: 0.5 }, { haze: 1 }, { haze: 1.6 }],
+  motes: [{ motes: 0 }, { motes: 0.4 }, { motes: 0.7 }, { motes: 1 }],
+  halo: [{ halo: 0 }, { halo: 0.5 }, { halo: 1 }, { halo: 1.6 }],
+  grain: [{ grain: 0 }, { grain: 1 }, { grain: 2 }, { grain: 3 }], // (1 : à peine à l'œil nu, net au caméscope)
 };
+// le niveau de chaque réglage dans chaque qualité (« auto » part de high et descend si la machine peine)
+export const PRESET_LEVELS = {
+  low: { tex: 2, relief: 0, shadow: 0, ao: 0, mirror: 0, haze: 0, motes: 0, halo: 0, grain: 1 },
+  medium: { tex: 2, relief: 2, shadow: 1, ao: 1, mirror: 1, haze: 2, motes: 1, halo: 2, grain: 1 },
+  high: { tex: 2, relief: 3, shadow: 2, ao: 2, mirror: 2, haze: 2, motes: 2, halo: 2, grain: 1 },
+  ultra: { tex: 3, relief: 3, shadow: 3, ao: 3, mirror: 3, haze: 2, motes: 3, halo: 2, grain: 1 },
+};
+// des niveaux aux valeurs ; un niveau absent ou abîmé (sauvegarde du navigateur) reprend celui de « haute »
+export const presetOf = (levels) => Object.assign({}, ...Object.keys(LEVELS).map((k) => LEVELS[k][levels?.[k]] || LEVELS[k][PRESET_LEVELS.high[k]]));
+export const PRESETS = Object.fromEntries(Object.entries(PRESET_LEVELS).map(([name, levels]) => [name, presetOf(levels)]));
 
 // Ce que chaque lieu demande : haze (lumière renvoyée par la poussière, par mètre), beam (le faisceau de la lampe), ao et
 // aoR (force et portée de l'occlusion), motes (éclat des grains). Level 1 et Poolrooms : la brume en volume fait déjà
@@ -331,6 +348,8 @@ export function createGfx(S) {
     // la finition des matières et des lampes : reflets, rebond, halo, hautes lumières, arêtes, taches
     'finition': { on: () => gfxU.uFin.value > 0, cut: () => all(() => swap(gfxU.uFin, 0), () => swap(U.uFin, 0), () => swap(A.uEdge, 0)) },
     'murs': { on: () => gfxU.uWalls.value > 0, cut: () => swap(gfxU.uWalls, 0) }, // les lampes des autres, arrêtées par les murs
+    // (l'ombre seule : la lampe garde sa place ; le calcul reste dans les matières, son coût se mesure contre l'ancien code)
+    'ombres de la lampe': { on: () => S.lamp.castShadow && S.lamp.shadow.intensity > 0, cut: () => { const s = S.lamp.shadow, k = s.intensity; s.intensity = 0; return () => (s.intensity = k); } },
     'gain de nuit': { on: () => U.uNight.value > 0, cut: () => swap(U.uNightGain, 0) },
     // tout ce que cette refonte ajoute, d'un coup : l'image d'avant
     'refonte': { on: () => gfxU.uGfx.value > 0, cut: () => all(FX['relief des matières'].cut, FX.occlusion.cut, FX['poussière éclairée'].cut, FX.grains.cut, FX.flaques.cut, FX.horizon.cut, FX['gain de nuit'].cut, () => (S.water ? () => {} : FX.miroir.cut()), FX['étalonnage'].cut) },

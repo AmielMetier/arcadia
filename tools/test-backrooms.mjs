@@ -5079,7 +5079,7 @@ test("puits sans fond : l'entité ne marche plus au-dessus, elle les contourne ;
 // ------------------------------------------------------------------ les bugs relevés par l'audit (5.25)
 import { autoRes, RES_MIN, AUTO_MIN } from '../backrooms/view/autores.js';
 import { runBlur, RADIAL, TURN_MAX } from '../backrooms/view/runblur.js';
-import { PRESETS, LOOKS, RELIEF, detailTex, gfxKey, litBy } from '../backrooms/view/gfx.js';
+import { PRESETS, LEVELS, PRESET_LEVELS, presetOf, LOOKS, RELIEF, detailTex, gfxKey, litBy } from '../backrooms/view/gfx.js';
 
 test("à plusieurs : chaque action qu'un invité envoie est acceptée par l'hôte, et il en fait quelque chose (le saut était jeté)", () => {
   const src = fs.readFileSync(new URL('../backrooms/app.js', import.meta.url), 'utf8');
@@ -6442,8 +6442,23 @@ test('Flou de course : il monte en courant, s\'éteint au pas, reste borné, et 
   assert.equal(go(30, false)[2], 0, 'on s\'arrête : il s\'en va');
 });
 
+test("réglages graphiques : quatre niveaux par paramètre, chaque qualité les remplit tous, un choix abîmé reprend la haute, le menu les montre tous", () => {
+  const keys = Object.keys(LEVELS).sort();
+  for (const k of keys) assert.equal(LEVELS[k].length, 4, `« ${k} » a quatre niveaux`);
+  for (const name in PRESET_LEVELS) {
+    assert.deepEqual(Object.keys(PRESET_LEVELS[name]).sort(), keys, `« ${name} » règle tout`);
+    assert.deepEqual(presetOf(PRESET_LEVELS[name]), PRESETS[name]);
+  }
+  for (const bad of [undefined, {}, { ao: 9, tex: 'x', shadow: -1, lines: 480 }]) assert.deepEqual(presetOf(bad), PRESETS.high, 'repli sur la haute');
+  assert.equal(presetOf({ ...PRESET_LEVELS.high, shadow: 0 }).shadow, 0);
+  const app = fs.readFileSync(new URL('../backrooms/app.js', import.meta.url), 'utf8');
+  const shown = [...app.matchAll(/gfxItem\('(\w+)', '[^[]*\[([^\]]*)\]\)/g)].filter((m) => m[1] !== 'lines');
+  assert.deepEqual(shown.map((m) => m[1]).sort(), keys, 'une ligne du menu par paramètre');
+  for (const m of shown) assert.equal(m[2].split(',').length, 4, `« ${m[1]} » : un bouton par niveau`);
+});
+
 test("image : la qualité basse coupe tout, chaque lieu a son réglage, chaque relief demandé existe, le relief ne penche pas", () => {
-  assert.ok(Object.values(PRESETS.low).every((v) => v === 0), 'basse : aucun des effets ajoutés');
+  assert.ok(Object.entries(PRESETS.low).every(([k, v]) => k === 'grain' || v === 0), 'basse : aucun des effets ajoutés');
   for (const k in PRESETS.low) assert.ok(PRESETS.medium[k] <= PRESETS.high[k] && PRESETS.high[k] <= PRESETS.ultra[k], `« ${k} » monte avec la qualité`);
   const read = (f) => fs.readFileSync(new URL(`../backrooms/${f}`, import.meta.url), 'utf8');
   const scene = read('view/scene.js');
@@ -6451,6 +6466,9 @@ test("image : la qualité basse coupe tout, chaque lieu a son réglage, chaque r
   assert.deepEqual([...zone.matchAll(/^  (\w+): /gm)].map((m) => m[1]).sort(), Object.keys(LOOKS).sort(), 'un réglage par lieu étalonné');
   for (const f of ['scene', 'water', 'mall', 'hotelLobby']) for (const m of read(`view/${f}.js`).matchAll(/\brel: '(\w+)'/g)) assert.ok(RELIEF[m[1]], `le relief « ${m[1]} » (${f}.js) existe`);
   for (const f of ['mirror', 'air', 'motes', 'gfx']) assert.ok(read('index.html').includes(`'view/${f}.js'`), `${f}.js est préchargé`);
+  const [side, drop] = JSON.parse(/const LAMP_AT = (\[[^\]]*\]);/.exec(scene)[1]);
+  assert.ok(side < PLAYER_RADIUS, 'la lampe reste dans le rayon du joueur : dans un mur, ses ombres noirciraient tout');
+  assert.ok(side * side + drop * drop < Number(/dot\(lv, lv\) > ([\d.]+)\)/.exec(scene)[1]), 'les murs ne la prennent pas pour celle d\'un coéquipier');
   assert.notEqual(gfxKey({ rel: 'paper' }), gfxKey({ rel: 'paper', mir: 1 }), 'deux nuanceurs différents, deux clés');
   // la pente moyenne est nulle : sinon toute la surface s'éclairerait de travers, et s'éteindrait au loin
   const { data } = detailTex().image;

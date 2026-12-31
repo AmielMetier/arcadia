@@ -6,6 +6,7 @@ import { floorKey as mallFloorKey } from './view/mall.js';
 import { hasLineOfSight } from './engine/nav.js';
 import { bfs, CELL_SIZE, cellsOnSeg, T } from './engine/map.js';
 import { createBackroomsScene, setMonsterMode, setSceneOptions, onGlContext, sceneGl } from './view/scene.js';
+import { LEVELS, PRESET_LEVELS } from './view/gfx.js';
 import { createSlideRide } from './view/slide.js';
 import { MOUTH, SLIDES } from './engine/poolrooms.js';
 import { BackroomsSfx } from './view/sfx.js';
@@ -183,7 +184,7 @@ onGlContext((ok) => {
 // Réglages du joueur (sur cet appareil) : souris, image, accessibilité
 // (tape : « tout au caméscope », l'image entière en 4:3 avec la seule incrustation du caméscope : 'auto' = au Level 17
 // seulement, 'on' = partout, 'off' = jamais)
-const OPT_DEFAULT = { sens: 1, invertY: false, fov: 72, motion: 1, blur: 1, bright: 1, reduceFlashes: false, subs: false, layout: 'auto', quality: 'auto', mic: 'on', voiceVol: 1, clone: 'off', cloneAsked: false, tape: 'auto' };
+const OPT_DEFAULT = { sens: 1, invertY: false, fov: 72, motion: 1, blur: 1, bright: 1, reduceFlashes: false, subs: false, layout: 'auto', quality: 'auto', gfx: {}, mic: 'on', voiceVol: 1, clone: 'off', cloneAsked: false, tape: 'auto' };
 const OPTS = { ...OPT_DEFAULT, ...store.get('backrooms_opts', {}) };
 // anciens réglages : « appuyer pour parler » et « micro ouvert » ne font plus qu'un (la voix de proximité est toujours ouverte)
 if (OPTS.mic !== 'off') OPTS.mic = 'on';
@@ -191,7 +192,7 @@ let detectedQwerty = false;
 const qwerty = () => OPTS.layout === 'qwerty' || (OPTS.layout === 'auto' && detectedQwerty);
 const tapeOn = () => OPTS.tape === 'on' || (OPTS.tape === 'auto' && !!sim && sim.level === MALL_LEVEL);
 function applyOpts() {
-  setSceneOptions({ fov: OPTS.fov, motion: OPTS.motion, blur: OPTS.blur, brightness: OPTS.bright, reduceFlashes: OPTS.reduceFlashes, quality: OPTS.quality, tape: tapeOn() });
+  setSceneOptions({ fov: OPTS.fov, motion: OPTS.motion, blur: OPTS.blur, brightness: OPTS.bright, reduceFlashes: OPTS.reduceFlashes, quality: OPTS.quality, gfx: OPTS.gfx, tape: tapeOn() });
   if (hud) {
     hud.qwerty = qwerty();
     hud.reduceFlashes = OPTS.reduceFlashes;
@@ -338,6 +339,20 @@ function askMic(force = false) {
     }
   });
 }
+// Les graphismes un par un : tant qu'on suit une qualité toute faite, chaque ligne montre son niveau dans celle-ci ; en
+// toucher une passe en « Perso », les autres gardant ce qu'elles montraient
+const LINES_OF = { auto: 'auto', low: 480, medium: 600, high: 2880, ultra: 2880 };
+const gfxLevels = () => (OPTS.quality === 'custom' ? { ...PRESET_LEVELS.high, lines: 'auto', ...OPTS.gfx } : { ...(PRESET_LEVELS[OPTS.quality] || PRESET_LEVELS.high), lines: LINES_OF[OPTS.quality] || 'auto' });
+const gfxItem = (k, label, options) => ({
+  label,
+  get: () => gfxLevels()[k],
+  set: (v) => {
+    if (gfxLevels()[k] === v) return;
+    OPTS.gfx = { ...gfxLevels(), [k]: v };
+    setOpt('quality', 'custom');
+  },
+  options: options.map((o, i) => (Array.isArray(o) ? o : [i, o])),
+});
 function setOpt(k, v) {
   OPTS[k] = v;
   store.set('backrooms_opts', OPTS);
@@ -2999,6 +3014,7 @@ if (window.DDVolume && btnSet) {
     accent: '#ffcf3a',
     kinds: ['fx'],
     test: () => sfx && sfx.bottle(),
+    tabs: true,
     sections: [
       { title: 'Jeu', items: [
         { label: 'Commandes', get: () => (kbMode ? 'kb' : 'mouse'), set: (v) => setKbMode(v === 'kb'), options: [['mouse', 'Souris'], ['kb', 'Sans souris']] },
@@ -3012,8 +3028,20 @@ if (window.DDVolume && btnSet) {
         { label: 'Luminosité', get: () => OPTS.bright, set: (v) => setOpt('bright', +v), range: [0.6, 1.6, 0.05], format: (v) => `${Math.round(v * 100)} %` },
         { label: 'Caméra à l\'épaule', get: () => OPTS.motion, set: (v) => setOpt('motion', +v), range: [0, 1, 0.1], format: (v) => (+v === 0 ? 'stable' : `${Math.round(v * 100)} %`) },
         { label: 'Flou de course', get: () => OPTS.blur, set: (v) => setOpt('blur', +v), range: [0, 1, 0.1], format: (v) => (+v === 0 ? 'coupé' : `${Math.round(v * 100)} %`) },
-        { label: 'Qualité', get: () => OPTS.quality, set: (v) => setOpt('quality', v), options: [['auto', 'Auto'], ['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute'], ['ultra', 'Ultra']] },
       ], hint: 'Luminosité : réglez-la pour que le carré de gauche soit à peine visible. « Tout au caméscope » : toute la partie est filmée (image 4:3, champ plus serré), l\'interface s\'efface quand rien ne change ; V sort le viseur (zoom, mode nuit).' },
+      { title: 'Graphismes', items: [
+        { label: 'Qualité', get: () => OPTS.quality, set: (v) => { if (v === 'custom') OPTS.gfx = gfxLevels(); setOpt('quality', v); }, options: [['auto', 'Auto'], ['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute'], ['ultra', 'Ultra'], ['custom', 'Perso']] },
+        gfxItem('lines', 'Définition', [['auto', 'Auto'], [480, '480'], [600, '600'], [720, '720'], [1080, '1080'], [2880, 'Écran']]),
+        gfxItem('tex', 'Textures', ['Basses', 'Moyennes', 'Hautes', 'Ultra']),
+        gfxItem('relief', 'Relief des matières', ['Non', 'Léger', 'Normal', 'Profond']),
+        gfxItem('shadow', 'Ombres portées', ['Non', 'Basses', 'Hautes', 'Ultra']),
+        gfxItem('ao', 'Ombres des recoins', ['Non', 'Basses', 'Hautes', 'Ultra']),
+        gfxItem('mirror', 'Reflets', ['Non', 'Eau seule', 'Hauts', 'Ultra']),
+        gfxItem('haze', 'Brume et faisceaux', ['Non', 'Légère', 'Normale', 'Dense']),
+        gfxItem('motes', 'Poussière dans l\'air', ['Non', 'Peu', 'Normale', 'Dense']),
+        gfxItem('halo', 'Halo des lampes', ['Non', 'Léger', 'Normal', 'Fort']),
+        gfxItem('grain', 'Grain de l\'image', ['Non', 'Normal', 'Fort', 'Très fort']),
+      ], hint: '« Auto » part de Haute et allège l\'image si l\'ordinateur peine. Toucher une ligne passe en « Perso » : vos choix restent, seule la définition « Auto » s\'adapte encore. Si l\'image saccade, baissez d\'abord la définition, puis les ombres portées et les reflets. Ombres portées : quelques secondes pour apparaître ou disparaître en pleine partie.' },
       { title: 'Voix', items: [
         { label: 'Micro', get: () => OPTS.mic, set: (v) => { setOpt('mic', v); if (v !== 'off' && started) askMic(true); }, options: [['on', 'Activé'], ['off', 'Coupé']] },
         { label: 'Volume des voix', get: () => OPTS.voiceVol, set: (v) => setOpt('voiceVol', +v), range: [0, 2, 0.1], format: (v) => `${Math.round(v * 100)} %` },

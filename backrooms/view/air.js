@@ -154,8 +154,8 @@ void main() {
     update(cam, depth, { look, q, bake, floorY, ceil, fog, lamp, hazeOn }) {
       const dbg = gfxU.uDbg.value > 0;
       u.uAoN.value = q.ao;
-      u.uHaze.value = hazeOn && q.haze && !dbg ? look.haze : 0;
-      u.uBeam.value = hazeOn && q.haze && !dbg ? look.beam : 0;
+      u.uHaze.value = hazeOn && !dbg ? look.haze * q.haze : 0;
+      u.uBeam.value = hazeOn && !dbg ? look.beam * q.haze : 0;
       if (!u.uAoN.value && !u.uHaze.value && !u.uBeam.value) return null;
       u.uAoK.value = look.ao;
       u.uAoR.value = look.aoR || 0.55;

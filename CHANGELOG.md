@@ -24,11 +24,13 @@
   - Level 0 : une brume légère au fond des salles au lieu d'un trou noir, et des taches de moquette aux bords rongés
   - Plus rien ne brille sans raison : tes bras, ta lampe, les objets et les entités prennent la lumière de l'endroit où ils sont, sa force et sa couleur ; dans le noir complet, ta manche jaune devient noire
   - La lampe d'un coéquipier et la lueur d'une cabine s'arrêtent aux murs au lieu de passer au travers (sauf en qualité « Basse »)
+  - Ta lampe torche fait de vraies ombres : un coéquipier, un meuble ou une entité dans le faisceau se découpe sur le mur derrière ; tu la tiens à la hanche, plus à hauteur des yeux (pas d'ombres en qualité « Basse »)
   - Les cassettes, la clé et les fusibles ne luisent plus tout seuls : c'est ta torche qui les fait briller, il faut les chercher
   - Dans les Tuyauteries, une panne de courant est bien plus noire : garde ta lampe
   - Les meubles et les plantes en pot posent une ombre là où ils touchent le sol, et les feuilles se font de l'ombre entre elles
   - En qualité « Auto », une machine qui peine perd d'abord des reflets, et garde une image nette
-  - Nouvelle qualité « Ultra » dans ⚙ Image ; en « Basse », ces effets sont coupés pour les petites machines
+  - Nouveau menu ⚙ en pleine partie, rangé par onglets : un onglet « Graphismes » règle un par un la définition, les textures, le relief, les ombres portées, les ombres des recoins, les reflets, la brume, la poussière, le halo des lampes et le grain, chacun sur plusieurs niveaux
+  - Nouvelle qualité « Ultra », et « Perso » dès que tu touches un réglage ; en « Basse », ces effets sont coupés pour les petites machines
 
 ## 5.200 — 31 décembre 2026
 - **Accueil** — les vidéos des jeux sont toutes refaites : de petites scènes animées en 3D, avec trois plans par jeu, à la place des anciens montages de captures.
