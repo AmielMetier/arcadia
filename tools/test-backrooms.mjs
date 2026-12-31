@@ -5078,6 +5078,7 @@ test("puits sans fond : l'entité ne marche plus au-dessus, elle les contourne ;
 
 // ------------------------------------------------------------------ les bugs relevés par l'audit (5.25)
 import { autoRes, RES_MIN } from '../backrooms/view/autores.js';
+import { runBlur, RADIAL, TURN_MAX } from '../backrooms/view/runblur.js';
 
 test("à plusieurs : chaque action qu'un invité envoie est acceptée par l'hôte, et il en fait quelque chose (le saut était jeté)", () => {
   const src = fs.readFileSync(new URL('../backrooms/app.js', import.meta.url), 'utf8');
@@ -6416,6 +6417,28 @@ test("Level 0 : l'hôte part entre l'ouverture de l'ascenseur et la traque — l
   assert.ok(Math.abs(guest.huntT - host.huntT) < 0.02, "l'invité connaît le temps qui reste");
   run(guest, HUNT_DELAY);
   assert.ok(guest.hunt, 'devenu hôte, il lance la traque');
+});
+
+test('Flou de course : il monte en courant, s\'éteint au pas, reste borné, et se coupe net', () => {
+  const dt = 1 / 60;
+  const b = runBlur();
+  const go = (n, on, yaw = () => 0, amount = 1) => {
+    let v;
+    for (let i = 0; i < n; i++) v = b.step(dt, on, false, yaw(i), 0, amount);
+    return [...v];
+  };
+  assert.deepEqual(go(30, false, (i) => i * 0.2), [0, 0, 0], 'au pas, même en tournant : rien');
+  assert.ok(Math.abs(go(30, true)[2] - RADIAL) < 1e-9, 'à plein régime après une demi-seconde');
+  assert.ok(Math.abs(go(30, true, () => 0, 0.5)[2] - RADIAL / 2) < 1e-9, 'réglé à moitié');
+  const spin = go(60, true, (i) => i * 0.5);
+  assert.ok(spin[0] > 0 && Math.hypot(spin[0], spin[1]) <= TURN_MAX + 1e-9, 'un coup de souris reste borné');
+  assert.ok(go(60, true, (i) => -i * 0.5)[0] < 0, 'dans l\'autre sens, il file de l\'autre côté');
+  go(60, true, () => Math.PI - 0.01);
+  assert.ok(Math.abs(b.step(dt, true, false, -Math.PI + 0.01, 0, 1)[0]) < 0.01, 'passer de π à -π n\'est pas un tour complet');
+  assert.deepEqual([...b.step(dt, true, true, 0, 0, 1)], [0, 0, 0], 'coupé : tout de suite');
+  assert.deepEqual([...b.step(dt, true, false, 2, 0, 0)], [0, 0, 0], 'réglage à zéro');
+  go(30, true);
+  assert.equal(go(30, false)[2], 0, 'on s\'arrête : il s\'en va');
 });
 
 console.log(`\n${count} tests réussis pour The Backrooms !`);

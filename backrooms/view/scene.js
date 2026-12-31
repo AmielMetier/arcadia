@@ -15,6 +15,7 @@ import { DUCT_LOW, DOCK_H, GUARD_T } from '../engine/level1.js';
 import { createBackroomsTextures } from './textures.js';
 import { createVhsFilter } from './vhs.js';
 import { autoRes, RES_MIN } from './autores.js';
+import { runBlur } from './runblur.js';
 import { createInset } from './inset.js';
 import { buildWarehouse } from './warehouse.js';
 import { buildGear } from './gear.js';
@@ -185,7 +186,19 @@ const modelsLoaded = async () => {
 };
 
 // Réglages d'image du joueur (view/../app.js) : champ de vision, mouvements de caméra, luminosité, flashs, qualité
-const OPTS = { fov: 72, motion: 1, brightness: 1, reduceFlashes: false, quality: 'auto', tape: false };
+const OPTS = { fov: 72, motion: 1, blur: 1, brightness: 1, reduceFlashes: false, quality: 'auto', tape: false };
+// L'étalonnage de chaque niveau (vhs.setGrade) : low teinte les ombres (couloirs sombres), high les zones éclairées.
+// Le contraste : 0,12 à 0,18 là où c'est éclairé, 0,08 au plus dans les niveaux sombres (la courbe épargne les noirs, mais
+// une pénombre y perdrait encore)
+const GRADES = {
+  l0: { sat: 1.03, contrast: 0.18, low: [1, 1, 0.86], high: [1, 1, 0.86] },
+  l1: { sat: 0.96, contrast: 0.06, low: [0.92, 0.98, 1], high: [1, 1, 0.92] },
+  pool: { sat: 1.06, contrast: 0.12, low: [0.92, 1, 0.97], high: [0.98, 1, 0.96] },
+  pipes: { sat: 1.04, contrast: 0.08, low: [1, 0.96, 0.88], high: [1.03, 0.99, 0.82] },
+  hotel: { sat: 1.05, contrast: 0.03, low: [1.03, 0.98, 0.9], high: [1.03, 0.99, 0.86] },
+  mall: { sat: 1, contrast: 0.03, low: [0.97, 1, 1], high: [1.03, 1, 0.88] },
+  ocean: { sat: 1, contrast: 0.12, low: [0.94, 0.99, 0.98], high: [0.97, 1, 0.92] },
+};
 // « Tout au caméscope » : le champ vertical de l'objectif au grand angle (plus serré que l'œil : 72°)
 const TAPE_FOV = 56;
 let liveScene = null;
@@ -381,6 +394,7 @@ export function createBackroomsScene(container, floors, lamps) {
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
   container.appendChild(renderer.domElement);
   const vhs = createVhsFilter(renderer);
+  vhs.setGrade(GRADES[L1 ? 'l1' : L2 ? 'pool' : PIPES ? 'pipes' : L3 ? 'hotel' : MALL ? 'mall' : OCEAN ? 'ocean' : 'l0']);
   const inset = createInset(renderer, container);
   vhs.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
 
@@ -5827,6 +5841,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   let entry = null; // Poolrooms : on se laisse glisser dans le toboggan (voir slideIn)
   let ductDrop = 0; // Level 1 : l'entité qui se laisse tomber d'une bouche de gaine (le temps qui reste)
   let cctvWas = -1; // au poste de garde : la caméra affichée à l'image précédente (-1 : pas au poste)
+  const blur = runBlur(); // le flou de course
   const res = autoRes(); // résolution dynamique : commence au plus haut (borné par ce que permet l'écran)
   let compiled = false; // les matériaux sont compilés : on peut dessiner (voir api.compiled)
   let primed = null; // appelé dès qu'une image a été préparée sans être dessinée (voir api.compiled)
@@ -6440,6 +6455,10 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       }
       if (focusPulse > 0 && runs) focusT = Math.min(0.42, focusT + dt * 2.4);
       else focusT = Math.max(0, focusT - dt * 1.4);
+      // le flou de course : jamais sur une image qui n'est pas celle d'un joueur qui court (caméra de surveillance,
+      // chute, toboggan, prise, screamer, coéquipier regardé en spectateur), ni avec la caméra stable, ni en qualité basse
+      const noBlur = P !== sim.player || cctvCam || plunge || entry || scareFx || scareT > 0 || P.grabT > 0 || P.status !== 'alive' || !mo || autoLow || OPTS.quality === 'low';
+      vhs.setMotion(blur.step(dt, runs, noBlur, P.yaw, P.pitch, OPTS.blur));
       // balance des blancs automatique : un peu bleue dans le noir, chaude sous les néons
       const wb = THREE.MathUtils.clamp(lightHere, 0, 1);
       // Level 0, étage du haut : un étalonnage moins vert, un peu plus jaune (rouge +4 %, vert et bleu −5 %)

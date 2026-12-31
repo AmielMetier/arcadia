@@ -37,6 +37,8 @@ const FX_DEFAULTS = {
   night: 0, // mode nuit du caméscope (0 à 1)
   cctv: 0, // caméra de surveillance (Level 1, poste de garde) : noir et blanc verdâtre, contrasté, lignes qui défilent
 };
+// l'étalonnage par défaut (le toboggan, l'escalier) : jaune franc et un peu vert, comme dans les vidéos
+const GRADE = { sat: 1.08, contrast: 0, low: [1, 1, 0.86], high: [1, 1, 0.86] };
 // les effets plein écran que l'option « flashs adoucis » ralentit
 const SLEW_KEYS = ['tracking', 'signalLoss', 'bars', 'splice'];
 
@@ -73,6 +75,11 @@ uniform float uCam;     // 0 : à l'œil nu, 1 : au caméscope
 uniform float uBox;     // largeur visible de l'image (4:3 au caméscope, 1 sinon)
 uniform float uNight;   // mode nuit du caméscope (0 à 1)
 uniform float uCctv;    // caméra de surveillance (0 à 1)
+uniform vec3 uMotion;   // flou de course (runblur.js) : glissement du regard (x, y), fuite vers les bords (z)
+uniform float uSat;     // étalonnage : saturation, contraste, teinte des ombres et des lumières (setGrade)
+uniform float uContrast;
+uniform vec3 uLow;
+uniform vec3 uHigh;
 varying vec2 vUv;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -182,10 +189,27 @@ void main() {
   // 2. L'IMAGE DU CAMÉSCOPE
   // bavure des couleurs (rouge et bleu décalés) et flou horizontal de la bande magnétique
   float ca = dg0 * 0.0035 + cm * 0.0018 + dg * 0.007 + trk * 0.004;
+  // l'objectif décale aussi un peu les couleurs vers les bords (un pixel ou deux dans les coins)
+  vec2 lens = cs * r2 * 0.003;
   vec3 col;
-  col.r = grab(uv + vec2(ca, 0.0)).r;
+  col.r = grab(uv + vec2(ca, 0.0) + lens).r;
   col.g = grab(uv).g;
-  col.b = grab(uv - vec2(ca * 1.4, 0.0)).b;
+  col.b = grab(uv - vec2(ca * 1.4, 0.0) - lens).b;
+  // flou de course : l'image filée le long de son mouvement, avant la courbe de l'image (un néon laisse une vraie
+  // traînée). Le centre, qui ne bouge pas, reste net. Rien n'est calculé quand on ne court pas
+  // shortcut: la main et la lampe filent un peu avec le décor ; les épargner demande la profondeur de l'image
+  if (uMotion.z > 0.0 && uFreeze < 0.5) {
+    vec2 asp = vec2(uRes.x * uBox / uRes.y, 1.0);
+    vec2 p = cs * asp;
+    vec2 d = p * length(p) * uMotion.z + uMotion.xy;
+    float len = length(d);
+    d *= min(1.0, 0.035 / max(len, 1e-5));
+    d /= asp;
+    float j = hash(vUv * uRes + fract(uTime) * 37.0); // départ décalé d'un pixel à l'autre : du grain, pas des fantômes
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 8; i++) acc += grab(uv + d * ((float(i) + j) / 8.0 - 0.5));
+    col = mix(col, acc / 8.0, smoothstep(0.0005, 0.003, len));
+  }
   vec3 blur = (grab(uv + vec2(0.0035, 0.0)) + grab(uv - vec2(0.0035, 0.0)) + grab(uv + vec2(0.007, 0.0)) + grab(uv - vec2(0.007, 0.0))) * 0.25;
   col = mix(col, blur, cm * 0.16 + dg * 0.12 + trk * 0.15);
   // mise au point qui cherche
@@ -198,10 +222,15 @@ void main() {
   col = aces(col * uExposure);
   col = pow(col, vec3(1.0 / 2.2));
 
-  // étalonnage : jaune franc et un peu vert comme dans les vidéos, noirs bien noirs
+  // étalonnage, propre à chaque niveau (setGrade) : saturation, teinte des ombres et des lumières, courbe en S, noirs
+  // bien noirs
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(lum), col, 1.08);
-  col = col * vec3(1.0, 1.0, 0.86) + vec3(0.003, 0.003, 0.002);
+  col = mix(vec3(lum), col, uSat);
+  col = col * mix(uLow, uHigh, smoothstep(0.0, 0.6, lum)) + vec3(0.003, 0.003, 0.002);
+  if (uContrast > 0.0) {
+    vec3 cc = clamp(col, 0.0, 1.0);
+    col = mix(col, cc * cc * (3.0 - 2.0 * cc), uContrast * smoothstep(0.1, 0.4, lum)); // les noirs gardent leurs détails
+  }
 
   // mire de barres (enregistrée sur la bande : elle subit les mêmes défauts)
   if (uBars > 0.001) {
@@ -401,6 +430,11 @@ export function createVhsFilter(renderer) {
       uBox: { value: 1 },
       uNight: { value: 0 },
       uCctv: { value: 0 },
+      uMotion: { value: new THREE.Vector3() },
+      uSat: { value: GRADE.sat },
+      uContrast: { value: GRADE.contrast },
+      uLow: { value: new THREE.Vector3(...GRADE.low) },
+      uHigh: { value: new THREE.Vector3(...GRADE.high) },
     },
     vertexShader,
     fragmentShader,
@@ -633,6 +667,18 @@ void main() {
     // l'éblouissement large autour des lumières vives (0 : le halo serré seul, comme aux autres niveaux)
     setGlare(k) {
       glare = clamp(num(k, 0), 0, 2);
+    },
+    // l'étalonnage du niveau : saturation, contraste (0 à 1), teinte des ombres (low) et des lumières (high)
+    setGrade(g = {}) {
+      const { sat, contrast, low, high } = { ...GRADE, ...g };
+      U.uSat.value = sat;
+      U.uContrast.value = contrast;
+      U.uLow.value.fromArray(low);
+      U.uHigh.value.fromArray(high);
+    },
+    // le flou de course de cette image (runblur.js) ; z à 0 : aucun
+    setMotion(v) {
+      U.uMotion.value.fromArray(v);
     },
     getFx() {
       return { ...fx, white: [...fx.white] };

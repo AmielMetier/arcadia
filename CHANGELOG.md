@@ -1,5 +1,16 @@
 # Journal des versions — Arcadia
 
+## 5.200 — 31 décembre 2026
+- **The Backrooms** — quand tu cours, les murs et le sol filent sur les bords de l'image, comme dans une vraie caméra ; le centre reste net pour voir où tu vas.
+  - Tourner la tête en courant file aussi l'image, sans jamais la noyer
+  - Réglage « Flou de course » dans ⚙ Image, de coupé à 100 % ; il se coupe aussi quand « Caméra à l'épaule » est à 0
+- **The Backrooms** — chaque niveau a maintenant ses propres couleurs, au lieu du même voile jaune-vert partout.
+  - Level 0 : plus de profondeur dans le jaune
+  - Level 1 : béton et acier froids
+  - Poolrooms : carrelage blanc et eau plus fraîche
+  - Hôtel et Tuyauteries plus chauds, centre commercial et océan plus froids dans l'ombre
+  - Une très légère frange de couleur dans les coins de l'image, comme avec un vrai objectif
+
 ## 5.199 — 31 décembre 2026
 - **Arcadia Casino** — la grande salle devient un palace : murs de soie verte et boiseries ivoire, moulures dorées, plafonds clairs, lustres de cristal, bouquets de roses, machines laquées ivoire ou bordeaux.
   - Nouveaux meubles : chaises à médaillon, tables aux pieds cannelés, bar à rosaces dorées, tabourets de velours, frontons sur les machines
