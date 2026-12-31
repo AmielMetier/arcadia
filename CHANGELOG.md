@@ -1,5 +1,10 @@
 # Journal des versions — Arcadia
 
+## 5.201 — 31 décembre 2026
+- **Arcadia Casino** — fini la salle qui s'affiche à moitié vide pendant une quinzaine de secondes : un écran de chargement attend que tout soit en place.
+  - Le casino s'ouvre aussi bien plus vite, surtout la première fois
+  - Même chose dans l'ascenseur du salon VIP : les portes s'ouvrent sur une salle complète
+
 ## 5.200 — 31 décembre 2026
 - **Accueil** — les vidéos des jeux sont toutes refaites : de petites scènes animées en 3D, avec trois plans par jeu, à la place des anciens montages de captures.
 - **Crue** — toute la vallée change de tête : les dix cartes, les tours, les créatures et le village sont modelés en 3D.

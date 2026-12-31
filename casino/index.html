@@ -9,6 +9,7 @@
 </head>
 <body>
 <div id="stage"></div>
+<div id="loading" class="loading" role="status"><b>Arcadia Casino</b><span>On prépare la salle…</span><p><i></i></p></div>
 
 <div id="hud">
   <div class="wallet"><span class="purse"><b id="cap">0,00 €</b></span>
@@ -34,6 +35,78 @@
 <div id="lift" class="lift" role="status" hidden><i></i><i></i><p><small></small><b></b></p></div>
 
 <script type="importmap">{ "imports": { "three": "../shared/vendor/three/three.module.min.js" } }</script>
+<!-- précharge -->
+<link rel="modulepreload" href="engine/economy.js">
+<link rel="modulepreload" href="engine/games/slots.js">
+<link rel="modulepreload" href="engine/vip.js">
+<link rel="modulepreload" href="engine/games/wheel.js">
+<link rel="modulepreload" href="engine/rng.js">
+<link rel="modulepreload" href="engine/games/mine.js">
+<link rel="modulepreload" href="view/mine-ui.js">
+<link rel="modulepreload" href="view/barre.js">
+<link rel="modulepreload" href="view/casino3d.js">
+<link rel="modulepreload" href="../shared/vendor/three/three.module.min.js">
+<link rel="modulepreload" href="../shared/vendor/three/RoomEnvironment.js">
+<link rel="modulepreload" href="../shared/vendor/three/gltf-draco.js">
+<link rel="modulepreload" href="../shared/vendor/three/GLTFLoader.js">
+<link rel="modulepreload" href="../shared/vendor/three/BufferGeometryUtils.js">
+<link rel="modulepreload" href="../shared/vendor/three/DRACOLoader.js">
+<link rel="modulepreload" href="../shared/vendor/three/meshopt_decoder.module.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="../shared/vendor/three/jsm/shaders/OutputShader.js">
+<link rel="modulepreload" href="view/rendu.js">
+<link rel="modulepreload" href="view/bake.js">
+<link rel="modulepreload" href="view/bake-data.js">
+<link rel="modulepreload" href="view/bake-data-vip.js">
+<link rel="modulepreload" href="view/defile.js">
+<link rel="modulepreload" href="view/vie.js">
+<link rel="modulepreload" href="view/danse.js">
+<link rel="modulepreload" href="view/group.js">
+<link rel="modulepreload" href="view/cabaret.js">
+<link rel="modulepreload" href="view/gens.js">
+<link rel="modulepreload" href="view/tetes.js">
+<link rel="modulepreload" href="../shared/vendor/three/SkeletonUtils.js">
+<link rel="modulepreload" href="view/cartes3d.js">
+<link rel="modulepreload" href="engine/cards.js">
+<link rel="modulepreload" href="engine/guests.js">
+<link rel="modulepreload" href="engine/games/blackjack.js">
+<link rel="modulepreload" href="engine/games/holdem.js">
+<link rel="modulepreload" href="view/mine-screen.js">
+<link rel="modulepreload" href="engine/games/roulette.js">
+<link rel="modulepreload" href="view/slots-ui.js">
+<link rel="modulepreload" href="view/roulette-ui.js">
+<link rel="modulepreload" href="engine/games/cases.js">
+<link rel="modulepreload" href="play/blackjack.js">
+<link rel="modulepreload" href="view/table-ui.js">
+<link rel="modulepreload" href="play/holdem.js">
+<link rel="modulepreload" href="play/cabaret.js">
+<link rel="modulepreload" href="play/cases.js">
+<link rel="modulepreload" href="view/sfx.js">
+<link rel="modulepreload" href="engine/radio.js">
+<link rel="modulepreload" href="view/radio.js">
+<link rel="modulepreload" href="view/hud.js">
+<link rel="modulepreload" href="view/paroles.js">
+<link rel="preload" as="fetch" crossorigin href="models/palace.glb">
+<link rel="preload" as="fetch" crossorigin href="models/gens/hommes.glb">
+<link rel="preload" as="fetch" crossorigin href="models/gens/femmes.glb">
+<link rel="preload" as="fetch" crossorigin href="models/gens/m030.glb">
+<link rel="preload" as="fetch" crossorigin href="models/gens/m031.glb">
+<link rel="preload" as="fetch" crossorigin href="models/wine_bottles_01.glb">
+<link rel="preload" as="image" crossorigin href="tex/lumiere_sol.webp?v=6b364dc0">
+<link rel="preload" as="image" crossorigin href="tex/lumiere_murs.webp?v=6b364dc0">
+<link rel="preload" as="image" crossorigin href="tex/lumiere_plafond.webp?v=6b364dc0">
+<link rel="preload" as="image" crossorigin href="tex/toiles.webp">
+<link rel="preload" as="image" crossorigin href="img/cartes.webp">
+<link rel="preload" as="image" crossorigin href="../backrooms/tex/moquette_rase.jpg">
+<!-- /précharge -->
 <script src="../shared/bridge.js"></script>
 <script src="../shared/volume.js"></script>
 <script type="module" src="app.js"></script>

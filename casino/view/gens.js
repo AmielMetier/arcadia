@@ -35,13 +35,31 @@ export function createGens(scene, loadModel, aniso = 4, quality = 0) {
     if (!images.has(name)) { const t = loader.load(`${DIR}${name}.webp`); if (color) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = aniso; images.set(name, t); }
     return images.get(name);
   }
+  // images fines (<code>_hd) : elles arrivent après l'entrée dans la salle, une par une (refine) ; d'ici là, l'image normale
+  const fine = new Set(); let wanted = false, busy = false;
+  const face = (code) => code + (!quality && fine.has(code) ? '_hd' : '');
+  async function refine() {
+    wanted = true; if (busy) return; busy = true;
+    for (const m of [...mats.values()]) {
+      const code = m.userData.code, name = code + '_hd'; if (quality || fine.has(code)) continue;
+      const t = await loader.loadAsync(`${DIR}${name}.webp`).catch(() => null); if (!t) continue;
+      if (quality || images.has(name)) { t.dispose(); continue; }
+      t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = aniso; images.set(name, t); fine.add(code);
+      for (const o of mats.values()) if (o.userData.code === code) o.map = t;
+      const old = images.get(code); if (old) { old.dispose(); images.delete(code); }
+      await new Promise((ok) => setTimeout(ok, 120)); // une image envoyée à la carte graphique à la fois : pas d'à-coup
+    }
+    busy = false;
+  }
   function cover(m) { // les images de cette personne, selon la qualité
-    const code = m.userData.code; m.map = image(code + (quality ? '' : '_hd'), true); m.normalMap = quality < 2 ? image(code + '_relief') : null; m.defines = quality ? {} : { FINE: '' }; m.defines.STANDARD = ''; m.needsUpdate = true;
+    const code = m.userData.code; m.map = image(face(code), true); m.normalMap = quality < 2 ? image(code + '_relief') : null; m.defines = quality ? {} : { FINE: '' }; m.defines.STANDARD = ''; m.needsUpdate = true;
   }
   function setQuality(q) {
     if (q === quality) return; quality = q; const old = new Set(images.keys());
-    for (const m of mats.values()) { cover(m); old.delete(m.userData.code + (quality ? '' : '_hd')); if (m.normalMap) old.delete(m.userData.code + '_relief'); }
+    for (const m of mats.values()) { cover(m); old.delete(face(m.userData.code)); if (m.normalMap) old.delete(m.userData.code + '_relief'); }
+    if (quality) fine.clear();
     for (const n of old) { images.get(n).dispose(); images.delete(n); } // la mémoire de la carte graphique est rendue
+    if (wanted) refine();
   }
   // relief : pente de la surface en rouge et vert, matité en bleu (peau, tissu, cheveux, œil) ; worn : tenue du défilé, qui dit elle-même
   // où est la peau (isSkin). FINE (qualité haute) : pores, rougeurs et brillance irrégulière de la peau, dès qu'on est assez près pour les voir
@@ -400,5 +418,5 @@ if (vMapUv.x < 0.406) {
       if (p.after) p.after(p, t);
     }
   }
-  return { add, step, people, setQuality };
+  return { add, step, people, setQuality, refine };
 }
