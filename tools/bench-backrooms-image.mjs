@@ -116,7 +116,7 @@ const PLACE = `(async (o) => {
   await w(100);
   P.x = best.x; P.z = best.z; P.yaw = best.yaw; P.pitch = best.pitch; P.flashlight = !!o.lamp;
   // un pas de temps du jeu, à la demande (aussi pour --js)
-  let t = performance.now() / 1000;
+  let t = 900; // (la même heure à chaque passage : la brume et la vapeur dérivent avec elle)
   window.__step = async (n) => { for (let i = 0; i < n; i++) { S.render(sim, (t += 1 / 30)); if (i % 4 === 3) await w(1); } };
   await __step(o.cam ? 75 : 45);
   if (o.cam && !(S.vhs.uniforms.uCam && S.vhs.uniforms.uCam.value > 0.9)) throw new Error('le caméscope ne s\\'est pas allumé');

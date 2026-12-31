@@ -5087,8 +5087,8 @@ void main() {
           const here = !cm.cas.collected;
           if (cm.cas.high) showGroup(cm.group, here);
           else cm.group.visible = here;
-          if (here && cm.cas.high) {
-            // dans le renfoncement : elle ne tourne pas, elle regarde la pièce
+          if (cm.cas.high) {
+            // dans le renfoncement : elle ne tourne pas, elle regarde la pièce (le trou suit la lumière, cassette prise ou non)
             cm.group.rotation.y = Math.atan2(-N.dx, -N.dz);
             lightColorAt(cm.cas.x - N.dx * CELL_SIZE * 0.6, cm.cas.z - N.dz * CELL_SIZE * 0.6, cassetteMat.emissive);
             if (nicheMat) nicheMat.emissive.copy(cassetteMat.emissive).multiply(nicheMat.color).multiplyScalar(0.3);

@@ -260,7 +260,7 @@ export function createGoatHerd(scene) {
         v.body.rotation.z = g.mode === 'stun' ? Math.sin(time * 7) * 0.12 : 0;
 
         // la lumière des lampes là où elle est (le pelage noir reste sombre)
-        if (v.mat) litBy(v.mat, lightColorAt(v.x, v.z, here), 0.53);
+        if (v.mat) litBy(v.mat, lightColorAt(v.x, v.z, here), v.alpha ? 1.5 : 0.53);
         // les yeux brillent dans le faisceau de la lampe torche
         const ex = v.x - P.x;
         const ez = v.z - P.z;

@@ -5079,7 +5079,7 @@ test("puits sans fond : l'entité ne marche plus au-dessus, elle les contourne ;
 // ------------------------------------------------------------------ les bugs relevés par l'audit (5.25)
 import { autoRes, RES_MIN, AUTO_MIN } from '../backrooms/view/autores.js';
 import { runBlur, RADIAL, TURN_MAX } from '../backrooms/view/runblur.js';
-import { PRESETS, LOOKS, RELIEF, detailTex, gfxKey } from '../backrooms/view/gfx.js';
+import { PRESETS, LOOKS, RELIEF, detailTex, gfxKey, litBy } from '../backrooms/view/gfx.js';
 
 test("à plusieurs : chaque action qu'un invité envoie est acceptée par l'hôte, et il en fait quelque chose (le saut était jeté)", () => {
   const src = fs.readFileSync(new URL('../backrooms/app.js', import.meta.url), 'utf8');
@@ -6459,6 +6459,15 @@ test("image : la qualité basse coupe tout, chaque lieu a son réglage, chaque r
     for (let i = c; i < data.length; i += 4) sum += data[i];
     assert.ok(Math.abs(sum / (data.length / 4) - 127.5) < 3, 'pente moyenne nulle');
   }
+});
+
+import * as THREE from '../shared/vendor/three/three.module.min.js';
+test('image : ce qui bouge prend la lumière du lieu et rien d\'autre (dans le noir, il est noir)', () => {
+  const m = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff' });
+  litBy(m, new THREE.Color(0, 0, 0), 1);
+  assert.equal(m.emissive.getHex(), 0, 'aucune lumière : aucune lueur');
+  litBy(m, new THREE.Color(0.4, 0.2, 0.1), 0.5);
+  assert.ok(Math.abs(m.emissive.r - 0.2) < 1e-6 && Math.abs(m.emissive.b - 0.05) < 1e-6, 'la couleur du lieu, à la part demandée');
 });
 
 test("image « Auto » : la définition s'arrête à 600 lignes tant que les effets ne sont pas allégés, puis peut descendre", () => {
