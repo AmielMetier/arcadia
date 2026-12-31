@@ -1,5 +1,23 @@
 # Journal des versions — Arcadia
 
+## 5.203 — 31 décembre 2026
+- **The Backrooms** — la caméra est enfin portée par quelqu'un : tu respires, tu marches, tu cours.
+  - Chaque bruit de pas tombe quand le pied se pose, au moment où l'image est au plus bas
+  - Tes bras et le faisceau de ta lampe traînent un peu quand tu tournes la tête, puis rattrapent
+  - Ton souffle fait bouger l'image à l'arrêt, bien plus fort après une longue course
+  - Le champ de vision s'ouvre légèrement quand tu t'élances
+- **The Backrooms** — quelques néons sont fatigués au Level 0, au Level 1 et dans les Tuyauteries : ils tremblent, et coupent parfois une fraction de seconde.
+  - Tu entends ce que tu vois : le grésillement suit l'éclat du tube, et se tait avec lui
+  - « Réduire les flashs » les adoucit aussi
+- **The Backrooms** — chaque lieu a son écho, qui change avec la place autour de toi.
+  - Level 0 étouffé par la moquette, Tuyauteries métalliques, Poolrooms longues et diffuses
+  - Un couloir sonne plus court qu'une grande salle, au même étage
+  - Des gouttes tombent au loin dans les Tuyauteries
+- **The Backrooms** — tes pas changent avec le sol : béton, flaques et plaques d'égout dans les Tuyauteries, flaques au Level 1, planches dans les maisons de l'océan.
+- **The Backrooms** — une vapeur basse sort des plaques d'égout des Tuyauteries, et les carreaux ne scintillent plus au loin quand tu avances.
+- **The Backrooms** — deux nouveaux onglets dans ⚙ : « Mouvement » (balancement des pas, inertie des bras, respiration, élan, flou de course) et « Ambiance » (néons, vapeur, grésillement, bruits du lieu, écho, tes pas). Chaque curseur va de coupé à 150 %.
+  - « Caméra à l'épaule » et « Flou de course » ont quitté l'onglet Image pour « Mouvement »
+
 ## 5.202 — 31 décembre 2026
 - **The Backrooms** — quand tu cours, les murs et le sol filent sur les bords de l'image, comme dans une vraie caméra ; le centre reste net pour voir où tu vas.
   - Tourner la tête en courant file aussi l'image, sans jamais la noyer

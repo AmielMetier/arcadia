@@ -16,6 +16,9 @@ import { createBackroomsTextures } from './textures.js';
 import { createVhsFilter } from './vhs.js';
 import { autoRes, RES_MIN, AUTO_MIN } from './autores.js';
 import { runBlur } from './runblur.js';
+import { camLife } from './camlife.js';
+import { TICK, WEAK_R, isWeak, tickTube, tubeState } from './neons.js';
+import { life } from './life.js';
 import { leafShade, createGfx, gfxU, DBG_GLSL, GFX_PARS, REL_GLSL, PRESETS, presetOf, LOOKS, detailTex, gfxKey, gfxPatch, gfxShader } from './gfx.js';
 import { mirrorU, renderMirror } from './mirror.js';
 import { createAir } from './air.js';
@@ -960,6 +963,7 @@ float occVis(vec3 p, vec3 lp) {
       return l.bakeFpU;
     };
     let flickers = [];
+    const tubeOpt = { soft: false, amount: 1 };
     // Le rebond : la lumière d'un lieu passe chez ses voisins par les ouvertures et s'y perd (moitié moins tous les 3 m
     // de chemin, jamais à travers un mur ni une cloison). near dit, texel par texel, ce qu'il en reste : 1 sous une
     // lampe, presque 0 au fond d'un couloir sans lampe. La pénombre d'un niveau (AMB0) le suit, au lieu d'être la même partout
@@ -996,14 +1000,16 @@ float occVis(vec3 p, vec3 lp) {
       nearOld = !OCEAN && AMB0 > 0.01;
       base.fill(0);
       baseB.fill(0);
-      for (const l of map.lights) if (l.state === 'on') addPrint(chan(l) ? baseB : base, fpOf(l), 1);
+      // (les tubes fatigués, view/neons.js, comptent avec ceux qui grésillent : leur éclat bouge)
+      const weak = (l) => (L0 || L1 || PIPES) && !OCEAN && isWeak(l);
+      for (const l of map.lights) if (l.state === 'on' && !weak(l)) addPrint(chan(l) ? baseB : base, fpOf(l), 1);
       if (MALL) {
         baseU.fill(0);
         baseUB.fill(0);
         baseUG.fill(0);
         for (const l of map.lights) if (l.state === 'on') addPrint(l.kind === 'led' ? baseUG : chan(l) ? baseUB : baseU, fpUOf(l), 1);
       }
-      flickers = map.lights.filter((l) => l.state === 'flicker').map((l) => ({ l, k: 1, fp: fpOf(l), fpU: MALL ? fpUOf(l) : null, ch: chan(l), calm: Math.random() * 4, burst: 0 }));
+      flickers = map.lights.filter((l) => l.state === 'flicker' || weak(l)).map((l) => ({ l, fp: fpOf(l), fpU: MALL ? fpUOf(l) : null, ch: chan(l), ...tubeState(l.state === 'on') }));
     };
     sumLights();
     if (MALL && map.roomAt) {
@@ -2167,6 +2173,7 @@ float bkCaust(vec2 uv, float t) {
             float sN = uGloss;
             float sF0 = 0.0;
             float sA2 = 2.0 / (uGloss + 2.0);
+            vec3 sNm = normal;
             if (uFin > 0.0) {
               vec3 sDx = dFdx(normal);
               vec3 sDy = dFdy(normal);
@@ -2179,6 +2186,12 @@ float bkCaust(vec2 uv, float t) {
               float sR = clamp(0.3 + 0.38 * bkFbm(sQ * 1.3 + 9.0) + 0.16 * (bkHash(floor(vec2(sQ.x / 0.15625, (by - 0.16) / uTileRow)) + 5.0) - 0.5), 0.25, 0.65);
               sR = mix(sR, 0.92, sJ);
               sA2 = sR * sR * sR * sR;
+              // au loin et de biais, la tranche d'un carreau est plus fine qu'un pixel : elle sèmerait des éclats qui sautent
+              // à chaque pas. Le reflet revient à la surface lisse, et reprend en rugosité ce qu'il perd en relief
+              float sFar = smoothstep(0.012, 0.05, max(length(dFdx(vBakeP)), length(dFdy(vBakeP)))) * uFin;
+              sNm = normalize(mix(normal, normalize((viewMatrix * vec4(vBakeN, 0.0)).xyz), sFar));
+              sA2 += 0.06 * sFar;
+              sVar *= 1.0 - sFar;
               sF0 = 0.045 * mix(0.35, 1.0, bkGloss) * (1.0 - 0.6 * sJ);
               #endif
               sA2 = min(sA2 + sVar * uFin, 1.0);
@@ -2189,15 +2202,15 @@ float bkCaust(vec2 uv, float t) {
               vec3 sLd = (viewMatrix * vec4(uLampPos[i], 1.0)).xyz + vViewPosition;
               float sD2 = dot(sLd, sLd);
               vec3 sL = sLd * inversesqrt(sD2);
-              float sNl = max(dot(normal, sL), 0.0);
-              float sH = max(dot(normal, normalize(sL + sV)), 0.0);
+              float sNl = max(dot(sNm, sL), 0.0);
+              float sH = max(dot(sNm, normalize(sL + sV)), 0.0);
               if (sF0 > 0.0) {
                 // une céramique : GGX et Fresnel, une lampe qui a une taille (son reflet s'élargit de près) et dont la
                 // lumière baisse avec le carré de la distance
                 float sA = clamp(sqrt(sA2) + 0.1 * inversesqrt(sD2 + 0.02), 0.0, 1.0);
                 float sG = sA * sA;
                 float sDn = sH * sH * (sG - 1.0) + 1.0;
-                float sNv = max(dot(normal, sV), 0.05);
+                float sNv = max(dot(sNm, sV), 0.05);
                 float sK = sA * 0.5;
                 float sVis = 0.25 / ((sNl * (1.0 - sK) + sK) * (sNv * (1.0 - sK) + sK));
                 float sFr = sF0 + (1.0 - sF0) * pow(1.0 - max(dot(sV, normalize(sL + sV)), 0.0), 5.0);
@@ -2214,9 +2227,9 @@ float bkCaust(vec2 uv, float t) {
               float a = bkDyn(i, vBakeP, dl);
               if (a < 0.0005) continue;
               vec3 sL = normalize((viewMatrix * vec4(dl, 0.0)).xyz);
-              float sNl = max(dot(normal, sL), 0.0);
+              float sNl = max(dot(sNm, sL), 0.0);
               if (sNl <= 0.0) continue;
-              float sH = max(dot(normal, normalize(sL + sV)), 0.0);
+              float sH = max(dot(sNm, normalize(sL + sV)), 0.0);
               sAcc += uDynC[i] * a * (sF0 > 0.0 ? 0.35 : 1.0) * (pow(sH, sN) + 0.08 * pow(sH, sN * 0.1)) * sNl * occVis(vec3(vBakeP.x + vBakeN.x * 0.06, vBakeP.y - uBakeY, vBakeP.z + vBakeN.z * 0.06), vec3(uDynP[i].x, uDynP[i].y - uBakeY, uDynP[i].z));
             }
             #endif
@@ -2694,11 +2707,11 @@ float bkCaust(vec2 uv, float t) {
     const fixTmp = new THREE.Color();
     const ALARM_OFF = new THREE.Color('#140807'); // dans le noir rouge, un diffuseur éteint ne se voit presque plus
     // pendant la phase rouge, un néon est éteint, ou rouge à la force de sa pulsation
-    const fixColor = (l, on) => {
+    const fixColor = (l, on, k = 1) => {
       if (!l.fix) return;
       if (casc && l.cascOff) on = false;
       const a = alarm && alarmOf.get(l);
-      l.fix.mesh.setColorAt(l.fix.i, alarm ? (a && on ? fixTmp.copy(ALARM_OFF).lerp(ALARM, Math.min(1, a.v)) : ALARM_OFF) : on ? onCol(l) : offCol(l));
+      l.fix.mesh.setColorAt(l.fix.i, alarm ? (a && on ? fixTmp.copy(ALARM_OFF).lerp(ALARM, Math.min(1, a.v)) : ALARM_OFF) : !on ? offCol(l) : k < 1 ? fixTmp.copy(offCol(l)).lerp(onCol(l), k) : onCol(l));
     };
     const fixDirty = () => {
       for (const m of fixSets) if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -4919,6 +4932,20 @@ void main() {
       get redOn() {
         return !!alarm;
       },
+      metalAt: pipesView ? pipesView.metalAt : null,
+      // le tube abîmé le plus proche (à moins de R m), pour l'oreille : { x, z, k: son éclat du moment, weak, d } ; celui
+      // qu'on écoutait déjà garde la main tant qu'un autre n'est pas nettement plus près
+      nearTube(x, z, R, was) {
+        let best = null;
+        let bd = R;
+        if (power && !alarm && !casc) {
+          for (const f of flickers) {
+            const d = Math.hypot(f.l.x - x, f.l.z - z) - (was === f.l ? 1.5 : 0);
+            if (d < bd) (bd = d), (best = f);
+          }
+        }
+        return best && { l: best.l, x: best.l.x, z: best.l.z, k: best.k * Math.min(1, power), weak: best.weak, d: bd };
+      },
       // une image : objets, cassettes, ascenseur, néons de cet étage
       nooks,
       gear,
@@ -5681,30 +5708,19 @@ void main() {
         // Néons qui grésillent (une quinzaine de fois par seconde)
         flickT -= dt;
         if (!alarm && !casc && flickT <= 0 && flickers.length && power && powerFlick <= 0) {
-          flickT = 1 / 15;
+          flickT = TICK;
           let changed = false;
+          tubeOpt.soft = OPTS.reduceFlashes;
           for (const f of flickers) {
-            // un tube fatigué : allumé longtemps, puis une rafale de claquements (0,2 à 0,9 s), parfois éteint un moment
-            let k = f.k;
-            if (f.burst > 0) {
-              f.burst -= 1 / 15;
-              k = Math.random() < 0.5 ? 0 : 0.55 + Math.random() * 0.45;
-              if (f.burst <= 0) {
-                f.calm = 1.2 + Math.random() * 5;
-                k = Math.random() < 0.18 ? 0 : 1; // parfois il reste éteint jusqu'à la prochaine rafale
-              }
-            } else {
-              f.calm -= 1 / 15;
-              if (f.calm <= 0) {
-                f.burst = 0.2 + Math.random() * 0.7;
-                // Tuyauteries : la lampe crache parfois une gerbe d'étincelles (assez près pour qu'on la voie)
-                if (PIPES && q.motes && Math.random() < 0.5 && Math.hypot(f.l.x - camera.position.x, f.l.z - camera.position.z) < 14) motes.burst(f.l.x, group.position.y + f.l.y, f.l.z, f.l.y);
-              }
-            }
+            const d = Math.hypot(f.l.x - camera.position.x, f.l.z - camera.position.z);
+            tubeOpt.amount = d < WEAK_R && hereF ? life('neons') : 0;
+            const k = tickTube(f, tubeOpt);
+            // Tuyauteries : la lampe crache parfois une gerbe d'étincelles (assez près pour qu'on la voie)
+            if (f.lit && !f.weak && PIPES && q.motes && Math.random() < 0.5 && d < 14) motes.burst(f.l.x, group.position.y + f.l.y, f.l.z, f.l.y);
             if (k !== f.k) {
               f.k = k;
               f.l.k = k;
-              fixColor(f.l, k > 0);
+              fixColor(f.l, k > 0, k);
               changed = true;
             }
           }
@@ -6008,11 +6024,12 @@ void main() {
   const fpQ = new THREE.Quaternion();
   const fpE = new THREE.Euler(0, 0, 0, 'YXZ');
   const fpV = new THREE.Vector3();
+  const fpSway = new THREE.Vector3(); // le pas et la respiration, dans les mains
   const fpC = new THREE.Quaternion();
   const fpWant = { R: { pos: new THREE.Vector3(), axis: new THREE.Vector3(), kind: '', at: new THREE.Vector3(), q: new THREE.Quaternion() }, L: { pos: new THREE.Vector3(), axis: new THREE.Vector3(), kind: '', at: new THREE.Vector3(), q: new THREE.Quaternion() } };
   // ce que la main doit serrer : l'objet à sa place (monde : at, q), le point serré et son axe
   const fpGrip = (item, kind, w) => {
-    w.at.copy(FP_HOME[kind]).add(FP_SHIFT[kind]).applyQuaternion(fpQ).add(camera.position);
+    w.at.copy(FP_HOME[kind]).add(FP_SHIFT[kind]).add(fpSway).applyQuaternion(fpQ).add(camera.position);
     w.q.copy(fpQ).multiply(FP_ROT[kind]);
     w.pos.copy(FP_HOLD[kind].at).multiplyScalar(item.scale.x).applyQuaternion(w.q).add(w.at);
     w.axis.copy(FP_HOLD[kind].axis).applyQuaternion(w.q);
@@ -6138,7 +6155,12 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   window.addEventListener('resize', onResize);
 
   let lastTime = 0;
-  let bob = 0;
+  const camAlive = camLife(); // les pas, l'inertie des mains, la respiration, l'élan (view/camlife.js)
+  const lifeQ = { who: '', yaw: 0, pitch: 0, moving: false, running: false, air: false, steps: null, tired: 0 };
+  const lifeK = { bob: 1, sway: 1, breath: 1, kick: 1 };
+  let gait = { steps: null, tired: 0 }; // ce que le jeu sait de son joueur : la phase de ses pas, son essoufflement
+  let tubeWas = null;
+  let lifeNow = null;
   let crouchY = 0;
   let grabYaw = 0;
   let eyeY = 1.6; // hauteur des yeux : elle suit les chutes, les escaliers et l'échelle
@@ -6281,6 +6303,21 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     get lightHere() {
       return lightNow;
     },
+    // la phase des pas du joueur de cet écran (view/camlife.js) et son essoufflement, de 0 à 1
+    setGait(steps, tired) {
+      gait.steps = steps;
+      gait.tired = tired;
+    },
+    get lifeNow() {
+      return lifeNow; // (?debug, F8)
+    },
+    // le tube abîmé qu'on entend d'ici (view/neons.js) : null si aucun
+    get tube() {
+      const v = floorViews[viewFloor];
+      const t = v && v.nearTube(camera.position.x, camera.position.z, 9, tubeWas);
+      tubeWas = t ? t.l : null;
+      return t || null;
+    },
     onFishSplash: null, // Poolrooms : un poisson sort de l'eau ou y retombe ({ x, z })
     onDrip: null, // une goutte tombe dans une flaque près du joueur ({ x, z }) : l'application la fait entendre
     onCascade: null, // l'annonce de la phase rouge : null quand le courant commence à tomber, puis { x, z } pour chaque néon qui s'éteint près du joueur
@@ -6295,6 +6332,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     // Level 0 : la pellicule d'eau au cœur des grosses taches de la moquette, en { x, z } (0 au sec, 1 en plein dedans) :
     // l'application y fait entendre des pas mouillés
     filmAt: (x, z) => (L0 ? filmAt(x, z) : 0),
+    metalAt: (x, z) => !!(floorViews[0].metalAt && floorViews[0].metalAt(x, z)), // une plaque d'égout sous le pied
     // un pied de l'entité touche le sol ('L' ou 'R'), au moment de l'animation : l'application fait entendre le pas
     onMonsterStep: null,
     hasBeast: !!beast, // l'entité est animée en 3D (sinon, pas d'animation pour caler ses pas)
@@ -6451,7 +6489,6 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       if (oceanView) oceanView.update(sim, time, dt, camera);
 
       // 1. Caméra : balancement lent de la marche, plus marqué en courant ; une chute la fait plonger d'un étage
-      if (P.moving) bob += dt * (P.running ? 9 : 5.5);
       const pm = sim.fm(P.floor || 0);
       let want = 1.6 + feetY(sim.stairs, P.x, P.z, P.floor) + (P.onLadder ? 1.0 : 0) - (pm.depthAt ? pm.depthAt(P.x, P.z) : 0);
       // Level 5 : sous le lit, au ras du sol ; dans l'armoire, debout ; accroupi, plus bas
@@ -6474,7 +6511,12 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       // accroupi, la caméra descend ; dans un casier, elle est fixe
       crouchY += ((P.crouch ? -0.55 : 0) - crouchY) * Math.min(1, dt * 8);
       const still = P.hidden >= 0;
-      camera.position.set(P.x, eyeY + crouchY + (P.jy || 0) + (P.moving && !(P.jy > 0) && !still ? Math.sin(bob * 2) * (P.running ? 0.05 : 0.025) * mo : 0), P.z);
+      for (const k in lifeK) lifeK[k] = still ? 0 : life(k) * mo;
+      Object.assign(lifeQ, { who: `${P.id}/${P.floor || 0}/${!!plunge}`, yaw: P.yaw, pitch: P.pitch, moving: P.moving, running: P.running, air: P.jy > 0 });
+      lifeQ.steps = P === sim.player ? gait.steps : null;
+      lifeQ.tired = P === sim.player ? gait.tired : 0;
+      const L = (lifeNow = camAlive.step(dt, lifeQ, lifeK));
+      camera.position.set(P.x + Math.cos(P.yaw) * L.x, eyeY + crouchY + (P.jy || 0) + L.y, P.z - Math.sin(P.yaw) * L.x);
       camera.rotation.order = 'YXZ';
       // agrippé : le regard est tiré vers l'entité
       let yaw = P.yaw;
@@ -6490,8 +6532,8 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         pitch = 0.12;
       } else grabYaw *= Math.max(0, 1 - dt * 6);
       camera.rotation.y = yaw;
-      camera.rotation.x = pitch;
-      camera.rotation.z = (P.moving ? Math.sin(bob) * 0.006 * mo : 0) - (P.tilt || 0) * 0.5 + shake * 0.35; // on tangue sur l'arête ; sonné après une chute
+      camera.rotation.x = pitch + L.pitch;
+      camera.rotation.z = L.roll - (P.tilt || 0) * 0.5 + shake * 0.35; // on tangue sur l'arête ; sonné après une chute
       camera.rotation.x += shake * (Math.sin(time * 31) * 0.05 - 0.35);
       camera.position.y -= shake * 0.9;
       // caméra tenue à la main : elle ne reste jamais tout à fait immobile, et tremble davantage en courant
@@ -6555,6 +6597,9 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       // allumer ou éteindre la lampe ne change pas le nombre de lumières (sinon tous les matériaux se recompilent)
       const lampOn = P.flashlight && P.status === 'alive';
       holdLamp(feetY(sim.stairs, P.x, P.z, P.floor || 0));
+      // le faisceau suit la main, un rien en retard sur le regard (l'image seulement : pour l'entité, la lampe éclaire où
+      // l'on regarde)
+      flashTarget.position.set(-Math.sin(L.beamYaw) * 5, -0.2 + Math.sin(L.beamPitch) * 5, -5);
       // pile faible : la lampe faiblit et clignote
       const bat = P.battery ?? 100;
       flashLight.intensity = !lampOn ? 0 : 17 * (bat < 15 ? 0.45 + (Math.random() < 0.12 ? -0.4 : 0.15) : bat < 35 ? 0.75 : 1);
@@ -6607,7 +6652,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       // le caméscope zoome (×1,3) : son objectif est plus serré que l'œil
       camZoomNow += (camZoomWant - camZoomNow) * Math.min(1, dt * 7); // l'objectif glisse, il ne saute pas
       const eyeFov = OPTS.fov + (Math.min(OPTS.fov, TAPE_FOV) - OPTS.fov) * tapeT;
-      const camFov = cctvCam ? CCTV_FOV : (2 * Math.atan(Math.tan((eyeFov * Math.PI) / 360) / (1 + (camZoomNow - 1) * camT)) * 180) / Math.PI;
+      const camFov = cctvCam ? CCTV_FOV : (2 * Math.atan(Math.tan(((eyeFov + L.fov * (1 - camT)) * Math.PI) / 360) / (1 + (camZoomNow - 1) * camT)) * 180) / Math.PI;
       if (Math.abs(camera.fov - camFov) > 0.01) {
         camera.fov = camFov;
         camera.updateProjectionMatrix();
@@ -6647,11 +6692,10 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         for (const m of heldMats) m.color.copy(m.userData.base).multiply(heldCol).multiplyScalar(0.8); // (0,8 : comme un mur à cette hauteur)
       }
       lensMat.color.setHex(lampOn && failK > 0.2 ? 0xfff6d8 : 0x2c2b26);
-      // ils suivent le pas, un peu en retard sur la tête
-      const sway = P.moving ? (P.running ? 1.6 : 1) : 0.25;
-      held.position.set(Math.cos(bob) * 0.007 * sway, Math.sin(bob * 2) * 0.006 * sway - (P.running ? 0.02 : 0), 0);
+      // ils suivent le pas et le regard, un peu en retard sur la tête
+      held.position.set(L.handX, L.handY, 0);
       held.visible = !(scareT > 0) && !cctvCam; // rien dans les mains pendant le jumpscare : elle seule à l'image
-      held.rotation.set(Math.sin(bob * 2) * 0.01 * sway, Math.cos(bob) * 0.015 * sway, 0);
+      held.rotation.set(L.lagPitch, L.lagYaw, L.lagRoll);
 
       // 2. L'entité fait face au joueur et tressaute quand elle le traque (Level 2 : le troupeau)
       if (goatHerd && sim.goats) {
@@ -6834,7 +6878,8 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
           // le repère des mains : le regard, mais vers le bas il ne suit qu'en partie (on baisse les yeux sur ses mains,
           // qui tiennent les objets devant le ventre, et sur ses jambes qui marchent)
           const cp = camera.rotation.x;
-          fpQ.setFromEuler(fpE.set(cp > -0.35 ? cp * (cp > 0 ? 0.85 : 1) : -0.35 + (cp + 0.35) * 0.3, camera.rotation.y, 0));
+          fpQ.setFromEuler(fpE.set((cp > -0.35 ? cp * (cp > 0 ? 0.85 : 1) : -0.35 + (cp + 0.35) * 0.3) + L.lagPitch, camera.rotation.y + L.lagYaw, L.lagRoll));
+          fpSway.set(L.handX, L.handY, 0);
           const left = heldBottle.visible ? 'bottle' : heldBattery.visible ? 'battery' : null;
           const pm = sim.fm(P.floor || 0);
           const fy = feetY(sim.stairs, P.x, P.z, P.floor || 0) + (P.jy || 0) - (pm.depthAt ? pm.depthAt(P.x, P.z) : 0);
@@ -6842,7 +6887,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
           got = avatars.firstPerson(P, fy, heldCol, dt, time, camera, fpQ, {
             R: heldLamp.visible ? fpGrip(heldLamp, 'lamp', fpWant.R) : null,
             L: left ? fpGrip(leftItem, left, fpWant.L) : null,
-          });
+          }, lifeQ.steps);
           if (got) {
             if (got.R) fpPlace(heldLamp, 'lamp', fpWant.R, got.R);
             if (left && got.L) fpPlace(leftItem, left, fpWant.L, got.L);
