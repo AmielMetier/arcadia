@@ -2978,7 +2978,12 @@ function frame(currentTime) {
 
 // ?debug : accès à la partie depuis la console (tests)
 if (/[?&]debug(&|=|$)/.test(location.search)) {
-  window.__br = { get voice() { return voice; }, get cloner() { return cloner; }, get sim() { return sim; }, get scene() { return scene; }, get sfx() { return sfx; }, get hud() { return hud; }, keys, act, OPTS, frame: (t) => frame(t) };
+  window.__br = { get voice() { return voice; }, get cloner() { return cloner; }, get sim() { return sim; }, get scene() { return scene; }, get sfx() { return sfx; }, get hud() { return hud; }, keys, act, OPTS, setOpt, frame: (t) => frame(t) };
+  // le diagnostic de l'image : F9 l'ouvre (view/gfxdebug.js)
+  import('./view/gfxdebug.js').then(({ createGfxDebug }) => {
+    const g = (window.__br.gfx = createGfxDebug(() => scene, () => sim, () => OPTS.quality));
+    addEventListener('keydown', (e) => { if (g.key(e.code)) e.preventDefault(); });
+  });
 }
 
 // Réglages (bouton ⚙ commun aux jeux) : son, et choix Souris / Sans souris

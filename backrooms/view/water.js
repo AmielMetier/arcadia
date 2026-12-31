@@ -1250,6 +1250,7 @@ void main() {
     get level() {
       return level;
     },
+    mirrorU: uniforms.uReflOn,
     setMirror(on) {
       mirror.on = on;
       if (!on) uniforms.uReflOn.value = 0;

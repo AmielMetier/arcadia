@@ -80,6 +80,7 @@ uniform float uSat;     // étalonnage : saturation, contraste, teinte des ombre
 uniform float uContrast;
 uniform vec3 uLow;
 uniform vec3 uHigh;
+uniform float uRaw;     // diagnostic (gfx.js) : l'image de la scène telle quelle
 varying vec2 vUv;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -119,6 +120,10 @@ vec3 smpte(vec2 p) {
 }
 
 void main() {
+  if (uRaw > 0.5) {
+    gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb, 1.0);
+    return;
+  }
   // les bandes noires du format 4:3
   vec2 fuv = vec2((vUv.x - 0.5) / uBox + 0.5, vUv.y);
   if (fuv.x < 0.0 || fuv.x > 1.0) {
@@ -435,6 +440,7 @@ export function createVhsFilter(renderer) {
       uContrast: { value: GRADE.contrast },
       uLow: { value: new THREE.Vector3(...GRADE.low) },
       uHigh: { value: new THREE.Vector3(...GRADE.high) },
+      uRaw: { value: 0 },
     },
     vertexShader,
     fragmentShader,
@@ -445,6 +451,8 @@ export function createVhsFilter(renderer) {
   // brume en volume (Level 1) : calculée d'après la profondeur de l'image, puis posée par-dessus la scène
   // (lumière diffusée ajoutée, ce qu'elle cache assombri). La scène la fournit avec setFog
   let fogFn = null;
+  let fogOn = true;
+  let raw = false; // diagnostic : ni brume, ni courbe d'image (gfx.js)
   let fogRT = null;
   let fogRT2 = null;
   // flou de la brume (horizontal puis vertical) qui ne traverse pas les contours : un pixel ne prend que ses voisins
@@ -604,6 +612,15 @@ void main() {
     get quality() {
       return quality;
     },
+    get fogOn() {
+      return !!fogFn && fogOn;
+    },
+    set fogOn(v) {
+      fogOn = v;
+    },
+    set raw(v) {
+      raw = v;
+    },
     // largeur de chaque bande noire, en pixels CSS du canvas (pour y caler l'interface)
     get bars() {
       return ((1 - U.uBox.value) * cw) / 2;
@@ -750,7 +767,7 @@ void main() {
         renderer.setRenderTarget(target);
         renderer.render(scene, camera);
         hasFrame = true;
-        const fm = fogFn && target.depthTexture ? fogFn(camera, target.depthTexture) : null;
+        const fm = fogFn && fogOn && !raw && target.depthTexture ? fogFn(camera, target.depthTexture) : null;
         if (fm) {
           quad.material = fm;
           renderer.setRenderTarget(fogRT);

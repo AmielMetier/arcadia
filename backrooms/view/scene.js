@@ -16,6 +16,7 @@ import { createBackroomsTextures } from './textures.js';
 import { createVhsFilter } from './vhs.js';
 import { autoRes, RES_MIN } from './autores.js';
 import { runBlur } from './runblur.js';
+import { createGfx, gfxU, DBG_GLSL } from './gfx.js';
 import { createInset } from './inset.js';
 import { buildWarehouse } from './warehouse.js';
 import { buildGear } from './gear.js';
@@ -394,7 +395,8 @@ export function createBackroomsScene(container, floors, lamps) {
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
   container.appendChild(renderer.domElement);
   const vhs = createVhsFilter(renderer);
-  vhs.setGrade(GRADES[L1 ? 'l1' : L2 ? 'pool' : PIPES ? 'pipes' : L3 ? 'hotel' : MALL ? 'mall' : OCEAN ? 'ocean' : 'l0']);
+  const grade = GRADES[L1 ? 'l1' : L2 ? 'pool' : PIPES ? 'pipes' : L3 ? 'hotel' : MALL ? 'mall' : OCEAN ? 'ocean' : 'l0'];
+  vhs.setGrade(grade);
   const inset = createInset(renderer, container);
   vhs.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
 
@@ -1326,8 +1328,10 @@ float occVis(vec3 p, vec3 lp) {
       const marble = L3 && opts && opts.marble; // le hall de l'hôtel : un marbre poli, sans l'usure de la moquette
       const push = opts && opts.push; // les murs en biais : la lumière lue un peu devant eux, dans le couloir (pas au coin des cases)
       if (spec || PIPES || base || EDGE || SEGS || film || gloss || DYN || push || pool || hotel || MALL) mat.customProgramCacheKey = () => 'bk' + (MALL ? '-mall' : '') + (hotel ? '-hotel' : '') + (marble ? '-marble' : '') + (pool ? '-pool-' + pool : '') + (push ? '-push' : '') + (spec ? '-spec' : '') + (grime ? '-grime' : '') + (tile ? '-tile' : '') + (PIPES ? '-pipes' : '') + (base ? '-base' : '') + (EDGE || SEGS ? '-edge' : '') + (film ? '-film' : '') + (gloss ? '-gloss' : '') + (DYN ? '-dyn' : '') + (bump ? '-bump' + (MALL && opts.fade ? opts.fade.join('_') : '') : '') + (wall1 ? '-wall1' : '');
+      mat.userData.baked = opts || {};
+      if (specU) mat.userData.specK = specU.uSpecK;
       mat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, bakeUniforms);
+        Object.assign(sh.uniforms, bakeUniforms, gfxU, { uDbgId: { value: mat.id } });
         if (DYN) {
           Object.assign(sh.uniforms, dynU);
           sh.defines = { ...(sh.defines || {}), BK_DYN: 1 };
@@ -1386,6 +1390,8 @@ uniform sampler2D uBake2;
 #endif
 uniform vec2 uBakeScale;
 uniform float uBakeTX;
+uniform float uDbg;
+uniform float uDbgId;
 uniform vec3 uBakeTint;
 uniform vec3 uBakeTint2;
 uniform float uCeilB;
@@ -1987,6 +1993,10 @@ float bkCaust(vec2 uv, float t) {
           #else
           totalEmissiveRadiance += diffuseColor.rgb * (uBakeTint * bk.r + uBakeTint2 * bk.b * (ny < -0.5 ? uCeilB : 1.0)) * 2.0 * shape;
           #endif
+          float bkDbgGloss = bkGloss * 0.15;
+          #ifdef BK_SPEC
+          bkDbgGloss = bkGloss * clamp(uSpecK * log2(uGloss) * 0.1, 0.0, 1.0);
+          #endif
           totalEmissiveRadiance += bkPoolAdd;
           #ifdef BK_DYN
           {
@@ -2056,6 +2066,7 @@ float bkCaust(vec2 uv, float t) {
             #endif
             gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor + (uBakeTint * bk.r + uBakeTint2 * bk.b) * uHaze, fogFactor );
           #endif`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + DBG_GLSL);
       };
       return mat;
     };
@@ -4671,6 +4682,7 @@ void main() {
       reflect(cam, hide) {
         if (water) water.reflect(renderer, scene, cam, hide);
       },
+      mirrorU: water ? water.mirrorU : null, // en service : 1 (gfx.js)
       lightQuality(low) {
         if (water) water.setMirror(!low);
         bakeUniforms.uLowQ.value = low ? 1 : 0;
@@ -5878,6 +5890,8 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     renderer,
     monsterGroup,
     vhs,
+    // les effets de l'image, un par un (diagnostic : gfxdebug.js)
+    gfx: createGfx({ vhs, scene, grade, mirror: () => floorViews[0].mirrorU, reflect: () => floorViews.forEach((fv) => fv.reflect(camera, [held])) }),
     get lightHere() {
       return lightNow;
     },
