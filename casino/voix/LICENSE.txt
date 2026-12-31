@@ -7,3 +7,5 @@ Voix des gens d'Arcadia Casino : des voix de synthèse, une par personnage, fabr
   Voix de départ, dépôt https://huggingface.co/kyutai/tts-voices :
       voix numérotées (« voix » de textes.json) : corpus CML-TTS, partie française, CC BY 4.0
       developpeuse, fabieng, Hugo : voix données par leurs auteurs, domaine public (CC0 1.0)
+
+Salon VIP (dossier vip/) : même modèle, mêmes voix de départ, dont le ton est décalé d'un demi-ton.

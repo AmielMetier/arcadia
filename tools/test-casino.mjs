@@ -362,14 +362,23 @@ ok(CA.CASES.risquee.items.at(-1).value === 2500 && CA.CASES.highroller.items.at(
 // ---------- voix et sons : chaque personne de la salle a ses phrases, chaque phrase a son enregistrement
 {
   const at = (f) => new URL('../casino/' + f, import.meta.url), js = (f) => JSON.parse(readFileSync(at(f), 'utf8'));
-  const T = js('voix/textes.json'), R = js('voix/reperes.json'), sons = js('sons/reperes.json'), scene = readFileSync(at('view/casino3d.js'), 'utf8');
-  const manque = [];
-  for (const [id, g] of Object.entries(T.gens)) {
-    if (!existsSync(at(`voix/${id}.mp3`)) || !scene.includes(`'${id}'`)) manque.push(id);
-    for (const k of Object.keys(g.l)) if (!R[id]?.[k]) manque.push(`${id}.${k}`);
+  const sons = js('sons/reperes.json'), scene = readFileSync(at('view/casino3d.js'), 'utf8'), podium = readFileSync(at('view/defile.js'), 'utf8');
+  // la grande salle, puis le salon VIP : ses gens tiennent les places de VP.PERSONNEL ou sont autour du podium
+  for (const [dir, la] of [['voix/', (id) => scene.includes(`'${id}'`)], ['voix/vip/', (id) => podium.includes(`'${id}'`) || Object.entries(VP.PERSONNEL).some(([h, v]) => v === id && scene.includes(`'${h}'`))]]) {
+    const T = js(dir + 'textes.json'), R = js(dir + 'reperes.json'), manque = [];
+    for (const [id, g] of Object.entries(T.gens)) {
+      if (!existsSync(at(`${dir}${id}.mp3`)) || !la(id)) manque.push(id);
+      for (const k of Object.keys(g.l)) if (!R[id]?.[k]) manque.push(`${id}.${k}`);
+    }
+    T.dialogues.forEach((d, i) => d.l.forEach(([id], j) => { if (!R[id]?.[`d${i}.${j}`]) manque.push(`${id}.d${i}.${j}`); }));
+    ok(!manque.length, `${dir} : ${Object.keys(T.gens).length} personnes présentes et enregistrées ${manque.slice(0, 5)}`);
   }
-  T.dialogues.forEach((d, i) => d.l.forEach(([id], j) => { if (!R[id]?.[`d${i}.${j}`]) manque.push(`${id}.d${i}.${j}`); }));
-  ok(!manque.length, `voix : ${Object.keys(T.gens).length} personnes présentes et enregistrées ${manque.slice(0, 5)}`);
+  { // au sous-sol, croupiers et barman savent dire tout ce que le jeu leur demande
+    const H = js('voix/textes.json').gens, V = js('voix/vip/textes.json').gens, manque = [];
+    for (const [h, v] of Object.entries(VP.PERSONNEL)) for (const k of Object.keys(H[h].l)) if (!/^\d$/.test(k) && !V[v]?.l[k] && ['edouard', 'victoria', 'anselme', 'gaspard', 'nadia', 'karim', 'bernard', 'chloe'].includes(h) && !['gagne', 'perd'].includes(k)) manque.push(`${v}.${k}`);
+    for (let i = 0; i < 10; i++) if (!V.garance.l['p' + i]) manque.push('p' + i);
+    ok(!manque.length, `voix : le salon VIP répond à tout ${manque}`);
+  }
   const src = ['app.js', 'view/slots-ui.js', 'view/mine-ui.js', 'view/roulette-ui.js', 'view/table-ui.js', 'play/blackjack.js', 'play/holdem.js', 'play/cases.js'].map((f) => readFileSync(at(f), 'utf8')).join('\n');
   const joues = [...src.matchAll(/sfx\.play\(([^)]*)\)/g)].flatMap((m) => [...m[1].replace(/=== '[a-z]+'/g, '').matchAll(/'([a-z]+)'/g)].map((x) => x[1])).concat([...scene.matchAll(/onSound\(([^,]*),/g)].flatMap((m) => [...m[1].matchAll(/'([a-z]+)'/g)].map((x) => x[1])));
   const synth = readFileSync(at('view/sfx.js'), 'utf8'), muets = [...new Set(joues)].filter((n) => !sons[n] && !synth.includes(`case '${n}'`));

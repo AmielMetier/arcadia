@@ -12,3 +12,8 @@ export const isMachine = (id) => typeof id === 'string' && /^v?slot\d{1,2}$/.tes
 export const isTable = (id) => typeof id === 'string' && /^v?(blackjack|poker)$/.test(id);
 export const isMine = (id) => /^v?slot1[2-4]$/.test(id); // les trois grandes bornes de chaque étage
 export const scale = (list, vip) => (vip ? list.map((c) => c * K) : list);
+
+// qui tient au sous-sol la place d'une personne de la grande salle (voix/textes.json → voix/vip/textes.json) ; absent : personne n'y parle
+export const PERSONNEL = { edouard: 'auguste', victoria: 'eleonore', marcel: 'octave', anselme: 'leopold', gaspard: 'cyprien', josiane: 'beatrice', raymond: 'armand',
+  nadia: 'salome', karim: 'maxence', bernard: 'roland', chloe: 'agathe', apolline: 'capucine', hubert: 'ferdinand', manon: 'livia', thierry: 'aurelien',
+  ginette: 'odette', patrick: 'gonzague', helene: 'mathilde', fabrice: 'charles', constance: 'solene', philippe: 'victor' };

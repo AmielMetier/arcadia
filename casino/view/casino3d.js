@@ -18,7 +18,7 @@ import { createBake } from './bake.js';
 import { LUMIERE } from './bake-data.js';
 import { LUMIERE as LUMIERE_VIP } from './bake-data-vip.js';
 import { createDefile } from './defile.js';
-import { WHEEL_K } from '../engine/vip.js';
+import { WHEEL_K, PERSONNEL } from '../engine/vip.js';
 import { createCrowd, mergeStatic } from './group.js';
 import { createCabaret, PLACES } from './cabaret.js';
 import { createGens } from './gens.js';
@@ -1901,7 +1901,8 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   // =============================================================== les gens : croupiers, barman, clients
   const gens = createGens(scene, model, Math.min(4, renderer.capabilities.getMaxAnisotropy()), quality);
   {
-    const who = (id, code, clips, x, z, ry, o = {}) => pending.push(gens.add({ id: VIP ? null : id, code, clips, x, z, ry, ...o }));
+    const nom = (id) => (VIP ? PERSONNEL[id] || null : id);
+    const who = (id, code, clips, x, z, ry, o = {}) => pending.push(gens.add({ id: nom(id), code, clips, x, z, ry, ...o }));
     const look = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
     const NAVY = [1.6, 2.4, 5], GREY = [5, 5, 5.4], BROWN = [5, 3.4, 2.2], WINE = [2.6, 0.85, 1];
     const TALK = ['parle', 'ecoute'], IDLE = ['attend', 'patiente', 'regarde'], SEAT = ['assis', 'attable2'], TABLE = ['attable', 'attable2'];
@@ -1916,7 +1917,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     for (const [id, u, v, code, suit] of [['apolline', 2.1, 3.5, 'f016', NAVY], ['hubert', 0.9, 4.7, 'm005', GREY]]) { const [x, z] = rlAt(u, v), [tx, tz] = rlAt(0.3, 3.4); who(id, code, IDLE, x, z, look(x, z, tx, tz), { y: 0.25, suit }); }
     const bar = around(BAR.x, BAR.z, 3.3, 11, 0.15);
     for (const [id, k, code] of [['manon', 2, 'f022'], ['thierry', 3, 'm015'], ['lucien', 8, 'm008']]) { const [x, z] = bar[k]; who(id, code, SEAT, x, z, look(x, z, BAR.x, BAR.z), { y: STOOL * 0.9 - SEAT_H }); }
-    GUESTS.forEach((i, k) => { const m = screens.get(ID + 'slot' + i), d = 0.85; m.who = VIP ? null : ['ginette', 'patrick', 'solange', 'mehdi', 'oceane', 'robert', 'monique', 'didier', 'clara'][k]; who(m.who, ['f015', 'm016', 'f020', 'm015', 'f010', 'm020', 'f016', 'm008', 'f014'][k], TABLE, m.x + Math.sin(m.ry) * d, m.z + Math.cos(m.ry) * d, m.ry + Math.PI, { y: STOOL * 0.85 - SEAT_H, suit: [null, GREY, null, null, null, BROWN, null, GREY, NAVY][k] }); });
+    GUESTS.forEach((i, k) => { const m = screens.get(ID + 'slot' + i), d = 0.85; const id = ['ginette', 'patrick', 'solange', 'mehdi', 'oceane', 'robert', 'monique', 'didier', 'clara'][k]; m.who = nom(id); who(id, ['f015', 'm016', 'f020', 'm015', 'f010', 'm020', 'f016', 'm008', 'f014'][k], TABLE, m.x + Math.sin(m.ry) * d, m.z + Math.cos(m.ry) * d, m.ry + Math.PI, { y: STOOL * 0.85 - SEAT_H, suit: [null, GREY, null, null, null, BROWN, null, GREY, NAVY][k] }); });
     for (const [id, k, code] of [['helene', 5, 'f020'], ['fabrice', 7, 'm020']]) { const [x, , z, ry] = chairs[k]; who(id, code, k === 5 ? TABLE : SEAT, x, z, ry, { suit: k === 5 ? WINE : BROWN }); }
     for (const [id, k, code] of [['constance', 15, 'f016'], ['philippe', 16, 'm005']]) { const s = rSeats[k]; who(id, code, SEAT, s.x, s.z, s.yaw + Math.PI, { y: s.y, suit: code === 'm005' ? NAVY : null }); }
     if (VIP) {

@@ -1,5 +1,12 @@
 # Journal des versions — Arcadia
 
+## 5.199 — 31 décembre 2026
+- **Arcadia Casino** — les gens du salon VIP parlent aussi : 28 personnages, avec leur prénom, leur voix et leurs phrases.
+  - Garance présente le défilé au micro : elle annonce les tenues, le final, et te remercie parfois pour un bouquet
+  - Auguste au blackjack, Éléonore au Hold'em et Léopold à la roulette annoncent les totaux et les numéros
+  - Cyprien te sert au bar Le Diamant, et les clients discutent entre eux au premier rang, au bar et aux tables
+  - Approche-toi de quelqu'un et appuie sur E pour lui parler
+
 ## 5.198 — 31 décembre 2026
 - **Arcadia Casino** — au blackjack et au Hold'em, les cartes ne restent plus coincées dans le sabot quand tu joues depuis un salon, et le bruit de jetons en rafale a disparu.
 - **Arcadia Casino** — on voit de nouveau les rouleaux des machines à sous défiler. Ils filent plus vite, avec un flou de vitesse, puis freinent et se calent avec un petit rebond.

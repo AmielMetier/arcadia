@@ -3,16 +3,19 @@
   python tools/casino-voix.py dire <atelier> [part/parts]   -> <atelier>/dit/<id>.<clé>.wav (reprend où il en était)
   python tools/casino-voix.py ranger <atelier>              -> casino/voix/<id>.mp3 et casino/voix/reperes.json
 Synthèse : Pocket TTS de Kyutai (french_24l, export ONNX de vlapky/pocket-tts-onnx), voix de kyutai/tts-voices (casino/voix/LICENSE.txt).
+Un dernier mot « vip » : le salon VIP (casino/voix/vip/, phrases dans <atelier>/dit_vip) au lieu de la grande salle.
 L'atelier contient pocket_tts_onnx.py, onnx/french_24l/ (modèles) et ref/ (échantillons de voix .wav).
 Chaque phrase est relue par Whisper : si les mots n'y sont pas, on la refait et on garde la meilleure.
 Une voix qui finit par +n ou -n est décalée de n demi-tons : une autre personne à partir du même échantillon.
 Le modèle garde 1000 pas de mémoire, recopiés à chaque image : `court` en fait une version à 340 (10 fois plus rapide).
-Prérequis : onnxruntime numpy scipy soundfile sentencepiece faster-whisper num2words onnx imageio-ffmpeg"""
+Prérequis : onnxruntime numpy scipy soundfile sentencepiece faster-whisper num2words onnx imageio-ffmpeg safetensors"""
 import difflib, glob, json, os, re, subprocess, sys, unicodedata
 import numpy as np
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-VOIX = os.path.join(ICI, '..', 'casino', 'voix')
+SOUS_SOL = sys.argv[-1] == 'vip' and bool(sys.argv.pop())
+VOIX = os.path.join(ICI, '..', 'casino', 'voix', *(['vip'] if SOUS_SOL else []))
+DIT = 'dit_vip' if SOUS_SOL else 'dit'
 SR = 24000
 
 
@@ -75,11 +78,11 @@ def dire(atelier, part=0, parts=1):
     gens = list(d['gens'])
     tts = PocketTTSOnnx(models_dir=os.path.join(atelier, 'court'), language='french_24l', precision='int8', device='cpu', temperature=0.6, lsd_steps=2)
     ouir = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=2)
-    os.makedirs(os.path.join(atelier, 'dit'), exist_ok=True)
+    os.makedirs(os.path.join(atelier, DIT), exist_ok=True)
     for q, k, t in todo:
         if gens.index(q) % parts != part:
             continue
-        f = os.path.join(atelier, 'dit', f'{q}.{k}.wav')
+        f = os.path.join(atelier, DIT, f'{q}.{k}.wav')
         if os.path.exists(f):
             continue
         ref = re.match(r'(.*?)([+-]\d+)?$', d['gens'][q]['voix']).group(1)
@@ -137,10 +140,10 @@ def ranger(atelier):
     for q, g in d['gens'].items():
         m = re.search(r'([+-]\d+)$', g['voix']); k = 2 ** (int(m.group(1)) / 12) if m else 1
         out, at, rep[q] = [], 0, {}
-        dits = [sf.read(f, dtype='float32')[0] for f in glob.glob(os.path.join(glob.escape(atelier), 'dit', q + '.*.wav'))]
+        dits = [sf.read(f, dtype='float32')[0] for f in glob.glob(os.path.join(glob.escape(atelier), DIT, q + '.*.wav'))]
         db5 = timbre(dits) if dits else np.zeros(5)
         for _, c, _ in [p for p in todo if p[0] == q]:
-            f = os.path.join(atelier, 'dit', f'{q}.{c}.wav')
+            f = os.path.join(atelier, DIT, f'{q}.{c}.wav')
             if not os.path.exists(f):
                 print('manque', q, c); continue  # le jeu montre alors le sous-titre sans la voix
             x, _ = sf.read(f, dtype='float32')
