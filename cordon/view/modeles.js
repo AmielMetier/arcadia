@@ -5,10 +5,21 @@ import { gltfLoader } from '../../shared/vendor/three/gltf-draco.js';
 
 export const PK = {}, SOLS = {}, CIELS = [], CHIEN = []; // CHIEN : dix images de galop puis l'attente, prêtes à dessiner
 const url = (p) => new URL('../' + p, import.meta.url).href;
+// modèles faits dans Blender (tools/jeux3d/cordon.py) : PIECES.fourgon = [{ p: partie, at: pivot, m: matière, geo }] ; vide si le fichier manque, les anciennes formes servent alors
+export const PIECES = {};
+const REGLAGES = { equipe: [0.28, 0.05], vernis: [0.3, 0.05], mat: [0.82, 0], chrome: [0.28, 0.75], verre: [0.08, 0.2], gonfle: [0.16, 0.03] };
+export const matPiece = (m) => { const [roughness, metalness] = REGLAGES[m] || REGLAGES.mat, x = m === 'lueur' ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side: m === 'mat' ? THREE.DoubleSide : THREE.FrontSide }); x.name = m === 'equipe' ? 'equipe' : 'piece_' + m; x.userData.piece = true; return x; };
+// un modèle entier : un groupe par partie mobile, posé sur son pivot
+export function monter(nom, { teinte = null } = {}) {
+  if (!PIECES[nom]) return null; const M = {}, parts = {}, group = new THREE.Group();
+  for (const d of PIECES[nom]) { let g = parts[d.p]; if (!g) { g = parts[d.p] = new THREE.Group(); g.position.fromArray(d.at); group.add(g); } const mat = M[d.m] ??= matPiece(d.m); if (teinte && d.m === 'equipe') mat.color.set(teinte); const m = new THREE.Mesh(d.geo, mat); m.castShadow = d.m !== 'lueur'; m.receiveShadow = true; g.add(m); }
+  return { group, parts };
+}
 export async function loadPacks() {
   const gl = gltfLoader(), tl = new THREE.TextureLoader();
   const tex = (n, srgb) => tl.loadAsync(url(`tex/${n}.webp`)).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; });
   await Promise.all([
+    window.Pieces ? window.Pieces.load(THREE, url('models/pieces.bin?v=1')).then((L) => { const M = {}; for (const [n, D] of Object.entries(L)) { PIECES[n] = D; if (D.every((d) => d.p === 'corps')) PK['b_' + n] = D.map((d) => ({ geo: d.geo, mat: M[d.m] ??= matPiece(d.m) })); } }).catch(() => {}) : null,
     ...['ville', 'rue', 'arbres', 'vehicules'].map(async (f) => { const g = await gl.loadAsync(url(`models/${f}.glb`)); g.scene.updateMatrixWorld(true); for (const n of g.scene.children) { const L = PK[n.name] = []; n.traverse((o) => { if (o.isMesh) { if (o.material.map) o.material.map.anisotropy = 8; L.push({ geo: o.geometry.applyMatrix4(o.matrixWorld), mat: o.material }); } }); } }),
     gl.loadAsync(url('models/chien.glb')).then(chien),
     ...['bitume', 'trottoir', 'paves', 'quai', 'place', 'enduit'].map(async (n) => { const [d, no, a] = await Promise.all([tex(n + '_d', true), tex(n + '_n'), tex(n + '_a')]); SOLS[n] = { d, n: no, a }; }),

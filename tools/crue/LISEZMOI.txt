@@ -1,0 +1,10 @@
+Images de Crue (crue/img/), modelées et calculées dans Blender 5
+
+1. node tools/crue/cartes.mjs <dossier>/cartes.json                                    les tracés du moteur
+2. blender -b --factory-startup -P tools/crue/images.py -- <dossier> carte <dossier>/cartes.json <n°> [vite]
+                                                                                       une vallée (0 à 9)
+3. blender -b --factory-startup -P tools/crue/images.py -- <dossier> <tours|creatures|decor> [vite] [nom…]
+                                                                                       les figurines, une image par pose
+4. python tools/crue/planches.py <dossier>                                             range le tout dans crue/img/ et crue/view/planches.js
+
+Tracé d'un niveau changé dans le moteur : refaire 1, 2 et 4. Tout est modelé dans images.py ; matières communes dans tools/affiches/studio.py.

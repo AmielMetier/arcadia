@@ -52,6 +52,7 @@ function disposeObject3D(obj) {
   if (!obj) return;
   if (obj.parent) obj.parent.remove(obj);
   const sharedGeo = new Set(Object.values(geoCache3D));
+  if (PIECES3D) for (const L of Object.values(PIECES3D)) for (const d of L) sharedGeo.add(d.geo);
   obj.traverse((o) => {
     if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
@@ -171,6 +172,7 @@ function buildTerrainMeshes3D(def) {
     groundMesh3D.geometry.dispose();
     if (groundMesh3D.material.map) groundMesh3D.material.map.dispose();
     if (groundMesh3D.material.userData.detail) groundMesh3D.material.userData.detail.dispose();
+    for (const t of groundMesh3D.material.userData.photos || []) t.dispose();
     groundMesh3D.material.dispose();
   }
   if (liquidMesh3D) { threeScene.remove(liquidMesh3D); liquidMesh3D.geometry.dispose(); liquidMesh3D.material.dispose(); }
@@ -205,6 +207,7 @@ function buildTerrainMeshes3D(def) {
     emissive: new THREE.Color(L.emissive),
     emissiveIntensity: L.glow,
   });
+  if (!lava && typeof studioReflets === 'function') { liqMat.envMap = studioReflets(); liqMat.envMapIntensity = 0.7; }
   liquidMesh3D = new THREE.Mesh(new THREE.PlaneGeometry(W, W), liqMat);
   liquidMesh3D.rotation.x = -Math.PI / 2;
   liquidMesh3D.position.set(HALF_W, -5, HALF_W);
@@ -323,16 +326,70 @@ function addGroundDetail3D(mat, mapId) {
   tex.anisotropy = threeRenderer ? Math.min(8, threeRenderer.capabilities.getMaxAnisotropy()) : 4;
   mat.userData.detail = tex;
   const strength = { glace: 0.55, ruines: 0.65, vallee: 0.68 }[mapId] || 0.75;
+  // Matières photo (celles de Cyber Kart, Poly Haven, CC0) : le sol de la carte, et la roche sur les pentes. Le motif dessiné ci-dessus
+  // sert en attendant qu'elles arrivent, et si elles manquent.
+  const [sol, teinte, force] = { magma: ['gravel', 0.25, 0.9], glace: ['snow', 0.35, 1], desert: ['sand', 0.4, 0.9], ruines: ['concrete', 0.35, 1] }[mapId] || ['grass', 0.5, 0.95];
+  const U = {
+    detailMap: { value: tex }, detailRep: { value: WORLD_SIZE / 160 }, detailAmt: { value: strength },
+    solMap: { value: null }, solN: { value: null }, rocMap: { value: null }, rocN: { value: null },
+    solMoy: { value: new THREE.Vector3(1, 1, 1) }, rocMoy: { value: new THREE.Vector3(1, 1, 1) },
+    solBase: { value: new THREE.Color((THEMES[mapId] || THEMES.vallee).ground) }, clarte: { value: { vallee: 0.74, glace: 0.8, desert: 0.88 }[mapId] || 1 },
+    seuil: { value: mapId === 'glace' ? 0.42 : 0.1 }, photo: { value: 0 }, photoTeinte: { value: teinte }, photoForce: { value: force },
+  };
+  mat.userData.photos = [];
+  const lire = (nom) => new Promise((ok, ko) => new THREE.TextureLoader().load(`../kart/tex/${nom}.jpg`, (t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = tex.anisotropy; mat.userData.photos.push(t); ok(t);
+  }, undefined, ko));
+  const moyenne = (t) => {
+    const c = document.createElement('canvas'); c.width = c.height = 16;
+    const g = c.getContext('2d'); g.drawImage(t.image, 0, 0, 16, 16);
+    const d = g.getImageData(0, 0, 16, 16).data, m = [0, 0, 0];
+    for (let k = 0; k < d.length; k++) if (k % 4 < 3) m[k % 4] += d[k] / 256 / 255;
+    return new THREE.Vector3(m[0], m[1], m[2]);
+  };
+  Promise.all([lire(sol), lire(sol + '_n'), lire('rock'), lire('rock_n')]).then(([a, b, c, d]) => {
+    if (!groundMesh3D || groundMesh3D.material !== mat) { mat.userData.photos.forEach((t) => t.dispose()); return; }   // carte changée entre-temps
+    U.solMap.value = a; U.solN.value = b; U.rocMap.value = c; U.rocN.value = d;
+    U.solMoy.value = moyenne(a); U.rocMoy.value = moyenne(c); U.photo.value = 1;
+  }).catch(() => {});
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.detailMap = { value: tex };
-    sh.uniforms.detailRep = { value: WORLD_SIZE / 160 };
-    sh.uniforms.detailAmt = { value: strength };
-    sh.fragmentShader = 'uniform sampler2D detailMap;\nuniform float detailRep;\nuniform float detailAmt;\n' + sh.fragmentShader.replace(
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vSol;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSol = normal;');
+    sh.fragmentShader = `uniform sampler2D detailMap, solMap, solN, rocMap, rocN;
+      uniform float detailRep, detailAmt, photo, photoTeinte, photoForce;
+      uniform vec3 solMoy, rocMoy, solBase;
+      uniform float clarte, seuil;
+      uniform mat3 normalMatrix;
+      varying vec3 vSol;
+    ` + sh.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
-      vec3 dNear = texture2D(detailMap, vUv * detailRep).rgb;
-      vec3 dFar = texture2D(detailMap, vUv * detailRep * 0.29 + vec2(0.37, 0.61)).rgb;
-      diffuseColor.rgb *= mix(vec3(1.0), dNear * dFar * 4.0, detailAmt);`,
+      vec2 uvP = vUv * detailRep * 0.72, uvL = mat2(0.8, 0.6, -0.6, 0.8) * vUv * detailRep * 0.19 + vec2(0.37, 0.61);
+      float pente = smoothstep(0.93, 0.76, normalize(vSol).z) * photo;
+      if (photo < 0.5) {
+        vec3 dNear = texture2D(detailMap, vUv * detailRep).rgb;
+        vec3 dFar = texture2D(detailMap, vUv * detailRep * 0.29 + vec2(0.37, 0.61)).rgb;
+        diffuseColor.rgb *= mix(vec3(1.0), dNear * dFar * 4.0, detailAmt);
+      } else {
+        vec3 gris = vec3(0.3, 0.59, 0.11);
+        // dallages, chemins et lave peints sur la carte : le grain de la pierre, sans la couleur de l'herbe ou de la neige
+        float nu = smoothstep(seuil, seuil + 0.22, distance(diffuseColor.rgb / max(0.04, dot(diffuseColor.rgb, gris)), solBase / max(0.04, dot(solBase, gris)))) * (1.0 - pente);
+        vec3 pres = mix(texture2D(solMap, uvP).rgb / solMoy, texture2D(rocMap, uvP * 0.8).rgb / rocMoy, pente);
+        vec3 loin = mix(texture2D(solMap, uvL).rgb / solMoy, texture2D(rocMap, uvL).rgb / rocMoy, pente);
+        float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+        vec3 moy = mix(solMoy, rocMoy, pente);
+        vec3 vrai = moy * l / max(0.05, dot(moy, vec3(0.3, 0.59, 0.11)));   // la couleur de la photo, à la clarté peinte
+        diffuseColor.rgb = mix(diffuseColor.rgb, vrai, (photoTeinte + (0.75 - photoTeinte) * pente) * (1.0 - nu));
+        vec3 grain = pres * mix(vec3(1.0), loin, 0.55), dur = texture2D(rocMap, uvP * 0.6).rgb / rocMoy;
+        diffuseColor.rgb *= clarte * mix(mix(vec3(1.0), grain, photoForce), mix(vec3(1.0), dur, 0.45) * 0.95, nu);
+      }`,
+    ).replace(
+      '#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+      if (photo > 0.5) {
+        vec2 bosse = mix(texture2D(solN, uvP).xy, texture2D(rocN, uvP * 0.8).xy, pente) * 2.0 - 1.0;
+        normal = normalize(normal + normalMatrix * vec3(bosse * (0.55 + 0.5 * pente), 0.0));
+      }`,
     );
   };
 }
@@ -377,6 +434,8 @@ function setupThreeMapScenery(mapId = activeMapId) {
           const px = P.x + Math.cos(a) * (P.r - 6) - Math.sin(a) * sgn * (RAMP_HALF + 4);
           const py = P.y + Math.sin(a) * (P.r - 6) + Math.cos(a) * sgn * (RAMP_HALF + 4);
           const hy = heightAt(px, py);
+          const bal = piece3D('balise', '#ffffff', { teinte: beaconCol });
+          if (bal) { bal.grp.position.set(px, hy, py); basePlatformsGroup3D.add(bal.grp); continue; }
           const post = new THREE.Mesh(postGeo, postMat);
           post.position.set(px, hy + 8, py);
           post.castShadow = true;
@@ -400,6 +459,9 @@ function setupThreeMapScenery(mapId = activeMapId) {
     const ringMat = getMat3D(ringCol, 0.35, 0.5, ringCol, 0.35);
 
     const cy0 = heightAt(HALF_W, HALF_W);
+    const mon = piece3D('monument', '#ffffff', { teinte: ringCol });
+    if (mon) { mon.grp.position.set(HALF_W, cy0, HALF_W); centerMonumentGroup3D.add(mon.grp); }
+    else {
     const c2 = new THREE.Mesh(new THREE.CylinderGeometry(98, 104, 4, 40), platMat2);
     c2.position.set(HALF_W, cy0 + 2, HALF_W);
     c2.receiveShadow = true;
@@ -417,6 +479,7 @@ function setupThreeMapScenery(mapId = activeMapId) {
     const crown = new THREE.Mesh(new THREE.OctahedronGeometry(12, 0), ringMat);
     crown.position.set(HALF_W, cy0 + 80, HALF_W);
     centerMonumentGroup3D.add(crown);
+    }
   }
 
   // 6. Éléments de décor (Arbres / Cheminées / Spires de glace)
@@ -446,7 +509,19 @@ function setupThreeMapScenery(mapId = activeMapId) {
     const grp = new THREE.Group();
     grp.position.set(tr.x, heightAt(tr.x, tr.y) - 1, tr.y);
 
-    if (tr.type === 'volcano') {
+    const cx = tr.type === 'crystal' ? piece3D('cristaux', '#ffffff', { teinte: '#5cd5eb' }) : null;
+    const nomT = { volcano: 'volcan', cactus: 'cactus', pillar: 'pilier' }[tr.type] || ((tr.x * 7 + tr.y * 3) % 5 < 3.2 ? 'sapin' : 'arbre') + (Math.floor(tr.x + tr.y) & 1);
+    const mod = cx || piece3D(nomT, '#ffffff', { teinte: tr.type === 'pillar' ? null : tr.col || '#4c8c3c' });
+    if (mod) {
+      const h = tr.h || 40, l = tr.r || 20;
+      if (cx) mod.grp.scale.set(l * 1.5, h * 1.15, l * 1.5);
+      else if (tr.type === 'volcano') mod.grp.scale.set(l * 1.15, h, l * 1.15);
+      else if (tr.type === 'cactus') mod.grp.scale.setScalar(h * 1.02);
+      else if (tr.type === 'pillar') mod.grp.scale.set(l * 0.62, h * (0.8 + (tr.x % 7) * 0.08), l * 0.62);
+      else { const s = 0.88 + ((tr.x * 13 + tr.y) % 10) * 0.03; mod.grp.scale.set(l * 2.3 * s, h * 1.12 * s, l * 2.3 * s); }
+      mod.grp.rotation.y = tr.x * 0.37 + tr.y;
+      grp.add(mod.grp);
+    } else if (tr.type === 'volcano') {
       const basaltMat = getMat3D(tr.col || '#2a1e20', 0.78, 0.15);
       const chim = new THREE.Mesh(volcanoGeo, basaltMat);
       chim.scale.set(tr.r * 0.9, tr.h, tr.r * 0.9);
@@ -532,10 +607,11 @@ function setupThreeMapScenery(mapId = activeMapId) {
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   for (const rk of ROCKS) {
     const rockMat = getMat3D(rk.col || def.look.rock, 0.8, 0.1);
-    const m = new THREE.Mesh(rockGeo, rockMat);
+    const L = PIECES3D && PIECES3D['rocher' + (Math.floor(rk.x + rk.y) % 3)];
+    const m = L ? new THREE.Mesh(L[0].geo, matPiece3D('teinte', '#ffffff', 1, rk.col || def.look.rock)) : new THREE.Mesh(rockGeo, rockMat);
     m.position.set(rk.x, heightAt(rk.x, rk.y) + rk.r * 0.42, rk.y);
     m.scale.set(rk.r * 1.05, rk.r * 0.78, rk.r * 0.95);
-    m.rotation.set(rk.seed * 0.7, rk.seed * 1.3, rk.seed * 0.4);
+    m.rotation.set(L ? 0 : rk.seed * 0.7, rk.seed * 1.3, L ? 0 : rk.seed * 0.4);
     m.castShadow = true; m.receiveShadow = true;
     threeScene.add(m);
     rockMeshes3D.push({ mesh: m, x: rk.x, y: rk.y });
@@ -563,7 +639,11 @@ function setupThreeMapScenery(mapId = activeMapId) {
       { ox: r * 0.55, oz: -r * 0.25, sx: r * 0.5, sy: h * 0.7, sz: r * 0.5, rx: 0.24, rz: -0.26 },
       { ox: r * 0.15, oz: r * 0.58, sx: r * 0.44, sy: h * 0.62, sz: r * 0.44, rx: 0.3, rz: 0.15 },
     ];
-    for (const a of angles) {
+    const gis = piece3D('cristaux', '#ffffff', { teinte: col });
+    if (gis) {
+      gis.grp.scale.set(r * 1.75, h * 0.95, r * 1.75); gis.grp.rotation.y = m.x + m.y; gis.grp.position.y = -3;
+      grp.add(gis.grp);
+    } else for (const a of angles) {
       const c = new THREE.Mesh(crysGeo, mat);
       c.position.set(a.ox, a.sy * 0.36, a.oz);
       c.scale.set(a.sx, a.sy * 0.65, a.sz);
@@ -592,11 +672,12 @@ function setupThreeMapScenery(mapId = activeMapId) {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(22, 29, 14, 12), geyRimMat);
     base.position.y = 7;
     base.castShadow = true; base.receiveShadow = true;
-    grp.add(base);
+    const gmod = piece3D('geyser', '#ffffff', { teinte: def.look.geyRim });
+    if (gmod) grp.add(gmod.grp); else grp.add(base);
     const torus = new THREE.Mesh(new THREE.TorusGeometry(16, 4.5, 8, 16), geyRimMat);
     torus.rotation.x = Math.PI / 2;
     torus.position.y = 14;
-    grp.add(torus);
+    if (!gmod) grp.add(torus);
     const core = new THREE.Mesh(new THREE.SphereGeometry(12, 14, 12), geyCoreMat);
     core.position.y = 13;
     grp.add(core);
@@ -624,14 +705,18 @@ function createBuildingMesh3D(kind, color, isGhost = false) {
   const yellowMat = getMat3D('#ffc531', 0.3, 0.3, 0xffc531, 0.5, op);
   const greenMat = getMat3D('#2fbf71', 0.2, 0.2, 0x2fbf71, 0.7, op);
 
+  const fait = batiment3D(kind, grp, bodyGroup, color, op);
+
   // Socle blindé commun
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.08, 6, 8), darkSteelMat);
   plinth.position.y = 3;
   plinth.castShadow = !isGhost;
   plinth.receiveShadow = !isGhost;
-  bodyGroup.add(plinth);
+  if (!fait) bodyGroup.add(plinth);
 
-  if (def.faction === 'synth') {
+  if (fait) {
+    // modèle fait dans Blender (view/modeles.js)
+  } else if (def.faction === 'synth') {
     buildSynthBuilding3D(kind, grp, bodyGroup, r, h, color, op, isGhost);
   } else if (kind === 'hq') {
     // Forteresse octogonale Terran + 4 bastions d'angle + pont supérieur + radar Comsat rotatif 3D
@@ -995,7 +1080,17 @@ function createUnitMesh3D(kind, color) {
   const greenMat = getMat3D('#2fbf71', 0.2, 0.2, 0x2fbf71, 0.8);
   const redMat = getMat3D('#ff4b2b', 0.25, 0.2, 0xff4b2b, 0.75);
 
-  if (def.faction === 'synth') {
+  if (unite3D(kind, grp, color)) {
+    // modèle fait dans Blender (view/modeles.js) : il ne manque que l'anneau de Stimpack et l'ombre des unités volantes
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.95, r * 1.3, 24), def.faction === 'synth' ? cyanMat : redMat);
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 1.5; ring.visible = false;
+    grp.add(ring); grp.userData.stimRing = ring;
+    if (def.flying) {
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 1.15, 20), getMat3D('#000000', 1, 0, 0x000000, 0, 0.3));
+      disc.rotation.x = -Math.PI / 2; disc.position.y = 0.5;
+      grp.add(disc); grp.userData.shadowDisc = disc;
+    }
+  } else if (def.faction === 'synth') {
     buildSynthUnit3D(kind, grp, r, color);
   } else if (kind === 'scv') {
     // Ouvrier VCS 3D : chenilles, châssis industriel jaune/équipe, arceau, pinces et cristal/gaz sur le dos
@@ -1470,7 +1565,7 @@ function syncAndRenderThree3D(dt, now, shX, shY) {
         mesh.userData.rotPart.rotation.y = now * 0.0022;
       }
       if (mesh.userData.piston && !b.constructing) {
-        mesh.userData.piston.position.y = 26 + Math.sin(now * 0.006 + b.id) * 4;
+        mesh.userData.piston.position.y = (mesh.userData.piston.userData.y0 ??= mesh.userData.piston.position.y) + Math.sin(now * 0.006 + b.id) * 4;
       }
       if (mesh.userData.turret) {
         mesh.userData.turret.rotation.y = -(b.aimA || 0);

@@ -1,6 +1,6 @@
 # Journal des versions — Arcadia
 
-## 5.200 — 31 décembre 2026
+## 5.201 — 31 décembre 2026
 - **The Backrooms** — quand tu cours, les murs et le sol filent sur les bords de l'image, comme dans une vraie caméra ; le centre reste net pour voir où tu vas.
   - Tourner la tête en courant file aussi l'image, sans jamais la noyer
   - Réglage « Flou de course » dans ⚙ Image, de coupé à 100 % ; il se coupe aussi quand « Caméra à l'épaule » est à 0
@@ -29,6 +29,17 @@
   - Les meubles et les plantes en pot posent une ombre là où ils touchent le sol, et les feuilles se font de l'ombre entre elles
   - En qualité « Auto », une machine qui peine perd d'abord des reflets, et garde une image nette
   - Nouvelle qualité « Ultra » dans ⚙ Image ; en « Basse », ces effets sont coupés pour les petites machines
+
+## 5.200 — 31 décembre 2026
+- **Accueil** — les vidéos des jeux sont toutes refaites : de petites scènes animées en 3D, avec trois plans par jeu, à la place des anciens montages de captures.
+- **Crue** — toute la vallée change de tête : les dix cartes, les tours, les créatures et le village sont modelés en 3D.
+  - Les tours changent d'allure à chaque niveau, les créatures bougent en marchant
+  - Sur téléphone, tous les boutons tiennent enfin dans l'écran
+- **Cyber Kart GP** — nouveaux karts et nouveaux pilotes, bien plus détaillés, du casque aux jantes.
+  - Des forêts, des palmiers et des montagnes refaits au bord des circuits
+- **Bastion Clash** — tous les bâtiments et toutes les unités des deux camps sont refaits, avec de nouveaux arbres, rochers et cristaux sur les cartes.
+- **CRS vs Manifs** — le fourgon-panier, le canon à eau, les voitures, le tracteur, la sono et le canard géant sont remodelés, tout comme les étals, le kiosque et les boucliers.
+- **Accueil** — nouvelles affiches pour Cyber Kart GP, Bastion Clash, CRS vs Manifs, Island Rush et Convoy Storm.
 
 ## 5.199 — 31 décembre 2026
 - **Arcadia Casino** — la grande salle devient un palace : murs de soie verte et boiseries ivoire, moulures dorées, plafonds clairs, lustres de cristal, bouquets de roses, machines laquées ivoire ou bordeaux.

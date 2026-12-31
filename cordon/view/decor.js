@@ -33,7 +33,7 @@ export class Batch {
 }
 
 // matière d'une pièce chargée, réglée une fois pour toutes
-function prep(mat) { const m = mat.clone(); m.vertexColors = false; if (/^Leaves/.test(m.name)) { m.alphaTest = 0.45; m.transparent = false; m.side = THREE.DoubleSide; m.roughness = 0.9; } if (m.name === 'Flowers') { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; } return m; }
+function prep(mat) { if (mat.userData.piece) return mat; const m = mat.clone(); m.vertexColors = false; if (/^Leaves/.test(m.name)) { m.alphaTest = 0.45; m.transparent = false; m.side = THREE.DoubleSide; m.roughness = 0.9; } if (m.name === 'Flowers') { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; } return m; }
 const SHOPS = ['BOULANGERIE', 'BAR DU LUNDI', 'FROMAGERIE', 'TABAC', 'LIBRAIRIE', 'COIFFEUR', 'SIESTE & CO', 'KEBAB ROYAL', 'FLEURISTE', 'CAVE À VIN', 'PRESSING', 'CHEZ GISÈLE'];
 const POSTERS = [['LE CASQUE', 'ET LA PANCARTE', '#c8323c'], ['SIESTE', 'le musical', '#2a4f9e'], ['CROISSANT', 'une vie de beurre', '#d98a1f'], ['LUNDI', 'le film d\'horreur', '#2b2b33']];
 const TXT = '"Lilita One", "Arial Black", sans-serif';
@@ -96,6 +96,7 @@ function arbre(b, M, x, z, s = 1, pal = 0) {
 function lampadaire(b, M, x, z) { b.at(x, 0, z).put(M, 'street_lamp_01', 0, 0, 0, { sx: 1.3 }); }
 function etal(b, M, x, z, k, A) {
   b.at(x, 0, z, k * 0.6); const c = ['#e2574c', '#3f8f5f', '#3d6fc0'][k % 3];
+  if (PK.b_etal) return void b.put(M, 'b_etal', 0, 0, 0, { tint: { equipe: c } });
   for (const [i, j] of [[-1.3, -0.9], [1.3, -0.9], [-1.3, 0.9], [1.3, 0.9]]) b.box(M.bois, i, 1.25, j, 0.1, 2.5, 0.1, '#e9d6b2');
   b.box(M.bois, 0, 0.8, 0, 2.7, 0.12, 1.9, '#c79a62').box(M.bois, 0, 0.4, 0, 2.5, 0.7, 1.7, '#a87a48');
   b.box(M.store, 0, 2.72, -0.52, 1.25, 0.06, 3.1, c, 0, Math.PI / 2, 0.42).box(M.store, 0, 2.72, 0.52, 1.25, 0.06, 3.1, c, 0, Math.PI / 2, -0.42);
@@ -104,7 +105,8 @@ function etal(b, M, x, z, k, A) {
 
 // construit un quartier ; renvoie { group, update(dt, clock), lamps (positions des lampes), dispose }
 // carrosseries des voitures garées : blanches, chacune prend sa teinte
-const carMats = (M) => { if (!M.cars) { M.cars = {}; for (const c of ['citadine', 'berline', 'suv']) for (const { mat } of PK[c]) M.cars[mat.name] ??= new THREE.MeshStandardMaterial({ color: /^body (dark|grey)/.test(mat.name) ? '#ffffff' : mat.name === 'windows' ? '#1d2a38' : mat.name === 'rear lights' ? '#c01818' : mat.color, roughness: mat.name === 'tires' ? 0.9 : 0.25, metalness: 0.1 }); } return M.cars; };
+const AUTO = (c) => (PK['b_' + c] ? 'b_' + c : c), TEINTE = /^(body (dark|grey)|equipe)/;
+const carMats = (M) => { if (!M.cars) { M.cars = {}; for (const c of ['citadine', 'berline', 'suv']) for (const { mat } of PK[AUTO(c)]) M.cars[mat.name] ??= mat.userData.piece ? mat : new THREE.MeshStandardMaterial({ color: /^body (dark|grey)/.test(mat.name) ? '#ffffff' : mat.name === 'windows' ? '#1d2a38' : mat.name === 'rear lights' ? '#c01818' : mat.color, roughness: mat.name === 'tires' ? 0.9 : 0.25, metalness: 0.1 }); } return M.cars; };
 export function buildQuartier(q) {
   const group = new THREE.Group(), A = AIRS[q], M = mats(A), b = new Batch(), signs = new THREE.MeshStandardMaterial({ map: signTex(), roughness: 0.6, ...(A.nuit ? { emissive: '#ffffff', emissiveIntensity: 0.35 } : {}) }); if (A.nuit) signs.emissiveMap = signs.map;
   M.vide = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.1, color: '#dff0ff', depthWrite: false }); M.vide.userData.noShadow = true;
@@ -120,7 +122,7 @@ export function buildQuartier(q) {
     for (let z = -74; z < 2; z += 5) for (const x of [-4, 4]) line(x, z, 0.16, 2.6);
     for (let x = -10.8; x < 11; x += 1.35) line(x, -8, 0.72, 3);
     for (const [x, z] of [[-2.5, -3], [5.5, -17], [-6, -24]]) b.at().put(M, 'Prop_ManholeCover', x, 0.005, z); for (let z = -26; z < 6; z += 9) for (const s of [-1, 1]) b.at().put(M, 'Prop_Drain', s * 11.5, -0.015, z);
-    for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, c = ['citadine', 'berline', 'suv'][(nz(i * 5) * 3) | 0], p = ['#d8453c', '#e9e7e0', '#3f6ea8', '#4a4d55', '#e3b23c', '#5f8f6a'][(nz(i * 9) * 6) | 0], t = {}; for (const { mat } of PK[c]) if (/^body (dark|grey)/.test(mat.name)) t[mat.name] = p; b.at().put({ v: carMats(M) }, c, s * 10.6, 0, -42 - (i >> 1) * 5.6 - nz(i) * 0.8, { ry: s > 0 ? Math.PI : 0, tint: t }); }
+    for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, c = AUTO(['citadine', 'berline', 'suv'][(nz(i * 5) * 3) | 0]), p = ['#d8453c', '#e9e7e0', '#3f6ea8', '#4a4d55', '#e3b23c', '#5f8f6a'][(nz(i * 9) * 6) | 0], t = {}; for (const { mat } of PK[c]) if (TEINTE.test(mat.name)) t[mat.name] = p; b.at().put({ v: carMats(M) }, c, s * 10.6, 0, -42 - (i >> 1) * 5.6 - nz(i) * 0.8, { ry: s > 0 ? Math.PI : 0, tint: t }); }
   } else if (q === 1) sol('paves', 33, 100, 0, -28, 0, 3.4, '#ffeeda', 1.75);
   else {
     sol('quai', 33, 100, 0, -28, 0, 3.6, '#c9d4f2', 1.15, wet);
@@ -146,10 +148,14 @@ export function buildQuartier(q) {
     if (o.k === 'arbre') arbre(b, M, o.x, o.z, 1, q);
     else if (o.k === 'etal') etal(b, M, o.x, o.z, Math.abs(Math.round(o.z)), A);
     else if (o.k === 'caisses') b.at(o.x, 0, o.z, 0.4).put(M, 'wooden_crate_02', -0.32, 0, 0, { sx: 1.15 }).put(M, 'wooden_crate_02', 0.34, 0, 0.1, { sx: 1.15, ry: -0.15 }).put(M, 'plastic_crate_02', 0, 0.52, 0.2, { sx: 1.4, ry: 0.5 }).put(M, 'wine_barrel_01', 0.05, 0, -0.85, { sx: 0.95 });
+    else if (o.k === 'conteneur' && PK.b_conteneur) b.at(o.x, 0, o.z).put(M, 'b_conteneur', 0, 0, 0, { tint: { equipe: o.x < 0 ? '#c4553a' : '#3a83a8' } });
     else if (o.k === 'conteneur') { const c = o.x < 0 ? '#b5452f' : '#2f6f8f'; b.at(o.x, 0, o.z).box(M.metal, 0, 1.35, 0, 2.5, 2.5, 3.4, c).box(M.metal, 0, 0.1, 0, 2.6, 0.2, 3.5, '#20242e').box(M.metal, 0, 2.62, 0, 2.62, 0.12, 3.52, c); for (let i = 0; i < 12; i++) for (const s of [-1, 1]) b.box(M.metal, s * 1.27, 1.35, -1.5 + i * 0.272, 0.09, 2.3, 0.13, c); for (const s of [-1, 1]) for (const k of [-0.75, -0.25, 0.25, 0.75]) b.box(M.metal, k, 1.35, s * 1.74, 0.06, 2.3, 0.06, '#cfd4de'); for (const [x, z] of [[-1.25, -1.7], [1.25, -1.7], [-1.25, 1.7], [1.25, 1.7]]) b.box(M.metal, x, 1.35, z, 0.16, 2.6, 0.16, c); }
+    else if (o.k === 'kiosque' && PK.b_kiosque) b.at(o.x, 0, o.z).put(M, 'b_kiosque', 0, 0, 0);
     else if (o.k === 'kiosque') { b.at(o.x, 0, o.z).add(cyl, M.bois, 0, 1.35, 0, 2.6, 2.7, 2.6, '#1f5c46').add(cyl, M.metal, 0, 2.8, 0, 3.3, 0.22, 3.3, '#17442f').add(ball, M.metal, 0, 2.9, 0, 2.6, 1.7, 2.6, '#1f5c46').add(cone, M.metal, 0, 4, 0, 0.3, 0.7, 0.3, '#e2b84a').box(M.allume, 0, 1.6, 1.24, 1.5, 0.9, 0.12, '#ffe6b0').box(M.bois, 0, 1.05, 1.42, 1.7, 0.1, 0.5, '#e9d6b2'); for (let i = 0; i < 8; i++) b.box(M.mur, -0.7 + (i % 4) * 0.46, i < 4 ? 0.8 : 0.4, 1.36, 0.36, 0.34, 0.04, ['#e0483c', '#3d6fc0', '#f2d13c', '#ffffff', '#7fb83c'][i % 5], -0.2); }
-    else if (o.k === 'colonne') { b.at(o.x, 0, o.z).add(cyl, M.bois, 0, 0.3, 0, 1.95, 0.6, 1.95, '#1f5c46').add(cyl, M.bois, 0, 3.5, 0, 2, 0.5, 2, '#1f5c46').add(ball, M.metal, 0, 3.75, 0, 1.75, 1.3, 1.75, '#1f5c46').add(cone, M.metal, 0, 4.7, 0, 0.3, 0.8, 0.3, '#e2b84a'); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 2.8, 24, 1, true), new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex((g, w, h) => POSTERS.forEach(([t, s, c], i) => { const x = i * w / 4, W = w / 4; g.fillStyle = c; g.fillRect(x, 0, W, h); g.strokeStyle = '#fff3d6'; g.lineWidth = 8; g.strokeRect(x + 12, 12, W - 24, h - 24); g.fillStyle = '#fff3d6'; g.textAlign = 'center'; let z = 60; g.font = `${z}px ${TXT}`; while (g.measureText(t).width > W - 50) g.font = `${--z}px ${TXT}`; g.fillText(t, x + W / 2, h * 0.36); g.font = `600 24px "Barlow Semi Condensed", sans-serif`; g.fillText(s, x + W / 2, h * 0.48); g.beginPath(); g.arc(x + W / 2, h * 0.72, 44, 0, 7); g.fill(); }), 1024, 512) })); m.position.set(o.x, 1.95, o.z); m.castShadow = true; group.add(m); tick.push((dt) => { m.rotation.y += dt * 0.12; }); }
+    else if (o.k === 'colonne') { if (PK.b_colonne) b.at(o.x, 0, o.z).put(M, 'b_colonne', 0, 0, 0); else b.at(o.x, 0, o.z).add(cyl, M.bois, 0, 0.3, 0, 1.95, 0.6, 1.95, '#1f5c46').add(cyl, M.bois, 0, 3.5, 0, 2, 0.5, 2, '#1f5c46').add(ball, M.metal, 0, 3.75, 0, 1.75, 1.3, 1.75, '#1f5c46').add(cone, M.metal, 0, 4.7, 0, 0.3, 0.8, 0.3, '#e2b84a'); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 2.8, 24, 1, true), new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex((g, w, h) => POSTERS.forEach(([t, s, c], i) => { const x = i * w / 4, W = w / 4; g.fillStyle = c; g.fillRect(x, 0, W, h); g.strokeStyle = '#fff3d6'; g.lineWidth = 8; g.strokeRect(x + 12, 12, W - 24, h - 24); g.fillStyle = '#fff3d6'; g.textAlign = 'center'; let z = 60; g.font = `${z}px ${TXT}`; while (g.measureText(t).width > W - 50) g.font = `${--z}px ${TXT}`; g.fillText(t, x + W / 2, h * 0.36); g.font = `600 24px "Barlow Semi Condensed", sans-serif`; g.fillText(s, x + W / 2, h * 0.48); g.beginPath(); g.arc(x + W / 2, h * 0.72, 44, 0, 7); g.fill(); }), 1024, 512) })); m.position.set(o.x, 1.95, o.z); m.castShadow = true; group.add(m); tick.push((dt) => { m.rotation.y += dt * 0.12; }); }
+    else if (o.k === 'fontaine' && PK.b_fontaine) b.at(o.x, 0, o.z).put(M, 'b_fontaine', 0, 0, 0).add(cyl, M.eau, 0, 0.56, 0, 4.42, 0.1, 4.42, '#5fc6e8').add(cyl, M.eau, 0, 1.96, 0, 1.95, 0.06, 1.95, '#8fdcf2');
     else if (o.k === 'fontaine') { b.at(o.x, 0, o.z).add(cyl, M.pierre, 0, 0.35, 0, 5, 0.7, 5, '#e9d3b4').add(cyl, M.eau, 0, 0.66, 0, 4.4, 0.12, 4.4, '#5fc6e8').add(cyl, M.pierre, 0, 1.1, 0, 0.7, 1.5, 0.7, '#e9d3b4').add(cyl, M.pierre, 0, 1.9, 0, 2.1, 0.22, 2.1, '#f4e3c8').add(cyl, M.eau, 0, 2, 0, 1.8, 0.1, 1.8, '#5fc6e8').add(cyl, M.pierre, 0, 2.4, 0, 0.4, 0.9, 0.4, '#e9d3b4'); b.add(ball, M.metal, 0, 3.1, 0, 0.75, 0.75, 0.75, '#e2b84a'); }
+    else if (o.k === 'plot' && PK.b_plot) b.at(o.x, 0, o.z).put(M, 'b_plot', 0, 0, 0);
     else if (o.k === 'plot') { b.at(o.x, 0, o.z).add(cyl, M.pierre, 0, 0.12, 0, 1.75, 0.24, 1.75, '#8890a5').add(cyl, M.metal, 0, 0.55, 0, 0.75, 0.9, 0.75, '#3a4157').add(cyl, M.metal, 0, 1, 0, 1.15, 0.24, 1.15, '#4a5270').add(cyl, M.metal, 0, 0.62, 0, 0.78, 0.16, 0.78, '#ffcf33'); }
   }
   const lx = q === 2 ? [-14.6, 14.6] : [-11.4, 11.4];

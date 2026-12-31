@@ -32,7 +32,7 @@ kbd { font: 800 11px Nunito, sans-serif; background: rgba(255,255,255,.14); bord
 .bar .sep { width: 2px; background: rgba(255,255,255,.12); margin: 4px 4px; }
 .tool { position: relative; width: 72px; height: 66px; border: 2px solid transparent; border-radius: 12px; background: rgba(255,255,255,.06); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; overflow: hidden; }
 .tool .ic { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
-.panel b img { width: 26px; height: 26px; image-rendering: pixelated; vertical-align: -7px; }
+.panel b img { width: 26px; height: 26px; vertical-align: -7px; }
 .tool small { font-size: 11px; opacity: .9; }
 .tool .cost { color: var(--gold); }
 .tool .key { position: absolute; top: 2px; left: 5px; font-size: 10px; opacity: .55; }
@@ -120,3 +120,16 @@ kbd { font: 800 11px Nunito, sans-serif; background: rgba(255,255,255,.14); bord
 
 /* le bouton de départ reste à l'écran, même quand la fiche est plus haute que la fenêtre */
 .card > .acts { position: sticky; bottom: -22px; z-index: 2; margin: 10px -26px -22px; padding: 14px 26px 20px; background: linear-gradient(rgba(21, 34, 32, 0), #152220 26%); }
+
+/* petits écrans : tout tient dans la largeur */
+@media (max-width: 960px) { #btnSkip { white-space: nowrap; } #btnSkip kbd { display: none; } .hp { flex-shrink: 0; width: 130px; } .icon { flex-shrink: 0; } }
+@media (max-width: 560px) {
+  .top { flex-wrap: wrap; height: auto; gap: 6px; }
+  .top .pill { padding: 5px 9px; font-size: 13px; }
+  .hp { width: 90px; }
+  .icon { width: 36px; height: 36px; }
+  .bar { gap: 3px; padding: 4px; max-width: calc(100vw - 8px); }
+  .tool { width: auto; flex: 0 1 42px; min-width: 0; height: 50px; }
+  .tool .ic { width: 28px; height: 28px; }
+  .bar .sep { margin: 4px 0; }
+}

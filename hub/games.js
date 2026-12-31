@@ -113,7 +113,7 @@ window.HUB_GAMES = [
       { key: 'bots', label: 'Bots', options: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']], def: 1 },
       { key: 'level', label: 'Niveau des bots', options: [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'Difficile']], def: 'normal' },
     ],
-    cover: 'bastion/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
+    cover: 'bastion/img/affiche.jpg?v=5', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'outbreak',
@@ -163,7 +163,7 @@ window.HUB_GAMES = [
     minPlayers: 1, maxPlayers: 6,
     accent: '#5ff3ff',
     icon: '🏎️', score: 'Meilleurs points',
-    cover: 'kart/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
+    cover: 'kart/img/affiche.jpg?v=5', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'convoy',
@@ -179,7 +179,7 @@ window.HUB_GAMES = [
       { key: 'mode', label: 'Mode', options: [['expedition', 'Expédition'], ['endless', 'Sans fin']], def: 'expedition' },
       { key: 'difficulty', label: 'Difficulté', options: [['facile', 'Facile'], ['normal', 'Normale'], ['blizzard', 'Blizzard']], def: 'normal' },
     ],
-    cover: 'convoy/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
+    cover: 'convoy/img/affiche.jpg?v=5', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'fief',
@@ -274,7 +274,7 @@ window.HUB_GAMES = [
       { key: 'level', label: 'Niveau des bots', options: [['auto', 'Auto (selon vos parties)'], ['facile', 'Facile'], ['normal', 'Moyen'], ['difficile', 'Difficile']], def: 'auto' },
       { key: 'time', label: 'Moment', options: [['jour', 'Jour'], ['crepuscule', 'Crépuscule'], ['soir', 'Soir']], def: 'jour' },
     ],
-    cover: 'royale/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
+    cover: 'royale/img/affiche.jpg?v=5', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'mollo',
@@ -394,7 +394,7 @@ window.HUB_GAMES = [
       { key: 'level', label: 'Difficulté', options: [['facile', 'Facile'], ['normal', 'Normale'], ['expert', 'Difficile']], def: 'normal' },
       { key: 'bots', label: 'Chefs IA (Bots)', options: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']], def: 1 },
     ],
-    cover: 'cordon/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
+    cover: 'cordon/img/affiche.jpg?v=5', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'crue',

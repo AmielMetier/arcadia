@@ -1,5 +1,6 @@
 """Studio commun des affiches (Blender) : matières, formes, import des modèles du dépôt, lumières, rendu. Voir LISEZMOI.txt.
 Repère : x à droite, y vers le fond, z en haut ; l'appareil photo regarde vers +y. Les personnages importés font face à l'appareil (rot = 0)."""
+import numpy as np
 import bpy, bmesh, json, math, os, random, struct, tempfile
 from mathutils import Vector, Matrix, noise
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')); PI = math.pi; TAU = 2 * PI
@@ -120,10 +121,31 @@ def voxels(img, h, at=(0, 0, 0), rot=0.0, crop=None, epais=3, rough=0.45, coat=0
     return o
 
 
+_PC = {}
+def piece(jeu, nom, at=(0, 0, 0), rot=0.0, k=1.0, teinte='#ffffff', accent='#7fe8ff', tourne=None, quart=True):
+    """pose un modèle de <jeu>/models/pieces.bin (tools/jeux3d) ; l'avant regarde la caméra (-y) ; teinte : couleur d'équipe ;
+    tourne : {partie: angle} autour de son pivot ; quart=False : modèles de CRS vs Manifs, déjà tournés"""
+    import json, struct
+    if jeu not in _PC: b = open(os.path.join(ROOT, jeu, 'models', 'pieces.bin'), 'rb').read(); n = struct.unpack('<I', b[:4])[0]; _PC[jeu] = (json.loads(b[4:4 + n]), b, 4 + n)
+    H, b, base = _PC[jeu]; r = bpy.data.objects.new('piece', None); S['sc'].collection.objects.link(r); r.location = at; r.rotation_euler = (0, 0, rot - (PI / 2 if quart else 0)); r.scale = (k,) * 3; G = {}
+    for d in H[nom]:
+        if d['p'] not in G: g = G[d['p']] = bpy.data.objects.new(d['p'], None); S['sc'].collection.objects.link(g); g.parent = r; x, y, z = d['at']; g.location = (x, -z, y); g.rotation_euler = (0, 0, (tourne or {}).get(d['p'], 0))
+        n, t, o = d['n'], d['t'], base + d['o']; q = np.frombuffer(b, '<u2', n * 3, o).reshape(-1, 3) / 65535 * np.array(d['d']) + np.array(d['lo']); o += n * 6; N = np.frombuffer(b, 'i1', n * 3, o).reshape(-1, 3) / 127.0; o += n * 3; C = np.frombuffer(b, 'u1', n * 3, o).reshape(-1, 3) / 255.0; o += n * 3; I = np.frombuffer(b, '<u2' if n < 65536 else '<u4', t, o).reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; I = I[np.unique(np.sort(I, 1), axis=0, return_index=True)[1]]
+        if jeu == 'bastion': C = np.where(C < 0.04045, C / 12.92, ((C + 0.055) / 1.055) ** 2.4)
+        me = bpy.data.meshes.new(nom); me.from_pydata(np.stack([q[:, 0], -q[:, 2], q[:, 1]], 1).tolist(), [], I.tolist()); a = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.concatenate([C, np.ones((n, 1))], 1).astype('f').ravel()); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.normals_split_custom_set_from_vertices(np.stack([N[:, 0], -N[:, 2], N[:, 1]], 1).tolist())
+        c = teinte if d['m'] in ('equipe', 'teinte') else accent if d['m'] in ('accent', 'cx') else '#ffffff'; key = 'P' + d['m'] + c
+        if key not in S['mats']:
+            m = S['mats'][key] = bpy.data.materials.new(key); m.use_nodes = True; T = m.node_tree; w = T.nodes['Principled BSDF']; v = T.nodes.new('ShaderNodeVertexColor'); v.layer_name = 'c'; x = T.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x.inputs[6].default_value = (*hexa(c), 1); T.links.new(v.outputs[0], x.inputs[7]); T.links.new(x.outputs[2], w.inputs['Base Color'])
+            ro, mt, co, em = {'equipe': (0.28, 0.05, 0.8, 0), 'vernis': (0.28, 0.05, 0.6, 0), 'chrome': (0.14, 0.95, 0, 0), 'metal': (0.35, 0.6, 0, 0), 'verre': (0.05, 0.2, 1, 0), 'lisse': (0.15, 0, 1, 0), 'gonfle': (0.16, 0, 0.8, 0), 'lueur': (0.5, 0, 0, 5), 'accent': (0.3, 0, 0, 3), 'cristal': (0.08, 0, 1, 0.8), 'cx': (0.08, 0, 1, 0.8)}.get(d['m'], (0.75, 0, 0, 0)); w.inputs['Roughness'].default_value = ro; w.inputs['Metallic'].default_value = mt; w.inputs['Coat Weight'].default_value = co
+            if em: T.links.new(x.outputs[2], w.inputs['Emission Color']); w.inputs['Emission Strength'].default_value = em
+        me.materials.append(S['mats'][key]); o_ = bpy.data.objects.new(nom, me); S['sc'].collection.objects.link(o_); o_.parent = G[d['p']]
+    return r
+
 def glb(path, at=(0, 0, 0), rot=0.0, h=None, scale=1.0, anim=None, t=0.5, hide=(), only=None, acts=None, tilt=(0, 0), tint=None, peint=None):
     """pose un modèle du dépôt, pieds au sol. h : hauteur voulue ; anim : nom (ou fin du nom) de l'animation, t : instant (0 à 1) ;
     acts : fichier qui porte les animations ; only : morceaux gardés ; hide : début des noms à retirer ; peint : nouvelles couleurs par nom de matière"""
     if acts: path = fusion(path, acts, anim)
+    if 'models/toon/' in path: hide = (*hide, 'ShoulderPad')   # ces épaulières se posent de travers hors du jeu
     before = set(bpy.data.objects); acts0 = set(bpy.data.actions); bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, path)); new = [o for o in bpy.data.objects if o not in before]
     for o in list(new):
         n = o.name.split('.0')[0]

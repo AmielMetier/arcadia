@@ -479,4 +479,5 @@ function loop(ts) {
 }
 
 // démarrage une fois tout le module lu
-if (H_.embedded) H_.on('init', boot); else boot({});
+const debut = (info) => R.ready.then(() => boot(info));   // les images d'abord
+if (H_.embedded) H_.on('init', debut); else debut({});
