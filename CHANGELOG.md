@@ -18,6 +18,11 @@
   - Level 0 : lampe éteinte, on devine les murs et les angles au lieu d'un écran noir
   - Océan : les maisons au loin se fondent dans la brume, et le vent ride l'eau
   - Caméscope : le mode nuit montre vraiment ce qu'il y a devant toi
+  - Tuyauteries : les carreaux ont le satiné d'une vraie céramique usée et leurs joints sont mats, fini le grand reflet blanc ; les lampes gardent leur couleur chaude au lieu d'un rond blanc cerné de rouge
+  - Poolrooms : les voûtes sont lisses, avec des arêtes nettes, sans triangles sombres
+  - Hôtel et centre commercial : des angles adoucis (baguettes, piliers chanfreinés), des plinthes marquées, des motifs qui ne se répètent plus à l'identique
+  - Level 0 : une brume légère au fond des salles au lieu d'un trou noir, et des taches de moquette aux bords rongés
+  - En qualité « Auto », une machine qui peine perd d'abord des reflets, et garde une image nette
   - Nouvelle qualité « Ultra » dans ⚙ Image ; en « Basse », ces effets sont coupés pour les petites machines
 
 ## 5.199 — 31 décembre 2026

@@ -5077,7 +5077,7 @@ test("puits sans fond : l'entité ne marche plus au-dessus, elle les contourne ;
 });
 
 // ------------------------------------------------------------------ les bugs relevés par l'audit (5.25)
-import { autoRes, RES_MIN } from '../backrooms/view/autores.js';
+import { autoRes, RES_MIN, AUTO_MIN } from '../backrooms/view/autores.js';
 import { runBlur, RADIAL, TURN_MAX } from '../backrooms/view/runblur.js';
 import { PRESETS, LOOKS, RELIEF, detailTex, gfxKey } from '../backrooms/view/gfx.js';
 
@@ -6459,6 +6459,15 @@ test("image : la qualité basse coupe tout, chaque lieu a son réglage, chaque r
     for (let i = c; i < data.length; i += 4) sum += data[i];
     assert.ok(Math.abs(sum / (data.length / 4) - 127.5) < 3, 'pente moyenne nulle');
   }
+});
+
+test("image « Auto » : la définition s'arrête à 600 lignes tant que les effets ne sont pas allégés, puis peut descendre", () => {
+  const r = autoRes(1080);
+  let t = 0;
+  for (let i = 0; i < 300; i++) r.step(40, (t += 0.04), 1080, AUTO_MIN);
+  assert.equal(r.step(40, t, 1080, AUTO_MIN), AUTO_MIN, 'pas plus bas avant');
+  for (let i = 0; i < 300; i++) r.step(40, (t += 0.04), 1080);
+  assert.equal(r.step(40, t, 1080), RES_MIN, 'jusqu\'au vrai plancher ensuite');
 });
 
 console.log(`\n${count} tests réussis pour The Backrooms !`);

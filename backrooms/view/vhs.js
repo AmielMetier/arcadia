@@ -79,6 +79,7 @@ uniform float uCctv;    // caméra de surveillance (0 à 1)
 uniform vec3 uMotion;   // flou de course (runblur.js) : glissement du regard (x, y), fuite vers les bords (z)
 uniform float uSat;     // étalonnage : saturation, contraste, teinte des ombres et des lumières (setGrade)
 uniform float uContrast;
+uniform float uFin;
 uniform float uShade;   // l'œil habitué au noir : relève la pénombre (setGrade)
 uniform vec3 uLow;
 uniform vec3 uHigh;
@@ -222,11 +223,19 @@ void main() {
   // mise au point qui cherche
   if (uFocus > 0.001) col = mix(col, texture2D(tFocus, S(uv)).rgb, smoothstep(0.0, 0.35, uFocus));
   // halo des néons et des lumières vives (il bave plus sur la bande)
-  if (uBloomOn > 0.5) col += texture2D(tBloom, S(uv)).rgb * (1.1 + cm * 0.5);
+  if (uBloomOn > 0.5) col += texture2D(tBloom, S(uv)).rgb * (mix(1.1, 0.8, uFin) + cm * 0.5);
   // balance des blancs du caméscope
   col *= uWhite;
 
-  col = aces(col * uExposure);
+  col *= uExposure;
+  // les hautes lumières s'arrondissent avant la courbe, toutes couleurs ensemble : une ampoule garde sa teinte et son
+  // modelé, au lieu d'un disque blanc
+  float pk = max(col.r, max(col.g, col.b));
+  if (pk > 0.9) {
+    float q = 0.9 + 1.5 * (1.0 - exp(-(pk - 0.9) / 1.5));
+    col = mix(col, mix(col * (q / pk), vec3(q), 0.03 * smoothstep(0.9, 3.0, pk)), uFin);
+  }
+  col = aces(col);
   col = pow(col, vec3(1.0 / 2.2));
 
   // étalonnage, propre à chaque niveau (setGrade) : saturation, teinte des ombres et des lumières, courbe en S, noirs
@@ -355,6 +364,7 @@ void main() {
 const brightShader = `
 uniform sampler2D tDiffuse;
 uniform vec2 uTexel;
+uniform float uFin;
 varying vec2 vUv;
 void main() {
   vec3 c = vec3(0.0);
@@ -363,7 +373,11 @@ void main() {
   c += texture2D(tDiffuse, vUv + uTexel * vec2(-1.0, 1.0)).rgb;
   c += texture2D(tDiffuse, vUv + uTexel * vec2(1.0, 1.0)).rgb;
   c *= 0.25;
-  gl_FragColor = vec4(max(c - vec3(1.0), 0.0), 1.0);
+  // ce qui dépasse le blanc, sans changer sa teinte : ôté couleur par couleur, il ne restait que du rouge autour d'une
+  // ampoule chaude. Le seuil est doux (rien ne s'allume d'un coup)
+  float m = max(c.r, max(c.g, c.b));
+  float k = max(m - 1.0, 0.0);
+  gl_FragColor = vec4(mix(max(c - vec3(1.0), 0.0), c * (k * k / (k + 0.6) / max(m, 1e-4)), uFin), 1.0);
 }`;
 // flou séparable (halo et mise au point)
 const blurShader = `
@@ -413,7 +427,8 @@ export function createVhsFilter(renderer) {
   // mise au point : la scène floutée en demi-définition (deux passes seulement quand le flou est demandé)
   const focusA = half();
   const focusB = half();
-  const bright = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: target.texture }, uTexel: { value: new THREE.Vector2() } }, vertexShader, fragmentShader: brightShader, depthTest: false, depthWrite: false });
+  const uFin = { value: 1 }; // la finition (gfx.js) : le même pour le halo et la passe finale
+  const bright = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: target.texture }, uTexel: { value: new THREE.Vector2() }, uFin }, vertexShader, fragmentShader: brightShader, depthTest: false, depthWrite: false });
   const blurMat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } }, vertexShader, fragmentShader: blurShader, depthTest: false, depthWrite: false });
   const material = new THREE.ShaderMaterial({
     uniforms: {
@@ -447,6 +462,7 @@ export function createVhsFilter(renderer) {
       uSat: { value: GRADE.sat },
       uContrast: { value: GRADE.contrast },
       uShade: { value: GRADE.shade },
+      uFin,
       uLow: { value: new THREE.Vector3(...GRADE.low) },
       uHigh: { value: new THREE.Vector3(...GRADE.high) },
       uRaw: { value: 0 },

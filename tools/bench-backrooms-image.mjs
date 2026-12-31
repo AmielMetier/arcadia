@@ -24,6 +24,10 @@ const SCENES = {
   'level1-camescope': { level: 1, lamp: 1, cam: 1 },
   'level1-nuit': { level: 1, lamp: 0, cam: 1, dark: 1 },
   'poolrooms': { level: 2, lamp: 0 },
+  'poolrooms-arches': { level: 2, lamp: 0, arch: 1 },
+  'tuyauteries-lampe': { level: 3, lamp: 0, spawn: 1 },
+  'mall-hall': { level: 5, lamp: 0, spawn: 1 },
+  'hotel-hall': { level: 4, lamp: 0, spawn: 1 },
   'ocean': { level: 6, lamp: 0 },
   'hotel': { level: 4, lamp: 0 },
   'mall': { level: 5, lamp: 0 },
@@ -54,6 +58,7 @@ const PLACE = `(async (o) => {
   const wet = (x, z, dx, dz) => { let k = 0; for (let d = 1.5; d < 7; d += 0.7) if (wetField(x + dx * d, z + dz * d) > (o.level ? 0.72 : 0.81)) k++; return m.sea || o.depth || o.level > 3 ? 0 : k; };
   const free = (x, z) => x > 0 && z > 0 && x < m.W * C && z < m.H * C && m.grid[Math.floor(z / C) * m.W + Math.floor(x / C)] === 1 && !(m.collide && m.collide(x, z, 0.4));
   if (o.view) best = o.view;
+  else if (o.spawn) best = { x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch };
   else if (m.sea) {
     // dehors, au bord de l'eau : la mer ouverte sur toute la largeur de l'image, et des maisons au loin
     const inside = (x, z) => m.houses.some((h) => h.rooms.some((r) => x > r[0] - 0.8 && z > r[1] - 0.8 && x < r[2] + 0.8 && z < r[3] + 0.8));
@@ -93,6 +98,7 @@ const PLACE = `(async (o) => {
       }
     }
   }
+  if (o.arch) best.pitch = 0.42;
   P.floor = fi; P.x = best.x; P.z = best.z; P.yaw = best.yaw; P.pitch = best.pitch;
   P.flashlight = !!o.lamp;
   P.cam = !!o.cam; // (la touche V passe par le moteur, qui ne tourne plus)
@@ -165,7 +171,7 @@ if (images) fs.mkdirSync(images, { recursive: true });
 const save = (name, url) => fs.writeFileSync(path.join(images, name + '.png'), Buffer.from(url.split(',')[1], 'base64'));
 const report = {};
 for (const name of list) {
-  const o = { quality: arg('qualite', 'high'), depth: name === 'poolrooms', ...SCENES[name] };
+  const o = { quality: arg('qualite', 'high'), depth: name.startsWith('poolrooms'), ...SCENES[name] };
   await cmd('Page.navigate', { url: `http://127.0.0.1:${PORT}/backrooms/?debug&nointro&seed=7` });
   await run('new Promise((r) => { const t = setInterval(() => { if (window.__br && __br.gfx && __br.scene && __br.sim) { clearInterval(t); r(1); } }, 100); })');
   const at = await run(`${PLACE}(${JSON.stringify(o)})`);

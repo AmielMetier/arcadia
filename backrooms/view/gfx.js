@@ -11,6 +11,7 @@ export const gfxU = {
   uGfx: { value: 1 }, // le relief des matières et leur brillance variable (0 : le rendu d'avant, au calcul près)
   uPar: { value: 1 }, // la parallaxe des joints
   uPud: { value: 1 }, // les flaques
+  uFin: { value: 1 }, // la finition : reflets selon la rugosité, rebond de la lumière, usure sans répétition
   uDetail: { value: null }, // la texture de détail (detailTex)
   ...mirrorU,
 };
@@ -117,6 +118,7 @@ export function detailTex() {
 export const GFX_PARS = `
 uniform float uGfx;
 uniform float uPud;
+uniform float uFin;
 #ifdef BK_REL
 uniform sampler2D uDetail;
 uniform vec4 uRel;
@@ -295,6 +297,8 @@ export function createGfx(S) {
     'miroir': { on: () => mirrorU.uReflOn.value > 0, cut: () => ((mirrorOff = true), () => (mirrorOff = false)) },
     'flaques': { on: () => gfxU.uPud.value > 0, cut: () => swap(gfxU.uPud, 0) },
     'horizon': { on: () => !!S.scene.userData.fog0, cut: () => { const f = S.scene.fog.color; const v = f.clone(); if (S.scene.userData.fog0) f.copy(S.scene.userData.fog0); return () => f.copy(v); } },
+    // la finition des matières et des lampes : reflets, rebond, halo, hautes lumières, arêtes, taches
+    'finition': { on: () => gfxU.uFin.value > 0, cut: () => all(() => swap(gfxU.uFin, 0), () => swap(U.uFin, 0), () => swap(A.uEdge, 0)) },
     'gain de nuit': { on: () => U.uNight.value > 0, cut: () => swap(U.uNightGain, 0) },
     // tout ce que cette refonte ajoute, d'un coup : l'image d'avant
     'refonte': { on: () => gfxU.uGfx.value > 0, cut: () => all(FX['relief des matières'].cut, FX.occlusion.cut, FX['poussière éclairée'].cut, FX.grains.cut, FX.flaques.cut, FX.horizon.cut, FX['gain de nuit'].cut, () => (S.water ? () => {} : FX.miroir.cut()), FX['étalonnage'].cut) },

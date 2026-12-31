@@ -14,7 +14,7 @@ import { FUSES, feetY, stairAt, PIPES_LEVEL, OCEAN_LEVEL, THIRST_BLUR, LIFT_SHUT
 import { DUCT_LOW, DOCK_H, GUARD_T } from '../engine/level1.js';
 import { createBackroomsTextures } from './textures.js';
 import { createVhsFilter } from './vhs.js';
-import { autoRes, RES_MIN } from './autores.js';
+import { autoRes, RES_MIN, AUTO_MIN } from './autores.js';
 import { runBlur } from './runblur.js';
 import { createGfx, gfxU, DBG_GLSL, GFX_PARS, REL_GLSL, PRESETS, LOOKS, detailTex, gfxKey, gfxPatch, gfxShader } from './gfx.js';
 import { mirrorU, renderMirror } from './mirror.js';
@@ -198,7 +198,7 @@ const GRADES = {
   l0: { sat: 1.03, contrast: 0.18, shade: 0.8, low: [1, 1, 0.86], high: [1, 1, 0.86] },
   l1: { sat: 0.96, contrast: 0.06, shade: 0.4, low: [0.92, 0.98, 1], high: [1, 1, 0.92] },
   pool: { sat: 1.06, contrast: 0.12, low: [0.92, 1, 0.97], high: [0.98, 1, 0.96] },
-  pipes: { sat: 1.04, contrast: 0.08, low: [1, 0.96, 0.88], high: [1.03, 0.99, 0.82] },
+  pipes: { sat: 0.95, contrast: 0.08, low: [1, 0.96, 0.9], high: [1.02, 0.99, 0.88] },
   hotel: { sat: 1.05, contrast: 0.03, low: [1.03, 0.98, 0.9], high: [1.03, 0.99, 0.86] },
   mall: { sat: 1, contrast: 0.03, low: [0.97, 1, 1], high: [1.03, 1, 0.88] },
   ocean: { sat: 1, contrast: 0.12, low: [0.94, 0.99, 0.98], high: [0.97, 1, 0.92] },
@@ -393,7 +393,7 @@ export function createBackroomsScene(container, floors, lamps) {
   // (Level 1 : le fond a la couleur du brouillard, si épais qu'à 65 m tout s'y est fondu, même un néon allumé — à un
   // millionième près : on ne dessine rien au-delà, l'image n'en change pas d'un pixel)
   scene.background = new THREE.Color(OCEAN ? '#8a94a3' : MALL ? '#0a0806' : L3 ? '#070403' : L2 ? '#d3e4e2' : L1 ? '#050608' : PIPES ? '#080604' : '#0d0b06');
-  scene.fog = new THREE.FogExp2(OCEAN ? '#8a94a3' : MALL ? '#0b0806' : L3 ? '#120a06' : L2 ? '#d3e4e2' : L1 ? '#050608' : PIPES ? '#0a0705' : '#080604', OCEAN ? 0.011 : MALL ? 0.023 : L3 ? 0.022 : L2 ? 0.022 : L1 ? 0.058 : PIPES ? 0.033 : 0.05);
+  scene.fog = new THREE.FogExp2(OCEAN ? '#8a94a3' : MALL ? '#0b0806' : L3 ? '#120a06' : L2 ? '#d3e4e2' : L1 ? '#050608' : PIPES ? '#0d0a07' : '#2c2719', OCEAN ? 0.011 : MALL ? 0.023 : L3 ? 0.022 : L2 ? 0.022 : L1 ? 0.058 : PIPES ? 0.033 : 0.05);
 
   // Level 1 : le brouillard (0,058) ne laisse plus rien passer vers 40 m ; au-delà de 45 m, rien à dessiner (65 avant
   // la 5.25)
@@ -1550,6 +1550,17 @@ float bkCaust(vec2 uv, float t) {
           float side = mix(uSideLo, 1.12, smoothstep(0.0, uCeil, by)) * mix(uSideLo * 0.85, 1.0, smoothstep(0.0, 0.4, by)) * mix(0.72, 1.0, smoothstep(0.0, 0.3, uCeil - by));
           float flat2 = ny > 0.0 ? bk.g : mix(0.7, 1.0, bk.g) * 0.85;
           float shape = mix(side, flat2, smoothstep(0.5, 0.8, abs(ny)));
+          #if defined(BK_HOTEL) || defined(BK_MALL)
+          if (uFin > 0.0) {
+            // le pied des murs et le sol qui les touche se font de l'ombre ; et d'un mètre à l'autre, la matière a pâli ou
+            // foncé (deux échelles sans rapport avec le motif) : l'œil n'en compte plus les répétitions
+            float fA = abs(ny) < 0.5 ? mix(0.52, 1.0, smoothstep(0.0, 0.34, by)) : (ny > 0.5 ? mix(0.72, 1.0, smoothstep(0.35, 0.95, bk.g)) : 1.0);
+            vec2 fQ = abs(ny) < 0.5 ? vec2(vBakeP.x + vBakeP.z, by) : vBakeP.xz;
+            float fV = bkFbm(fQ * 0.43 + 13.0) * 0.6 + bkFbm(fQ * 1.9 + 29.0) * 0.4;
+            shape *= mix(1.0, fA, uFin);
+            diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.68, 0.67, 0.65), vec3(1.27, 1.25, 1.22), fV), uFin);
+          }
+          #endif
           #ifdef BK_PIPES
           // le fond des caissons de la dalle, loin des lampes, reste plus sombre que le dessous des poutres
           if (ny < -0.5) shape *= mix(0.62, 1.15, smoothstep(0.0, 0.26, uCeil - by));
@@ -1566,6 +1577,12 @@ float bkCaust(vec2 uv, float t) {
           if (uDamp > 0.0) {
           wF = bkFbmW(wq + (vec2(bkFbmW(wq * 3.1 + 2.0), bkFbmW(wq * 3.1 + 9.0)) - 0.5) * 1.1);
           wet = smoothstep(0.62, 0.8, wF) * uDamp;
+          #ifdef BK_FILM
+          // la moquette boit l'eau fibre par fibre : un bord rongé à trois échelles et un cœur inégal, au lieu d'un aplat
+          // peint à contour net
+          float wG = (bkNoise(vBakeP.xz * 2.1 + 5.0) - 0.5) * 0.09 + (bkNoise(vBakeP.xz * 7.7) - 0.5) * 0.07 + (bkNoise(vBakeP.xz * 31.0) - 0.5) * 0.06;
+          wet = mix(wet, smoothstep(0.58, 0.88, wF + wG) * uDamp * (0.72 + 0.4 * bkFbm(vBakeP.xz * 1.3 + 21.0)), uFin);
+          #endif
           rise = (1.0 - smoothstep(0.05, 0.45 + bkFbm(vBakeP.xz * 0.9 + vBakeP.y) * 0.5, by)) * smoothstep(0.3, 0.7, bkFbm(vBakeP.xz * 0.3 + 5.0)) * uDamp * uWallDecay;
           // auréoles d'eau sur les murs : un cerne plus foncé autour d'une tache pâle
           float n2 = bkFbm(vec2(vBakeP.x + vBakeP.z * 0.37, vBakeP.y + vBakeP.z) * 0.45 + 31.0);
@@ -2018,7 +2035,15 @@ float bkCaust(vec2 uv, float t) {
             totalEmissiveRadiance += diffuseColor.rgb * mix(lo, hi * bkRel, kUp) * 2.0;
           }
           #else
-          totalEmissiveRadiance += diffuseColor.rgb * (uBakeTint * bk.r + uBakeTint2 * bk.b * (ny < -0.5 ? uCeilB : 1.0)) * 2.0 * shape;
+          {
+            vec3 bkL = uBakeTint * bk.r + uBakeTint2 * bk.b * (ny < -0.5 ? uCeilB : 1.0);
+            #ifdef BK_PIPES
+            // le rebond : au-dessus des lampes (tuyaux, dalle), la lumière n'arrive que renvoyée par les carreaux, elle en
+            // prend la teinte ; au sol et sur les murs, une part seulement
+            bkL *= mix(vec3(1.0), vec3(1.06, 0.86, 0.6), uFin * (ny < -0.5 ? 0.85 : 0.25 + 0.5 * smoothstep(1.9, 2.6, by)));
+            #endif
+            totalEmissiveRadiance += diffuseColor.rgb * bkL * 2.0 * shape;
+          }
           #endif
           float bkDbgGloss = bkGloss * 0.15;
           #ifdef BK_SPEC
@@ -2073,6 +2098,28 @@ float bkCaust(vec2 uv, float t) {
             #endif
             // pas de reflet là où aucune lampe n'éclaire (un mur caché derrière un angle)
             sm *= mix(0.25, 1.0, smoothstep(0.0, 0.12, bk.r + bk.b));
+            // la rugosité. sA2 : celle de la matière, élargie là où la normale change vite d'un pixel à l'autre (l'arête
+            // d'un carreau vu de loin) : le reflet s'étale au lieu de scintiller en points blancs
+            float sN = uGloss;
+            float sF0 = 0.0;
+            float sA2 = 2.0 / (uGloss + 2.0);
+            if (uFin > 0.0) {
+              vec3 sDx = dFdx(normal);
+              vec3 sDy = dFdy(normal);
+              // (pas au sol : le grain mouillé y dessine le bord du reflet, l'élargir pixel par pixel y sèmerait des points)
+              float sVar = ny > 0.5 ? 0.0 : min(0.5 * (dot(sDx, sDx) + dot(sDy, sDy)), 0.25);
+              #ifdef BK_TILE
+              // l'émail : satiné, usé par plages, chaque carreau à sa façon ; le joint, un ciment mat
+              float sJ = 1.0 - smoothstep(0.55, 0.8, texture2D(bumpMap, vBumpMapUv).r);
+              vec2 sQ = vec2(vBakeP.x + vBakeP.z, by);
+              float sR = clamp(0.3 + 0.38 * bkFbm(sQ * 1.3 + 9.0) + 0.16 * (bkHash(floor(vec2(sQ.x / 0.15625, (by - 0.16) / uTileRow)) + 5.0) - 0.5), 0.25, 0.65);
+              sR = mix(sR, 0.92, sJ);
+              sA2 = sR * sR * sR * sR;
+              sF0 = 0.045 * mix(0.35, 1.0, bkGloss) * (1.0 - 0.6 * sJ);
+              #endif
+              sA2 = min(sA2 + sVar * uFin, 1.0);
+              sN = max(2.0 / sA2 - 2.0, 1.0);
+            }
             vec3 sAcc = vec3(0.0);
             for (int i = 0; i < ${NLAMP}; i++) {
               vec3 sLd = (viewMatrix * vec4(uLampPos[i], 1.0)).xyz + vViewPosition;
@@ -2080,7 +2127,20 @@ float bkCaust(vec2 uv, float t) {
               vec3 sL = sLd * inversesqrt(sD2);
               float sNl = max(dot(normal, sL), 0.0);
               float sH = max(dot(normal, normalize(sL + sV)), 0.0);
-              sAcc += uLampCol[i] * (pow(sH, uGloss) + 0.05 * pow(sH, uGloss * 0.1)) * sNl / (1.0 + sD2 * 0.05); // un reflet net, et son halo
+              if (sF0 > 0.0) {
+                // une céramique : GGX et Fresnel, une lampe qui a une taille (son reflet s'élargit de près) et dont la
+                // lumière baisse avec le carré de la distance
+                float sA = clamp(sqrt(sA2) + 0.1 * inversesqrt(sD2 + 0.02), 0.0, 1.0);
+                float sG = sA * sA;
+                float sDn = sH * sH * (sG - 1.0) + 1.0;
+                float sNv = max(dot(normal, sV), 0.05);
+                float sK = sA * 0.5;
+                float sVis = 0.25 / ((sNl * (1.0 - sK) + sK) * (sNv * (1.0 - sK) + sK));
+                float sFr = sF0 + (1.0 - sF0) * pow(1.0 - max(dot(sV, normalize(sL + sV)), 0.0), 5.0);
+                sAcc += uLampCol[i] * (sG / (3.1416 * sDn * sDn) * sVis * sFr * sNl * 13.0 / (0.6 + sD2));
+                continue;
+              }
+              sAcc += uLampCol[i] * (pow(sH, sN) + 0.05 * pow(sH, sN * 0.1)) * sNl / (1.0 + sD2 * 0.05); // un reflet net, et son halo
             }
             #ifdef BK_DYN
             // les feux de couleur aussi : leur reflet garde leur couleur, quelle que soit la teinte de la surface (le vert
@@ -2093,10 +2153,12 @@ float bkCaust(vec2 uv, float t) {
               float sNl = max(dot(normal, sL), 0.0);
               if (sNl <= 0.0) continue;
               float sH = max(dot(normal, normalize(sL + sV)), 0.0);
-              sAcc += uDynC[i] * a * (pow(sH, uGloss) + 0.08 * pow(sH, uGloss * 0.1)) * sNl * occVis(vec3(vBakeP.x + vBakeN.x * 0.06, vBakeP.y - uBakeY, vBakeP.z + vBakeN.z * 0.06), vec3(uDynP[i].x, uDynP[i].y - uBakeY, uDynP[i].z));
+              sAcc += uDynC[i] * a * (sF0 > 0.0 ? 0.35 : 1.0) * (pow(sH, sN) + 0.08 * pow(sH, sN * 0.1)) * sNl * occVis(vec3(vBakeP.x + vBakeN.x * 0.06, vBakeP.y - uBakeY, vBakeP.z + vBakeN.z * 0.06), vec3(uDynP[i].x, uDynP[i].y - uBakeY, uDynP[i].z));
             }
             #endif
-            totalEmissiveRadiance += sAcc * sm * (uGloss + 8.0) * 0.04;
+            // (la céramique porte déjà sa force : il ne lui reste que l'ombre et la crasse)
+            if (sF0 > 0.0) totalEmissiveRadiance += sAcc * mix(0.25, 1.0, smoothstep(0.0, 0.12, bk.r + bk.b));
+            else totalEmissiveRadiance += sAcc * sm * (sN + 8.0) * 0.04;
           }
           #endif`);
         // la brume (Level 2) : le brouillard prend la couleur de la lumière de l'endroit, les lampes au loin baignent
@@ -4742,6 +4804,9 @@ void main() {
         renderMirror(renderer, scene, cam, group.position.y, hide, q.mirror);
       },
       bake: bakeUniforms,
+      get lit() {
+        return alarm ? -1 : power; // -1 : la phase rouge
+      },
       floorY: group.position.y,
       lightQuality(low) {
         bakeUniforms.uLowQ.value = low ? 1 : 0;
@@ -4786,7 +4851,7 @@ void main() {
         }
         if (pipesView) pipesView.lights(dynList, time);
         // l'éclair d'une gerbe d'étincelles
-        if (motes.glow) dynList.push({ x: motes.at.x, y: motes.at.y - group.position.y, z: motes.at.z, r: 1.6 * motes.glow, g: 1.0 * motes.glow, b: 0.45 * motes.glow, rad: 5, nx: 0, ny: 0, nz: 0, w: 0 });
+        if (motes.glow && !OPTS.reduceFlashes) dynList.push({ x: motes.at.x, y: motes.at.y - group.position.y, z: motes.at.z, r: 1.6 * motes.glow, g: 1.0 * motes.glow, b: 0.45 * motes.glow, rad: 5, nx: 0, ny: 0, nz: 0, w: 0 });
         if (hotel) hotel.lights(dynList, time);
         if (mall) mall.lights(dynList, time);
         // l'ascenseur d'arrivée, portes ouvertes : la lumière de sa cabine déborde sur le couloir
@@ -5856,6 +5921,8 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   let fallV = 0; // vitesse de chute de la caméra
   let landShake = 0; // le choc à l'arrivée d'une chute (1 : tout juste tombé)
   let exposure = 1.2; // exposition du caméscope : elle rattrape la lumière en une seconde environ
+  const fogBase = scene.fog.color.clone();
+  const fogNow = new THREE.Color();
   let lightNow = 0.5; // lumière des néons là où l'on est (pour le grésillement)
   let camT = 0; // caméscope sorti (0 à 1, la transition vers le 4:3)
   let tapeT = OPTS.tape ? 1 : 0; // « tout au caméscope » : l'image entière est celle de la bande (4:3), viseur sorti ou non
@@ -6545,6 +6612,14 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         }
       }
       const lightHere = lightNow + (lampOn ? 0.3 : 0);
+      // Level 0 : la brume du fond n'est claire que de la lumière des néons ; elle s'éteint avec eux, et rougit avec les feux
+      if (L0 && !OCEAN) {
+        const lit = fv ? fv.lit : 1;
+        if (lit < 0) fogNow.setRGB(0.3, 0.05, 0.03);
+        else fogNow.setScalar(0.2 + 0.8 * lit);
+        fogNow.multiply(fogBase);
+        scene.fog.color.lerp(fogNow, Math.min(1, dt * 3));
+      }
       // l'exposition d'après la lumière là où l'on est, corrigée par la cellule (vhs.meter : la lumière de l'image, ce
       // que l'on regarde) : face à une zone éclairée depuis le noir, le caméscope se referme ; dans le noir, il s'ouvre
       // un peu, pas trop (le noir doit rester noir)
@@ -6598,14 +6673,17 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       // résolution dynamique : moins de lignes quand l'image peine, plus quand elle tient la cadence de l'écran
       // (jusqu'à la pleine définition de l'écran à l'œil nu, aux lignes de la bande au caméscope)
       if (OPTS.quality === 'auto' && vhs.setLines) {
-        const ln = res.step(dt * 1000, time, vhs.maxLines || 720);
+        // (tant que les effets ajoutés n'ont pas été allégés, la définition ne descend pas sous 600 lignes : une image nette
+        // sans miroir vaut mieux qu'une image floue avec)
+        const floor = autoMid ? RES_MIN : AUTO_MIN;
+        const ln = res.step(dt * 1000, time, vhs.maxLines || 720, floor);
         vhs.setLines(ln);
         // « Auto » sur une machine modeste : la définition est au plancher depuis 4 s et l'image peine encore. On passe
         // aux effets de la qualité basse (ni reflet de la salle dans l'eau, ni usure fine du carrelage, ni lumière dans
         // la poussière) pour le reste du niveau : la définition peut alors remonter
-        if (!autoLow && ln <= RES_MIN && res.avg > 20) {
+        if (!autoLow && ln <= Math.min(floor, vhs.maxLines || 720) && res.avg > 20) {
           floorT += dt;
-          if (floorT > 4) {
+          if (floorT > (autoMid ? 4 : 1.5)) {
             // d'abord sans miroir ni parallaxe ; si ça ne suffit pas, 4 s plus tard, le strict nécessaire
             floorT = 0;
             if (autoMid) autoLow = true;

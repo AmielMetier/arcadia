@@ -137,6 +137,16 @@ export function buildHotelCorridor({ map, group, baked, wallMat, CEIL }) {
     else frameOn((r.b + 0.5 + r.dx * 0.5) * C, mid, -r.dx, 0);
     trims(-len / 2 - 0.1, len / 2 + 0.1);
   }
+  // une baguette d'angle arrondie sur chaque arête de mur saillante (une seule des quatre cases autour est pleine)
+  for (let z = 1; z < H; z++) {
+    for (let x = 1; x < W; x++) {
+      const near = [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]];
+      const full = near.filter(([a, b]) => isWall(a, b));
+      if (full.length !== 1 || near.some(([a, b]) => doorCells.has(b * W + a))) continue;
+      setFrame((x + (full[0][0] < x ? -0.004 : 0.004)) * C, (z + (full[0][1] < z ? -0.004 : 0.004)) * C, 0);
+      cyl(0.021, 0.021, CEIL - 0.355, M.trim, 0, (CEIL - 0.355) / 2 + 0.17, 0, 14);
+    }
+  }
 
   // --- Les portes des chambres ---
   const DW = map.doorW;

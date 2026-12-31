@@ -17,12 +17,13 @@ const BARREL = { spring: POOL_CEIL - 2.5, r: 2.5 };
 const RIDGE = 7.5; // faîtage de la verrière
 
 // géométrie à partir de listes : positions, uv (et une valeur par sommet, en option)
-function geometry(pos, uv, extra) {
+function geometry(pos, uv, extra, nor) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   if (extra) g.setAttribute(extra.name, new THREE.Float32BufferAttribute(extra.data, 1));
-  g.computeVertexNormals();
+  if (nor) g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  else g.computeVertexNormals();
   return g;
 }
 
@@ -289,9 +290,9 @@ export function buildWater({ map, group, baked, textures, bake, fog, film, tileR
       uv.push(x / C, z / C);
     }
   };
-  const groin = [[], []];
-  const barrel = [[], []];
-  const ribs = [[], []];
+  const groin = [[], [], []]; // positions, uv, normales
+  const barrel = [[], [], []];
+  const ribs = [[], [], []];
   const glass = [[], []]; // le verre : positions, et uv en vitres (u : le long du toit, v : en montant la pente)
   const beams = [];
   const PANE_W = 0.625; // largeur d'une vitre (quatre entre deux fermes)
@@ -310,22 +311,39 @@ export function buildWater({ map, group, baked, textures, bake, fog, film, tileR
         }
       }
     } else if (r.ceil === 'groin') {
-      const N = 16;
+      // quatre quartiers par travée, chacun taillé dans son berceau : ils se rejoignent exactement sur les deux arêtes
+      // (une grille carrée les coupait en dents de scie), avec la vraie normale de l'ellipse et des carreaux au
+      // développé, jamais étirés
+      const N = 20;
+      const M = 8;
       for (const b of r.bays) {
-        const pt = (i, j) => {
-          const u = (i / N) * 2 - 1;
-          const v = (j / N) * 2 - 1;
-          const x = b.x0 + ((u + 1) / 2) * (b.x1 - b.x0);
-          const z = b.z0 + ((v + 1) / 2) * (b.z1 - b.z0);
-          const y = GROIN.spring + GROIN.rise * Math.max(Math.sqrt(Math.max(0, 1 - u * u)), Math.sqrt(Math.max(0, 1 - v * v)));
-          return [x, y, z];
-        };
-        for (let j = 0; j < N; j++) {
-          for (let i = 0; i < N; i++) {
-            for (const [a, c] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
-              const [x, y, z] = pt(i + a, j + c);
-              groin[0].push(x, y, z);
-              groin[1].push((x + (y - GROIN.spring) * 0.6) / C, (z + (y - GROIN.spring) * 0.6) / C);
+        const hx = (b.x1 - b.x0) / 2;
+        const hz = (b.z1 - b.z0) / 2;
+        for (const alongX of [false, true]) {
+          const [hs, ht] = alongX ? [hz, hx] : [hx, hz]; // en travers du berceau, et dans sa longueur
+          const arc = [0]; // longueur développée, du pied au pied
+          const P = Array.from({ length: N + 1 }, (_, i) => {
+            const a = Math.PI * (i / N - 0.5);
+            return [Math.sin(a), Math.cos(a)];
+          });
+          for (let i = 1; i <= N; i++) arc.push(arc[i - 1] + Math.hypot((P[i][0] - P[i - 1][0]) * hs, (P[i][1] - P[i - 1][1]) * GROIN.rise));
+          const put = (i, j, side) => {
+            const [sn, cs] = P[i];
+            const t = side * (Math.abs(sn) + (1 - Math.abs(sn)) * (j / M));
+            const [lx, lz] = alongX ? [t * hx, sn * hz] : [sn * hx, t * hz];
+            groin[0].push(b.x0 + hx + lx, GROIN.spring + GROIN.rise * cs, b.z0 + hz + lz);
+            groin[1].push((arc[i] - arc[N] / 2) / C, ((alongX ? b.x0 + hx : b.z0 + hz) + t * ht) / C);
+            const l = Math.hypot(sn / hs, cs / GROIN.rise);
+            const nl = -sn / hs / l;
+            groin[2].push(alongX ? 0 : nl, -cs / GROIN.rise / l, alongX ? nl : 0);
+          };
+          for (const side of [-1, 1]) {
+            for (let j = 0; j < M; j++) {
+              for (let i = 0; i < N; i++) {
+                const q = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]];
+                if ((side > 0) !== alongX) q.reverse(); // la face tournée vers la salle
+                for (const [a, c] of q) put(i + a, j + c, side);
+              }
             }
           }
         }
@@ -342,17 +360,20 @@ export function buildWater({ map, group, baked, textures, bake, fog, film, tileR
         const y = BARREL.spring + R * Math.sin(t);
         return ax ? [a0 + u, y, mid + lat] : [mid + lat, y, a0 + u];
       };
+      const nor = (out, t) => out.push(...(ax ? [0, -Math.sin(t), Math.cos(t)] : [Math.cos(t), -Math.sin(t), 0]));
       for (let k = 0; k < SEG; k++) {
         const t0 = (k / SEG) * Math.PI;
         const t1 = ((k + 1) / SEG) * Math.PI;
         for (const [u, t] of [[0, t0], [len, t0], [len, t1], [0, t0], [len, t1], [0, t1]]) {
           barrel[0].push(...p(u, t, BARREL.r));
           barrel[1].push(u / C, (t * BARREL.r) / C);
+          nor(barrel[2], t);
         }
         for (let u = C / 2; u < len; u += C) {
           for (const [du, t] of [[-0.18, t0], [0.18, t0], [0.18, t1], [-0.18, t0], [0.18, t1], [-0.18, t1]]) {
             ribs[0].push(...p(u + du, t, BARREL.r - 0.14));
             ribs[1].push((u + du) / C, (t * BARREL.r) / C);
+            nor(ribs[2], t);
           }
         }
       }
@@ -387,9 +408,9 @@ export function buildWater({ map, group, baked, textures, bake, fog, film, tileR
     }
   }
   if (flatCeil[0].length) add(geometry(flatCeil[0], flatCeil[1]), mosaic);
-  if (groin[0].length) add(geometry(groin[0], groin[1]), mosaic);
-  if (barrel[0].length) add(geometry(barrel[0], barrel[1]), mosaic);
-  if (ribs[0].length) add(geometry(ribs[0], ribs[1]), glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90, rel: 'glaze' }, { color: '#cddcda', side: THREE.DoubleSide }));
+  if (groin[0].length) add(geometry(groin[0], groin[1], null, groin[2]), mosaic);
+  if (barrel[0].length) add(geometry(barrel[0], barrel[1], null, barrel[2]), mosaic);
+  if (ribs[0].length) add(geometry(ribs[0], ribs[1], null, ribs[2]), glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90, rel: 'glaze' }, { color: '#cddcda', side: THREE.DoubleSide }));
   if (gables[0].length) add(geometry(gables[0], gables[1]), mosaic);
   if (glass[0].length) {
     // le verre armé, laiteux : il donne le jour (il ne prend pas la lumière). Des petits bois sombres entre les vitres ;

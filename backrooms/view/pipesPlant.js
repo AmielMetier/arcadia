@@ -161,7 +161,7 @@ export function buildPlant({ map, group, bin, lambert, phong, M, tx, CEIL, at, r
   };
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 20);
-  const cylGeoS = new THREE.CylinderGeometry(1, 1, 1, 10);
+  const cylGeoS = new THREE.CylinderGeometry(1, 1, 1, 18);
   const torusGeo = new THREE.TorusGeometry(1, 0.1, 6, 24);
   const sphGeo = new THREE.SphereGeometry(1, 14, 10);
   const planeGeo = new THREE.PlaneGeometry(1, 1);

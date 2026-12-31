@@ -5,6 +5,7 @@
 // avec l'ancien seuil fixe (15 ms), la définition une fois baissée (un passage chargé, un à-coup au chargement, le
 // caméscope levé puis rangé) ne remontait plus de la partie.
 export const RES_MIN = 360; // lignes : on ne descend pas plus bas
+export const AUTO_MIN = 600; // … ni sous celle-ci avant d'avoir allégé les effets (scene.js)
 const SLOW_MS = 24; // au-delà (moins de 42 images par seconde), on baisse tout de suite…
 const DOWN = 0.03; // … de 3 % par image
 const UP = 0.05; // la remontée : une marche de 5 %…
@@ -33,8 +34,8 @@ export function autoRes(start = 2880) {
       return screen;
     },
     // ms : la durée de l'image ; time : l'heure (s) ; top : le plus de lignes que la vue permet en ce moment.
-    // Rend le nombre de lignes à demander au filtre.
-    step(ms, time, top) {
+    // Rend le nombre de lignes à demander au filtre. low : le plancher du moment.
+    step(ms, time, top, low = RES_MIN) {
       avg += (ms - avg) * 0.05;
       // la cadence de l'écran : la moyenne des images à l'heure (celles en retard d'un balayage ou plus ne comptent
       // pas). Si plus aucune image n'est à l'heure (la fenêtre est passée sur un écran plus lent), elle remonte
@@ -55,8 +56,8 @@ export function autoRes(start = 2880) {
         backoff = Math.min(BACKOFF_MAX, backoff * 2);
         upAt = -1e9;
         avg = screen;
-      } else if (avg > SLOW_MS && cur > RES_MIN) {
-        lines = Math.max(RES_MIN, cur - Math.max(8, Math.round(cur * DOWN)));
+      } else if (avg > SLOW_MS && cur > low) {
+        lines = Math.max(low, cur - Math.max(8, Math.round(cur * DOWN)));
         waitT = time + AFTER_DOWN;
         upAt = -1e9;
         backoff = BACKOFF;

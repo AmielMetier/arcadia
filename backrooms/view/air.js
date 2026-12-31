@@ -20,6 +20,7 @@ export function createAir() {
     uAoN: { value: 0 },
     uAoK: { value: 1 },
     uAoR: { value: 0.55 },
+    uEdge: { value: 0.45 }, // la lumière qu'accroche le chanfrein des arêtes vives
     uHaze: { value: 0 },
     uBeam: { value: 0 },
     uLampPos: { value: new THREE.Vector3() },
@@ -48,6 +49,7 @@ uniform vec2 uPx;
 uniform float uAoN;
 uniform float uAoK;
 uniform float uAoR;
+uniform float uEdge;
 uniform float uHaze;
 uniform float uBeam;
 uniform vec3 uLampPos;
@@ -91,6 +93,21 @@ void main() {
     }
     ao = 1.0 - exp(-acc / uAoN * 6.5 * uAoK);
     ao = min(ao, 0.85) * fade;
+    // une arête vraie est toujours un peu cassée : sur un centimètre, elle prend la lumière. On la reconnaît à ses deux
+    // voisins, tous deux en retrait du plan de la surface, mais tout proches (le vide derrière un objet ne compte pas)
+    float eO = 0.012;
+    vec2 eP = uPx * eO / -p.z;
+    float eF = smoothstep(0.7, 1.6, eP.y / tx.y); // plus fine qu'un pixel : rien, pas de liseré qui scintille
+    if (eF > 0.0 && uEdge > 0.0) {
+      float e = 0.0;
+      for (int i = 0; i < 2; i++) {
+        vec2 o = i == 0 ? vec2(eP.x, 0.0) : vec2(0.0, eP.y);
+        vec3 e1 = viewAt(vUv + o) - p;
+        vec3 e2 = viewAt(vUv - o) - p;
+        if (max(dot(e1, e1), dot(e2, e2)) < eO * eO * 16.0) e = max(e, -(dot(e1, n) + dot(e2, n)) / eO);
+      }
+      ao -= uEdge * smoothstep(0.25, 0.8, e) * eF * fade;
+    }
   }
   // 2. la poussière en suspension, éclairée par les lampes de l'endroit
   vec3 hz = vec3(0.0);

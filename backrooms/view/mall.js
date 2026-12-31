@@ -205,6 +205,20 @@ function makeBuilder(MATS, wells = []) {
   };
   // une boîte alignée sur les axes ; skip : les faces à ne pas dessiner ('-y', '+x'…)
   const box = (k, x0, x1, y0, y1, z0, z1, skip = '') => {
+    if (!/[xz]/.test(skip) && x1 - x0 > 0.15 && z1 - z0 > 0.15 && y1 - y0 > 0.15) {
+      // une vraie arête n'est jamais vive : les quatre montants d'un pilier ou d'un socle sont cassés à 45°
+      const b = 0.018;
+      const p = [[x0 + b, z0], [x1 - b, z0], [x1, z0 + b], [x1, z1 - b], [x1 - b, z1], [x0 + b, z1], [x0, z1 - b], [x0, z0 + b]];
+      const n = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+      if (!skip.includes('+y')) hpoly(k, p, y1, 1);
+      if (!skip.includes('-y')) hpoly(k, p, y0, -1);
+      p.forEach((a, i) => {
+        const c = p[(i + 1) % 8];
+        const [f, g] = a[0] > c[0] || (a[0] === c[0] && a[1] > c[1]) ? [c, a] : [a, c]; // (même sens que les faces droites)
+        vface(k, f[0], f[1], g[0], g[1], y0, y1, ...n[i]);
+      });
+      return;
+    }
     if (!skip.includes('+y')) hpoly(k, rectPts(x0, z0, x1, z1), y1, 1);
     if (!skip.includes('-y')) hpoly(k, rectPts(x0, z0, x1, z1), y0, -1);
     if (!skip.includes('+x')) vface(k, x1, z0, x1, z1, y0, y1, 1, 0);
