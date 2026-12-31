@@ -5764,7 +5764,7 @@ void main() {
   // l'air de la pièce (occlusion, poussière éclairée, faisceau), les grains, et ce que la qualité choisie calcule
   const look = LOOKS[L1 ? 'l1' : L2 ? 'pool' : PIPES ? 'pipes' : L3 ? 'hotel' : MALL ? 'mall' : OCEAN ? 'ocean' : 'l0'];
   let q = PRESETS.high;
-  const setPreset = (name) => {
+  const setPreset = (name, eased = false) => {
     q = name === 'custom' ? presetOf(OPTS.gfx) : PRESETS[name] || PRESETS.high;
     gfxU.uGfx.value = q.rel;
     gfxU.uPar.value = q.par;
@@ -5778,7 +5778,8 @@ void main() {
       sh.map?.dispose();
       sh.map = null;
     }
-    setShade(q.shadow > 0);
+    // (allégée d'elle-même parce que la machine peine : l'ombre s'éteint, mais ce n'est pas le moment de tout recompiler)
+    if (!eased) setShade(q.shadow > 0);
     tickT = 0; // (les textures changent de finesse à l'image suivante)
   };
   const air = createAir();
@@ -5846,7 +5847,10 @@ void main() {
   const setShade = async (on) => {
     const run = ++shadeRun;
     if (flashLight.castShadow === on) return;
-    if (compiled) await compile(on);
+    if (api.compiled) {
+      await api.compiled; // (réglage changé pendant le chargement)
+      if (run === shadeRun) await compile(on);
+    }
     if (run === shadeRun && liveScene === api) flashLight.castShadow = on;
   };
   // La finesse des textures, sans les recharger : la carte part d'une version plus petite (mip) et lit plus ou moins de points
@@ -6930,7 +6934,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
             floorT = 0;
             if (autoMid) autoLow = true;
             autoMid = true;
-            setPreset(autoLow ? 'low' : 'medium');
+            setPreset(autoLow ? 'low' : 'medium', true);
           }
         } else if (!autoLow) floorT = 0;
       }

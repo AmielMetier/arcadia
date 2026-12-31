@@ -687,6 +687,7 @@ void main() {
       tapeLines = QUALITY[quality];
       fullOk = quality === 'high';
       wantLines = fullOk ? MAX_LINES : tapeLines;
+      api.setLook(quality === 'low' ? 0 : 1, 1); // (le toboggan et l'escalier n'ont que cette qualité ; la scène règle ensuite les siens)
       applySize();
     },
     // les réglages du joueur : la force du halo des lampes et celle du grain (1 : normale)
