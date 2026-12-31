@@ -1,0 +1,13 @@
+Affiches des jeux du Hub
+
+1. Calculer les images (Blender 5, carte graphique conseillée ; `vite` = petit essai de quelques secondes) :
+     blender -b --factory-startup -P tools/affiches/scenes.py -- <dossier> [vite] <jeu> [<jeu>…]
+   Une fonction par jeu dans scenes.py, au nom du dossier du jeu. Outils communs dans studio.py.
+   Garder le tiers du haut calme : le titre s'y pose.
+2. Poser les titres et écrire <jeu>/img/affiche.jpg (Playwright et Chrome) :
+     node tools/affiches/poser.cjs <dossier> [<jeu>…]
+   Textes, couleurs et polices : table T de titres.html.
+3. Monter le ?v= de `cover` dans hub/games.js, puis python3 tools/vignettes.py.
+
+Tout vient du dépôt : modèles et textures des jeux (crédits dans leurs dossiers), sprites déjà présents pour Odyssée et Poké Duel.
+Le reste (karts, pantins, tours, plateau, bombe, cerveau…) est modelé dans scenes.py.

@@ -4,6 +4,10 @@ Voix des gens d'Arcadia Casino : des voix de synthèse, une par personnage, fabr
   Modèle : Pocket TTS © Kyutai, version française (french_24l), poids sous licence CC BY 4.0
       https://github.com/kyutai-labs/pocket-tts   https://creativecommons.org/licenses/by/4.0/
       (export ONNX du modèle ; les sons produits ont été coupés, et le ton de quelques-uns décalé)
-  Voix de départ, dépôt https://huggingface.co/kyutai/tts-voices :
-      voix numérotées (« voix » de textes.json) : corpus CML-TTS, partie française, CC BY 4.0
-      developpeuse, fabieng, Hugo : voix données par leurs auteurs, domaine public (CC0 1.0)
+  Voix de départ (« voix » de textes.json) : Common Voice 17, partie française, Mozilla, domaine public (CC0 1.0)
+      https://commonvoice.mozilla.org/fr   (copie : https://huggingface.co/datasets/fsicoli/common_voice_17_0)
+      Seules des personnes adultes qui ont déclaré leur sexe et l'accent « Français de France » ont été retenues.
+      Leur identité est inconnue et ne doit pas être recherchée.
+
+chanson-lune.mp3 et chanson-paranoia.mp3 : extraits de « Je t'emmènerai sur la lune » et « Paranoïa » (Lunehiver),
+      fournis pour le jeu avec l'accord de Nicolas, qui les chante. Tous droits réservés à leurs auteurs : ne pas les réutiliser ailleurs.

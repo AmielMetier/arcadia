@@ -2,7 +2,7 @@
   python tools/casino-voix.py court <atelier>               -> <atelier>/court/french_24l (à faire une fois)
   python tools/casino-voix.py dire <atelier> [part/parts]   -> <atelier>/dit/<id>.<clé>.wav (reprend où il en était)
   python tools/casino-voix.py ranger <atelier>              -> casino/voix/<id>.mp3 et casino/voix/reperes.json
-Synthèse : Pocket TTS de Kyutai (french_24l, export ONNX de vlapky/pocket-tts-onnx), voix de kyutai/tts-voices (casino/voix/LICENSE.txt).
+Synthèse : Pocket TTS de Kyutai (french_24l, export ONNX de vlapky/pocket-tts-onnx), échantillons de Common Voice, CC0 (champ « voix » de textes.json, 8,5 s au plus ; casino/voix/LICENSE.txt).
 L'atelier contient pocket_tts_onnx.py, onnx/french_24l/ (modèles) et ref/ (échantillons de voix .wav).
 Chaque phrase est relue par Whisper : si les mots n'y sont pas, on la refait et on garde la meilleure.
 Une voix qui finit par +n ou -n est décalée de n demi-tons : une autre personne à partir du même échantillon.

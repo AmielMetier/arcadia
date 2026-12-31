@@ -1,3 +1,6 @@
+m030 et m031 : avatars Rocketbox m016 et m025 (licence MIT, ci-dessous) remodelés et repeints d'après la photo de deux joueurs du salon,
+avec leur accord pour ce jeu seulement (tools/casino-joueurs/). Leur visage ne doit pas être réutilisé ailleurs. Cheveux et lunettes modelés pour Arcadia.
+
 d01 à d04 (.glb et .webp) (modèles du défilé) : personnages créés avec MPFB / MakeHuman, éléments publiés en CC0 par la communauté MakeHuman
 (corps, yeux, cils, sourcils, cheveux afro01 et long01, peau young_caucasian_female : MakeHuman system assets ; peau « callharvey3d_midtoned_female » de callharvey3d, http://www.makehumancommunity.org/node/802).
 Vêtements, sandales et boucles faits par tools/casino-modele-scene.py. Animations : celles de femmes.glb (Rocketbox, ci-dessous).

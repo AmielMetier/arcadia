@@ -1,7 +1,7 @@
 /* Hub : profil, salon commun et lancement des jeux dans une iframe.
    Le salon (DDRoom) vit ici pendant toute la session : changer de jeu ne coupe pas la connexion. */
 (function () {
-  const VERSION = '5.198';
+  const VERSION = '5.199';
   const $ = (s) => document.querySelector(s);
   const ORIGIN = location.origin === 'null' ? '*' : location.origin;
   const GAMES = window.HUB_GAMES;
@@ -592,7 +592,7 @@ renderPlayers(); renderNet(); pubState(); renderFriends(); renderPings();
         extra: tooMany ? `<span class="why">${g.maxPlayers} joueurs maximum</span>` : absent.length ? `<span class="why">Pas sur mobile : sans ${esc(absent.join(', '))}</span>` : '' });
     };
     const BIG = GAMES.filter((g) => g.big);
-    setHTML($('#games'), (BIG.length ? `<div class="ggrp"><b>Les grandes aventures</b></div>${BIG.map(card).join('')}<div class="ggrp"><b>Tous les jeux</b></div>` : '')
+    setHTML($('#games'), (BIG.length ? `<div class="ggrp"><b>Les grands jeux</b></div>${BIG.map(card).join('')}<div class="ggrp"><b>Tous les jeux</b></div>` : '')
       + SMALL.map(card).join(''));
     renderLaunch();
   }

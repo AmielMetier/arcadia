@@ -13,6 +13,7 @@ import { EffectComposer } from '../../shared/vendor/three/jsm/postprocessing/Eff
 import { RenderPass } from '../../shared/vendor/three/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../../shared/vendor/three/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../../shared/vendor/three/jsm/postprocessing/OutputPass.js';
+import { SallePass, MIRROR_HEAD, mirrorEnd } from './rendu.js';
 import { toCreasedNormals } from '../../shared/vendor/three/BufferGeometryUtils.js';
 import { createBake } from './bake.js';
 import { LUMIERE } from './bake-data.js';
@@ -81,7 +82,8 @@ THREE.ShaderChunk.opaque_fragment += '\nif ( any( isnan( gl_FragColor.rgb ) ) ||
 
 // grande salle : la courbe AgX, plus contrastée et plus saturée (des noirs, de l'or, du rouge) ; le sous-sol garde AgX telle quelle
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
-  color = pow( max( AgXToneMapping( color ), 0.0 ), vec3( 1.22 ) ) * 1.08;
+  color = AgXToneMapping( color * vec3( 0.96, 1.0, 1.1 ) ); // balance des blancs : les lampes chaudes ne teintent plus tout
+  color = pow( max( color, 0.0 ), vec3( 1.42 ) ) * 1.14;
   return clamp( mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, 1.2 ), 0.0, 1.0 );
 }`);
 export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReact = () => {}, grouped = true, level = 'hall', quality = 0 } = {}) {
@@ -93,7 +95,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping; // couleurs d'appareil photo : les lampes blanchissent, rien ne devient fluo
-  renderer.toneMappingExposure = VIP ? 1.55 : 1.8;
+  renderer.toneMappingExposure = VIP ? 1.55 : 1.56;
   if (!VIP) renderer.toneMapping = THREE.CustomToneMapping;
   stage.appendChild(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); alive && onLost && onLost(); });
@@ -118,8 +120,9 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   let alive = true;
   // halo lumineux autour de ce qui brille (lustres, LED, néons, écrans), comme sur une photo de casino ; réglable
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), VIP ? 0.26 : 0.42, VIP ? 0.5 : 0.62, 1);
+  const salle = VIP ? null : new SallePass(scene, camera); // reflets au sol, bords lissés, ombres de contact (rendu.js)
+  composer.addPass(salle || new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), VIP ? 0.26 : 0.24, VIP ? 0.5 : 0.62, 1);
   composer.addPass(bloom);
   const output = new OutputPass(); composer.addPass(output);
   if (!VIP) output.material.fragmentShader = output.material.fragmentShader.replace('// color space', 'gl_FragColor.rgb = CustomToneMapping( gl_FragColor.rgb );\n// color space');
@@ -169,7 +172,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
 
   // ---------- matières
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const bake = createBake(VIP ? LUMIERE_VIP : LUMIERE, VIP ? {} : { sol: [1.1, 2.1, 0.42], murs: [1.9, 1.15, 0.5], plafond: [1.9, 1.35, 0.25], nuages: [1.7, 1.3, 0.2] });
+  const bake = createBake(VIP ? LUMIERE_VIP : LUMIERE, VIP ? {} : { sol: [1.1, 2.1, 0.42], murs: [1.9, 1.15, 0.5], plafond: [1.9, 1.35, 0.25], nuages: [3.1, 1.15, 0.2] });
   // la première image attend la lumière (petites images, vite là), 4 s au plus : on n'entre pas dans une salle à moitié éclairée
   let lit = false;
   Promise.race([Promise.resolve().then(() => Promise.all([bake.loaded, furnished])), new Promise((ok) => setTimeout(ok, 4000))]).then(() => { lit = true; });
@@ -178,10 +181,13 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   const own = (name, rx, ry = rx, srgb = false) => { const t = loader.load('tex/' + name); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(rx, ry); return t; };
   const rosewood = own('bois.webp', 1, 1, true); // placage de palissandre verni, 2,4 m de côté, fil dans la longueur
   const wood = (rx, ry, color = '#9c9494', turn = false) => { const map = rosewood.clone(); map.repeat.set(rx, ry); if (turn) map.rotation = Math.PI / 2; return { map, color, roughness: 0.32 }; }; // turn : fil vertical
+  // boiserie peinte du palace (grande salle) : ivoire satiné, un grain d'enduit à peine visible
+  const ivory = (rx, ry, color = '#efe4cf') => ({ map: photo('l17_enduit.jpg', rx, ry), color, roughness: 0.42 });
+  const GOLD = VIP ? { color: '#b98d45', roughness: 0.32 } : { color: '#d9a94f', roughness: 0.24 };
   const patina = own('laiton_lisse.webp', 1.6); // traces de doigts et de chiffon sur le laiton poli
   const M = {
-    gold: std({ color: '#b98d45', metalness: 1, roughness: 0.32 }), // laiton patiné
-    brass: std({ color: '#b98d45', metalness: 1, roughness: 1, roughnessMap: patina }), // le même, avec ses traces : pour les formes aux coordonnées en mètres
+    gold: std({ ...GOLD, metalness: 1 }), // laiton patiné
+    brass: std({ color: GOLD.color, metalness: 1, roughness: VIP ? 1 : 0.8, roughnessMap: patina }), // le même, avec ses traces : pour les formes aux coordonnées en mètres
     chrome: std({ color: '#b9bcc2', metalness: 1, roughness: 0.36 }),
     marbleW: std({ map: photo('l5_marbre_blanc.jpg', 1, 2), color: '#f1e6d6', roughness: 0.16 }),
     marbleB: std({ map: photo('l5_marbre_noir.jpg', 1, 1), roughness: 0.12 }),
@@ -216,7 +222,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     [[[-9, -2], [-13, 0.4], [-17.6, -0.2], [-18.9, -2.4], [-18.7, -5.2]], 2], [[[-9.5, -7.2], [-11.2, -7.6], [-12.8, -8.4], [-14.4, -9.7]], 2.2]];
 
   // ---------- lumières : peu nombreuses et sans ombres en direct (les ombres du sol et des murs sont précalculées : bake.js)
-  const hemi = new THREE.HemisphereLight('#ffe6c8', '#3a2018', VIP ? 0.55 : 0.8); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight('#ffe6c8', VIP ? '#3a2018' : '#8f7a5e', VIP ? 0.55 : 0.8); scene.add(hemi);
   for (const [x, y, z, c, i] of VIP ? [
     [0, 4.6, 1.5, '#fff0dc', 34], [0, 4.6, -9, '#fff0dc', 34], [-13, 4.4, -9, '#ffdcae', 26],
     [-15.4, 3.9, 4.4, '#ffcf9c', 24], [12.6, 4.6, -10, '#ffdcae', 28], [15.4, 4.3, 4.4, '#ffdcae', 14],
@@ -259,10 +265,15 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   // le tissage d'un vrai jacquard (Poly Haven) pour le relief
   const weave = new THREE.TextureLoader().load('tex/moquette_relief.jpg'); weave.wrapS = weave.wrapT = THREE.RepeatWrapping; weave.repeat.set(70, 52);
   const floor = (geo, mat, x, y, z) => { const m = add(geo, bake.baked(mat, floorBake), x, y, z); m.rotation.x = -Math.PI / 2; return m; };
+  const polish = (m) => { // marbre poli du hall : le même miroir
+    m.userData.live = true; const mat = m.material, hook = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+    mat.onBeforeCompile = (sh) => { hook(sh); Object.assign(sh.uniforms, salle.floor); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + MIRROR_HEAD).replace('#include <opaque_fragment>', mirrorEnd('1.0', '0.0')); };
+    mat.customProgramCacheKey = () => 'poli' + key + bake.ready;
+  };
   if (!VIP) {
-  floor(new THREE.PlaneGeometry(20, 10), std({ map: photo('l5_marbre_blanc.jpg', 5, 2.5), color: '#efe2cf', roughness: 0.1 }), 0, 0, 21);
+  polish(floor(new THREE.PlaneGeometry(20, 10), std({ map: photo('l5_marbre_blanc.jpg', 5, 2.5), color: '#b5a898', roughness: 0.1 }), 0, 0, 21));
   // bandes de marbre noir et tapis rouge du hall
-  for (const x of [-9.4, 9.4]) floor(new THREE.PlaneGeometry(1.2, 10), std({ map: photo('l5_marbre_noir.jpg', 0.6, 5), roughness: 0.1 }), x, 0.006, 21);
+  for (const x of [-9.4, 9.4]) polish(floor(new THREE.PlaneGeometry(1.2, 10), std({ map: photo('l5_marbre_noir.jpg', 0.6, 5), roughness: 0.1 }), x, 0.006, 21));
   const runner = box(3, 0.02, 10, bake.baked(std({ map: photo('l5_velours.jpg', 4, 13), bumpMap: weave, bumpScale: 0.5, color: '#6f343a', roughness: 1 }), floorBake), 0, 0.01, 21);
   for (const x of [-1.56, 1.56]) box(0.06, 0.016, 10, M.gold, x, 0.008, 21);
   // joints de laiton entre les dalles de marbre
@@ -296,16 +307,21 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   const sg = small.getContext('2d', { willReadFrequently: true }); sg.drawImage(plan.image, 0, 0, 384, 288); const soil = sg.getImageData(0, 0, 384, 288).data;
   const ground = (x, z) => { const i = (Math.max(0, Math.min(287, Math.floor((z + 20) * 8))) * 384 + Math.max(0, Math.min(383, Math.floor((x + 24) * 8)))) * 4; return soil[i] > 120 ? 'marbre' : soil[i + 2] > 120 ? 'bois' : 'tapis'; };
   const slab = photo(VIP ? 'l5_marbre_noir.jpg' : 'l5_marbre_blanc.jpg');
+  const slabDark = photo('l5_marbre_noir.jpg');
   const hallFloor = floor(new THREE.PlaneGeometry(48, 36), std({ map: carpet, bumpMap: weave, bumpScale: 0.8, roughness: 1, envMapIntensity: 0.6 }), 0, 0, -2).material;
   const bakedFloor = hallFloor.onBeforeCompile;
   hallFloor.onBeforeCompile = (sh) => {
     bakedFloor(sh);
-    Object.assign(sh.uniforms, { planMap: { value: plan }, slabMap: { value: slab }, woodMap: { value: parquet } });
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D planMap, slabMap, woodMap;')
+    Object.assign(sh.uniforms, { planMap: { value: plan }, slabMap: { value: slab }, woodMap: { value: parquet }, darkMap: { value: slabDark } }, salle ? salle.floor : {});
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D planMap, slabMap, woodMap, darkMap;' + MIRROR_HEAD)
+      .replace('#include <opaque_fragment>', salle ? mirrorEnd('hard * (1.0 - zone.g * 0.5)', 'zone.b') : '#include <opaque_fragment>')
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 zone = smoothstep(0.35, 0.65, texture2D(planMap, vec2((vBakeP.x + 24.0) / 48.0, (16.0 - vBakeP.z) / 36.0)).rgb);
         vec2 tile = abs(fract(vBakeP.xz / 1.2) - 0.5); // dalles de 1,20 m et leurs joints
         vec3 stone = texture2D(slabMap, vBakeP.xz / 3.6 + floor(vBakeP.xz / 1.2) * 0.37).rgb * ${VIP ? 'vec3(1.5, 1.35, 1.15)' : 'vec3(0.74, 0.64, 0.52)'} * (1.0 - 0.45 * smoothstep(0.494, 0.498, max(tile.x, tile.y)));
+        ${VIP ? '' : `float cabo = 1.0 - (tile.x + tile.y); // cabochon noir à chaque angle de dalle, cerné d'un filet
+        stone = mix(stone * vec3(0.43, 0.41, 0.4), texture2D(darkMap, vBakeP.xz / 1.7).rgb * 0.62, 1.0 - smoothstep(0.128, 0.133, cabo));
+        stone = mix(stone, vec3(0.42, 0.28, 0.12), smoothstep(0.126, 0.13, cabo) * (1.0 - smoothstep(0.138, 0.142, cabo)));`}
         diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(woodMap, vBakeP.xz / 2.7).rgb, zone.b);
         diffuseColor.rgb = mix(mix(diffuseColor.rgb, stone, zone.r), vec3(0.5, 0.3, 0.1), zone.g);
         float hard = max(max(zone.r, zone.b), zone.g);`)
@@ -317,15 +333,15 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
 
   // plafond à caissons : panneaux de plâtre éclairés par une gorge cachée, poutres moulurées, spots encastrés
   const cofferTex = canvasTex(256, 256, (g, w) => {
-    g.fillStyle = '#6d5a47'; g.fillRect(0, 0, w, w);
+    g.fillStyle = VIP ? '#6d5a47' : '#e3d5bc'; g.fillRect(0, 0, w, w);
     const c = w / 2, gr = g.createRadialGradient(c, c, 20, c, c, c * 1.25); // la lumière vient des bords
-    gr.addColorStop(0, 'rgba(40,28,20,.55)'); gr.addColorStop(0.65, 'rgba(110,80,50,.1)'); gr.addColorStop(1, 'rgba(255,206,140,.75)');
+    gr.addColorStop(0, VIP ? 'rgba(40,28,20,.55)' : 'rgba(150,120,86,.4)'); gr.addColorStop(0.65, VIP ? 'rgba(110,80,50,.1)' : 'rgba(200,170,130,.1)'); gr.addColorStop(1, 'rgba(255,206,140,.75)');
     g.fillStyle = gr; g.fillRect(0, 0, w, w);
     g.strokeStyle = 'rgba(30,18,10,.55)'; g.lineWidth = 3; g.strokeRect(46, 46, w - 92, w - 92); g.strokeStyle = 'rgba(255,226,180,.35)'; g.lineWidth = 2; g.strokeRect(49, 49, w - 98, w - 98);
   });
   const lampMat = basic('#ffe9c8');
   const DOWN = []; // spots encastrés : ce sont eux que la lumière précalculée allume
-  const beamMat = std({ map: photo('l17_enduit.jpg', 6, 0.3), color: '#a08a70', roughness: 0.8 });
+  const beamMat = std({ map: photo('l17_enduit.jpg', 6, 0.3), color: VIP ? '#a08a70' : '#e8dcc6', roughness: 0.8 });
   function ceiling(x0, x1, z0, z1, h, cell) {
     const nx = Math.round((x1 - x0) / cell), nz = Math.round((z1 - z0) / cell), cw = (x1 - x0) / nx, cd = (z1 - z0) / nz;
     const t = cofferTex.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(nx, nz); t.needsUpdate = true;
@@ -373,21 +389,25 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     const shape = (pts, C = THREE.Shape) => { const c = new C(); new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(x, z, 0)), true).getPoints(72).forEach((p, k) => (k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); return c; };
     // le plafond du fond : plâtre uni, éclairé par les gorges des plafonds suspendus (lumière précalculée)
     const top = canvasTex(2048, 1536, (g, w, h) => {
-      g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#8f7a63'; g.fillRect(0, 0, w, h);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = VIP ? '#8f7a63' : '#e2d5bf'; g.fillRect(0, 0, w, h);
       if (VIP) return;
       const sx = w / 48;
       // rosace au-dessus de la grande roue
-      g.translate((WHEEL.x + 24) * sx, (WHEEL.z + 20) * sx); g.strokeStyle = 'rgba(40,26,16,.6)';
+      g.translate((WHEEL.x + 24) * sx, (WHEEL.z + 20) * sx); g.strokeStyle = 'rgba(168,122,52,.85)';
       for (const r of [1.6, 3.4, 5]) { g.lineWidth = 7; g.beginPath(); g.arc(0, 0, r * sx, 0, TAU); g.stroke(); }
       for (let k = 0; k < 16; k++) { g.rotate(TAU / 16); g.lineWidth = 5; g.beginPath(); g.moveTo(1.6 * sx, 0); g.lineTo(5 * sx, 0); g.stroke(); }
     });
     const p = add(new THREE.PlaneGeometry(48, 36), bake.baked(std({ map: top, roughness: 0.95 }), bake.surface('plafond', V(-24, HALL_H, 16), V(48, 0, 0), V(0, 0, -36), V(0, -1, 0))), 0, HALL_H, -2);
     p.rotation.x = Math.PI / 2; p.scale.y = -1; p.material.side = THREE.DoubleSide;
-    const plaster = bake.baked(std({ map: photo('l17_enduit.jpg', 0.25, 0.25), color: '#a58d72', roughness: 0.85 }), bake.surface('nuages', V(-24, 4.5, 16), V(48, 0, 0), V(0, 0, -36), V(0, -1, 0)));
+    const plaster = bake.baked(std({ map: photo('l17_enduit.jpg', 0.25, 0.25), color: VIP ? '#a58d72' : '#f3e6cb', roughness: 0.85 }), bake.surface('nuages', V(-24, 4.5, 16), V(48, 0, 0), V(0, 0, -36), V(0, -1, 0)));
     for (const c of CLOUDS) {
       const sh = shape(c.out); if (c.hole) sh.holes.push(shape(c.hole, THREE.Path));
       const m = add(new THREE.ExtrudeGeometry(sh, { depth: 0.38, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }), plaster, 0, c.y + 0.38, 0);
       m.rotation.x = Math.PI / 2;
+      if (!VIP && !c.hole) { // deux filets d'or suivent le bord, sous le plafond
+        const mx = c.out.reduce((q, p) => q + p[0], 0) / c.out.length, mz = c.out.reduce((q, p) => q + p[1], 0) / c.out.length;
+        for (const [q, w] of [[0.86, 0.026], [0.82, 0.011]]) add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c.out.map(([x, z]) => V(mx + (x - mx) * q, c.y - 0.052, mz + (z - mz) * q)), true), 110, w, 6, true), M.gold, 0, 0, 0);
+      }
       for (const l of [c.out, c.hole]) if (l) {
         const cv = (y) => new THREE.CatmullRomCurve3(l.map(([x, z]) => V(x, y, z)), true);
         add(new THREE.TubeGeometry(cv(c.y + 0.02), 110, 0.028, 6, true), M.gold, 0, 0, 0);
@@ -406,7 +426,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     ring.frustumCulled = lamp.frustumCulled = false; scene.add(ring, lamp);
   }
   // ---------- murs : tissu tendu dans des cadres de laiton, pilastres et lambris d'acajou, plinthe de marbre, appliques
-  const sconces = [];
+  const sconces = [], artLamps = [], panels = []; // panneaux de mur où accrocher un tableau
   // moulure droite : un profil [distance à l'axe du mur, hauteur], le même des deux côtés du mur, tiré sur `len` mètres
   function profile(pts, len) {
     const s = new THREE.Shape([...pts.map(([d, y]) => new THREE.Vector2(d, y)), ...[...pts].reverse().map(([d, y]) => new THREE.Vector2(-d, y))]);
@@ -438,10 +458,10 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     const sf = bake.surface('mur' + walls++, o, u, V(0, h, 0), V(nx, 0, nz));
     const mat = (m) => bake.baked(std(m), sf);
     const put1 = (w, hh, d, m, y) => { const b = box(w, hh, d, m, cx, y, cz); b.rotation.y = rot; return b; };
-    put1(len, h - y0, 0.3, mat({ map: photo('l17_enduit.jpg', len / 3, (h - y0) / 3), color: VIP ? '#50659a' : '#6b2a2c', bumpMap: weave, bumpScale: 0.4, roughness: 0.9 }), y0 + (h - y0) / 2);
-    const run = (prof, m) => { const g = add(profile(prof, len), m, cx, 0, cz); g.rotation.y = rot; return g; }, plank = mat(wood(1 / 2.4, 1 / 2.4)), dark = mat(wood(1 / 2.4, 1 / 2.4, '#8a8383'));
+    put1(VIP ? len : len - 0.03, h - y0, 0.3, mat({ map: photo('l17_enduit.jpg', len / 3, (h - y0) / 3), color: VIP ? '#50659a' : '#6f9480', bumpMap: weave, bumpScale: 0.4, roughness: 0.9 }), y0 + (h - y0) / 2);
+    const run = (prof, m) => { const g = add(profile(prof, len), m, cx, 0, cz); g.rotation.y = rot; return g; }, plank = mat(VIP ? wood(1 / 2.4, 1 / 2.4) : ivory(1 / 2.4, 1 / 2.4)), dark = mat(VIP ? wood(1 / 2.4, 1 / 2.4, '#8a8383') : ivory(1 / 2.4, 1 / 2.4, '#fbf3e2'));
     if (y0 === 0) {
-      put1(len, 1.25, 0.4, mat(wood(len / 2.4, 0.5)), 0.72);
+      put1(len, 1.25, 0.4, mat(VIP ? wood(len / 2.4, 0.5) : ivory(len / 2.4, 0.5, '#e2d5bb')), 0.72);
       run([[0.2, 1.3], [0.212, 1.305], [0.216, 1.32], [0.23, 1.335], [0.24, 1.345], [0.25, 1.356], [0.252, 1.37], [0.245, 1.382], [0.232, 1.388], [0.15, 1.39]], dark); // cimaise
       run([[0.236, 0], [0.236, 0.145], [0.231, 0.158], [0.216, 0.168], [0.209, 0.182], [0.2, 0.186]], mat({ map: photo('l5_marbre_noir.jpg', 1 / 1.5, 1 / 1.5), roughness: 0.12 })); // plinthe
       put1(len, 0.012, 0.418, M.gold, 1.292);
@@ -451,7 +471,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     run([[0.15, -0.52], [0.165, -0.515], [0.17, -0.49], [0.18, -0.47], [0.2, -0.445], [0.2, -0.42], [0.203, -0.36], [0.214, -0.28], [0.235, -0.21], [0.256, -0.17], [0.262, -0.145], [0.268, -0.135], [0.268, -0.075], [0.28, -0.055], [0.285, -0.025], [0.285, 0]].map(([d, y]) => [d, h + y]), plank);
     put1(len, 0.016, 0.424, M.gold, h - 0.432);
     // pilastres tous les 4 m environ, et entre eux un cadre de laiton
-    const n = Math.max(1, Math.round(len / 4)), st = len / n, dir = V(x1 - x0, 0, z1 - z0).normalize(), pm = mat(wood((h - 1.88) / 2.4, 0.18, '#8d8686', true));
+    const n = Math.max(1, Math.round(len / 4)), st = len / n, dir = V(x1 - x0, 0, z1 - z0).normalize(), pm = mat(VIP ? wood((h - 1.88) / 2.4, 0.18, '#8d8686', true) : ivory(0.18, (h - 1.88) / 2.4, '#fbf3e2'));
     for (let i = 0; i <= n; i++) {
       const px = x0 + dir.x * st * i, pz = z0 + dir.z * st * i;
       if (y0 === 0) {
@@ -465,6 +485,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
         hang(frameGeo(w, b - a, [[0, 0], [0.004, 0.012], [0.016, 0.022], [0.032, 0.022], [0.044, 0.012], [0.05, 0.01], [0.056, 0]]), dark, (a + b) / 2, 0.15, back);
         hang(frameGeo(w - 0.1, b - a - 0.1, [[0, 0], [0.003, 0.011], [0.01, 0.014], [0.017, 0.011], [0.02, 0]]), M.brass, (a + b) / 2, 0.15, back);
       }
+      if (!VIP && !y0 && w > 2 && !hidden(mx, mz)) panels.push({ x: mx + nx * 0.156, z: mz + nz * 0.156, cap, sf });
       if (y0 === 0) { // panneau du bas : table saillante aux bords inclinés, cernée d'un filet
         hang(frameGeo(w, 0.79, [[0, 0], [0.003, 0.009], [0.009, 0.012], [0.015, 0.009], [0.018, 0]]), M.brass, 0.74, 0.2);
         hang(frameGeo(w - 0.07, 0.72, [[0, 0], [0.004, 0.006], [0.075, 0.022], [0.08, 0.026]], true), plank, 0.74, 0.2);
@@ -494,7 +515,8 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     });
     halo.userData.glow = halo.userData.live = true;
     bake.loaded.then(() => { halo.visible = !bake.ready; }); // la lumière précalculée éclaire vraiment le mur autour des appliques
-    for (const m of [shade, cup, halo]) { m.frustumCulled = false; scene.add(m); }
+    for (const m of VIP ? [shade, cup, halo] : [halo]) { // grande salle : appliques sculptées, posées plus bas
+      m.frustumCulled = false; scene.add(m); }
   }
 
   // ---------- enseignes
@@ -585,15 +607,17 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   // Le fichier ne donne que des noms de matières ; l'ombre de contact est dans la couleur des sommets.
   const PIECES = {
     acajou: wood(1 / 2.4, 1 / 2.4), marbre: { map: photo('l5_marbre_noir.jpg', 1 / 1.5, 1 / 1.5), roughness: 0.12 }, feutre: { map: photo('moquette_rase.jpg', 5, 5), color: '#17794a', roughness: 1 },
-    cuir: { color: '#2f170e', roughness: 0.72, roughnessMap: own('cuir_lisse.webp', 2.5), normalMap: own('cuir_normale.webp', 2.5), normalScale: new THREE.Vector2(1.2, 1.2) }, laiton: { color: '#b98d45', metalness: 1, roughness: 1, roughnessMap: patina }, chrome: { color: '#b9bcc2', metalness: 1, roughness: 0.36 },
-    noir: { color: '#0d0c0f', roughness: 0.35 }, laque: { metalness: 0.35, roughness: 0.18 }, jeton: { roughness: 0.45 },
+    cuir: { color: '#2f170e', roughness: 0.72, roughnessMap: own('cuir_lisse.webp', 2.5), normalMap: own('cuir_normale.webp', 2.5), normalScale: new THREE.Vector2(1.2, 1.2) }, laiton: { color: GOLD.color, metalness: 1, roughness: VIP ? 1 : 0.8, roughnessMap: patina }, chrome: { color: '#b9bcc2', metalness: 1, roughness: 0.36 },
+    velours: { color: '#1c6148', roughness: 0.7, normalMap: own('cuir_normale.webp', 6), normalScale: new THREE.Vector2(0.35, 0.35) }, ivoire: { color: '#e9dcc2', roughness: 0.4 }, petale: { roughness: 0.75, side: THREE.DoubleSide }, dore: { color: '#c9973f', metalness: 1, roughness: 0.38 }, lueur: { color: '#ffe9c4', emissive: '#ffd9a0', emissiveIntensity: 2.2 }, abat: { color: '#ffe2b8', emissive: '#ffc983', emissiveIntensity: 1.15, roughness: 0.9 },
+    cristal: { color: '#eef3f7', roughness: 0.05, metalness: 0.3 }, platre: { color: '#f0e4cc', roughness: 0.85 }, tenture: { color: '#8a1f26', roughness: 0.78, side: THREE.DoubleSide, map: photo('l5_velours.jpg', 1.6, 1.6) }, feuille: { color: '#2f5a2c', roughness: 0.6, side: THREE.DoubleSide },
+    noir: { color: '#0d0c0f', roughness: 0.35 }, laque: { metalness: VIP ? 0.35 : 0.1, roughness: VIP ? 0.18 : 0.34 }, jeton: { roughness: 0.45 },
     touche: { color: '#e9dcc0', emissive: '#ffdca0', emissiveIntensity: 0.35, roughness: 0.3 }, lancer: { color: '#a01c24', emissive: '#c03030', emissiveIntensity: 0.4, roughness: 0.25 },
   };
   for (const k in PIECES) PIECES[k] = Object.assign(std({ ...PIECES[k], vertexColors: true }), { name: k });
   let furnished = null; // les pièces sont là : la salle peut se montrer
   // pose une pièce aux places [x, y, z, cap] ; tints : couleur de laque de chacune ; max : pas dessinée au-delà
   function piece(name, list, { tints = null, max, far = 7 } = {}) {
-    furnished = model('models/salle.glb');
+    furnished = model(VIP ? 'models/salle.glb' : 'models/palace.glb'); // la grande salle a ses propres versions, plus ornées
     pending.push(furnished.then((all) => {
       if (!all || !alive) return;
       const get = (n) => { const o = all.getObjectByName(n); if (o) o.traverse((q) => { if (q.isMesh && PIECES[q.material.name]) q.material = PIECES[q.material.name]; }); return o; };
@@ -602,6 +626,24 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
       if (grouped) { crowd.add(near, light, places, { far, max, tints }); return; }
       places.forEach((m, i) => { const c = near.clone(true); m.decompose(c.position, c.quaternion, c.scale); if (tints) c.traverse((q) => { if (q.isMesh && q.material.name === 'laque') { q.material = q.material.clone(); q.material.color.copy(tints[i]); } }); scene.add(c); });
     }));
+  }
+  if (!VIP) { // ---------- décor modelé dans Blender (tools/casino-modeles.py) : tableaux, appliques, rosaces, tentures
+    piece('applique', sconces.map(([x, y, z, ry]) => [x - Math.sin(ry) * 0.025, y - 0.05, z - Math.cos(ry) * 0.025, ry]), { far: 9 });
+    // douze toiles du Metropolitan Museum (casino/tex/toiles.webp) : 8 en largeur, 4 en hauteur
+    const art = loader.load('tex/toiles.webp'); art.colorSpace = THREE.SRGBColorSpace; art.anisotropy = 8;
+    const free = panels.filter((p) => Math.hypot(p.x - STAGE.x, p.z - STAGE.z) > 5.4), at = { cadre_l: [], cadre_p: [] }, ORDER = [0, 8, 1, 6, 9, 2, 3, 10, 7, 4, 11, 5];
+    free.forEach((p, i) => {
+      const n = ORDER[i % 12], tall = n > 7, [w, h] = tall ? [1.2, 1.6] : [1.6, 1.2], y = tall ? 3.55 : 3.5, g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
+      const [u0, v0, du, dv] = tall ? [(n - 8) * 0.1875, 0, 0.1875, 0.4] : [(n % 4) * 0.25, n < 4 ? 0.7 : 0.4, 0.25, 0.3];
+      for (let q = 0; q < 4; q++) uv.setXY(q, u0 + uv.getX(q) * du, v0 + uv.getY(q) * dv);
+      const m = add(g, bake.baked(std({ map: art, roughness: 0.55, emissive: '#ffffff', emissiveMap: art, emissiveIntensity: 0.16 }), p.sf), p.x + Math.sin(p.cap) * 0.014, y, p.z + Math.cos(p.cap) * 0.014); m.rotation.y = p.cap;
+      artLamps.push([p.x + Math.sin(p.cap) * 0.3, y + h / 2 + 0.36, p.z + Math.cos(p.cap) * 0.3]);
+      at[tall ? 'cadre_p' : 'cadre_l'].push([p.x, y, p.z, p.cap]);
+    });
+    for (const n in at) if (at[n].length) piece(n, at[n], { far: 8 });
+    piece('rosace', [[PIT.x, 4.62, PIT.z, 0], [BAR.x, 4.42, BAR.z, 0], [rlC[0], 5.62, rlC[1], 0], [WHEEL.x, HALL_H - 0.03, WHEEL.z, 0], [0, 4.85, 0, 0]].slice(0, 4), { far: 9 });
+    // l'arche de l'entrée : rideaux noués des deux côtés, festons au-dessus
+    piece('feston', [-5, -3, -1, 1, 3, 5].flatMap((x) => [[x, 5.05, 16.16, 0], [x, 5.05, 15.84, Math.PI]]), { far: 12 });
   }
   const MD = 'models/', HOTEL = BR + 'models/hotel/', MALL = BR + 'models/mall/';
 
@@ -654,12 +696,49 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   put(HOTEL + 'CashRegister_01.glb', [[-8.3, 1.16, 20.2, Math.PI / 2]]);
   put(HOTEL + 'sofa_02.glb', [[8.6, 0, 19.6, -Math.PI / 2], [8.6, 0, 22.6, -Math.PI / 2]]);
   solid(8.6, 21.1, 0.6, 2.6);
-  put(HOTEL + 'potted_plant_02.glb', [[-9.2, 0, 17], [9.2, 0, 17], [-9.2, 0, 25.2], [9.2, 0, 25.2]]);
+  piece('bouquet', [[-9.2, 0, 17], [9.2, 0, 17], [-9.2, 0, 25.2], [9.2, 0, 25.2]]);
   put(HOTEL + 'Chandelier_01.glb', [[0, 0, 19.5, 0, 1.4], [0, 0, 23, 0, 1.4]], { hang: LOBBY_H });
   // bustes sur colonnes de marbre noir, devant l'arche
   for (const x of [-8, 8]) { box(0.6, 1.2, 0.6, M.marbleB, x, 0.6, 17.2); solid(x, 17.2, 0.35, 0.35); }
   put(HOTEL + 'marble_bust_01.glb', [[-8, 1.2, 17.2, 0], [8, 1.2, 17.2, 0]]);
   spot({ id: 'entree', kind: 'place', title: 'Entrée', x: 0, z: 24, reach: 0, stand: { x: 0, z: 24.5, yaw: 0 }, ready: true });
+  }
+  // tabourets : au sous-sol le modèle en bois ; dans la grande salle, une assise ronde capitonnée de velours sur un pied de laiton
+  function seats(list) {
+    if (VIP) { put(MD + 'bar_chair_round_01.glb', list); return; }
+    const lathe = (pts) => new THREE.LatheGeometry(pts.map(([q, y]) => new THREE.Vector2(q, y)), 32), H = STOOL, o = new THREE.Object3D();
+    const pad = std({ map: photo('l5_velours.jpg', 2, 1), color: '#8c1f2b', roughness: 0.78 });
+    for (const [geo, mat] of [
+      [lathe([[0.001, H - 0.004], [0.1, H - 0.008], [0.165, H - 0.018], [0.2, H - 0.04], [0.207, H - 0.066], [0.196, H - 0.09], [0.001, H - 0.09]]), pad],
+      [lathe([[0.001, H - 0.088], [0.202, H - 0.088], [0.206, H - 0.1], [0.2, H - 0.112], [0.06, H - 0.125], [0.032, H - 0.17], [0.027, 0.3], [0.034, 0.12], [0.06, 0.06], [0.17, 0.034], [0.215, 0.022], [0.22, 0], [0.001, 0]]), M.gold],
+      [new THREE.TorusGeometry(0.155, 0.011, 8, 40).rotateX(Math.PI / 2).translate(0, 0.27, 0), M.gold],
+      [new THREE.CylinderGeometry(0.007, 0.007, 0.31, 8).rotateZ(Math.PI / 2).translate(0, 0.27, 0), M.gold],
+    ]) {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach(([x, y, z, ry = 0, k = 1], i) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(k); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+      im.frustumCulled = false; scene.add(im);
+    }
+  }
+  // lustres de cristal du palace : trois couronnes de laiton, leurs bougies et des rangs de pampilles ; [x, z, taille, longueur de la tige en plus]
+  function lustres(list) {
+    const TIERS = [[0.95, -1.5, 16], [0.66, -1.12, 12], [0.36, -0.8, 8]], o = new THREE.Object3D(), many = (geo, mat, at) => { const im = new THREE.InstancedMesh(geo, mat, at.length); at.forEach((m, i) => im.setMatrixAt(i, m)); im.frustumCulled = false; scene.add(im); return im; };
+    const cristal = std({ color: '#fff6e6', roughness: 0.04, metalness: 0.55, emissive: '#ffd9a0', emissiveIntensity: 0.5, flatShading: true }), rings = [[], [], []], drops = [], candles = [], flames = [], rods = [];
+    const m = (x, y, z, sx, sy = sx, ry = 0) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(sx, sy, sx); o.updateMatrix(); return o.matrix.clone(); };
+    for (const [x, z, k, low] of list) {
+      const top = HALL_H - low; hung.push([x, top - 1.95 * k, z, 1 + 2 * k]); rods.push(m(x, top - 0.9 * k, z, k)); if (low) rods.push(m(x, HALL_H - low / 2, z, k * 0.5, low / 1.8));
+      TIERS.forEach(([r, y, n], t) => {
+        rings[t].push(m(x, top + y * k, z, k));
+        for (let i = 0; i < n; i++) { const a = i * TAU / n + t * 0.2, cx = x + Math.cos(a) * r * k, cz = z + Math.sin(a) * r * k; candles.push(m(cx, top + (y + 0.075) * k, cz, k)); flames.push(m(cx, top + (y + 0.185) * k, cz, k)); }
+        for (let i = 0; i < n * 3; i++) for (let j = 0; j < 3; j++) { const a = (i + j * 0.5) * TAU / (n * 3), q = r * (1 - j * 0.09); drops.push(m(x + Math.cos(a) * q * k, top + (y - 0.06 - j * 0.085) * k, z + Math.sin(a) * q * k, k * (1 - j * 0.12), k * (1.7 - j * 0.1), a)); }
+        for (let i = 0; i < 18; i++) for (let j = 1; j < 7; j++) if (t < 2) { const [r2, y2] = TIERS[t + 1], f = j / 7, a = i * TAU / 18, q = r + (r2 - r) * f; drops.push(m(x + Math.cos(a) * q * k, top + (y + (y2 - y) * f - Math.sin(f * Math.PI) * 0.1) * k, z + Math.sin(a) * q * k, k * 0.62, k * 0.62, a)); } // guirlandes d'une couronne à l'autre
+      });
+      drops.push(m(x, top - 1.86 * k, z, k * 3.4, k * 3.6));
+    }
+    many(new THREE.OctahedronGeometry(0.034), cristal, drops);
+    TIERS.forEach(([r], t) => many(new THREE.TorusGeometry(r, 0.018, 8, 56).rotateX(Math.PI / 2), M.gold, rings[t]));
+    many(new THREE.CylinderGeometry(0.02, 0.05, 1.8, 12), M.gold, rods);
+    many(new THREE.CylinderGeometry(0.012, 0.016, 0.13, 10), std({ color: '#fff3dc', roughness: 0.6 }), candles);
+    many(new THREE.SphereGeometry(0.02, 8, 8).scale(1, 1.9, 1), basic('#ffe2ac'), flames);
   }
   // =============================================================== la grande roue (centre)
   const wheelG = new THREE.Group(); wheelG.position.set(WHEEL.x, 0, WHEEL.z); wheelG.rotation.y = WHEEL.ry; const wlAt = local(WHEEL.x, WHEEL.z, WHEEL.ry); scene.add(wheelG);
@@ -718,7 +797,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   place(sign('GRATUITE', VIP ? 'toutes les 3 h · de 30 € à 200 €' : 'toutes les 3 h · de 3 € à 20 €', '#ffcc55', 1.7, 0.6), ...((p) => [p[0], 0.75, p[1], WHEEL.ry])(wlAt(0, 0.62)));
   if (VIP) round(WHEEL.x, WHEEL.z, WHEEL.base + 0.1); else solid(WHEEL.x, WHEEL.z, 1.3, 0.8);
   spot({ id: 'wheel', kind: 'wheel', title: 'Grande roue', x: WHEEL.x, z: WHEEL.z, reach: 6.5, stand: { x: wlAt(0, WHEEL.away)[0], z: wlAt(0, WHEEL.away)[1], yaw: WHEEL.ry }, ready: true });
-  put(MD + 'Chandelier_02.glb', VIP ? [[0, 0, 11, 0, 1.3]] : [[-3.4, 0, 3.4, 0, 1.3], [3.4, 0, 3.4, 0, 1.3], [0, 0, 12.4, 0, 1.3]], { hang: HALL_H });
+  if (VIP) put(MD + 'Chandelier_02.glb', [[0, 0, 11, 0, 1.3]], { hang: HALL_H }); else lustres([[-3.5, 3.4, 0.8, 0.45], [3.5, 3.4, 0.8, 0.45], [0, 12.6, 1.5, 0]]);
 
   const W = { angle: 0, from: 0, to: 0, t: 0, dur: 0, done: null, lastSlice: 0, blink: 0, ph: -1 };
   function spinWheelTo(index, done, dur = 6.5) {
@@ -1153,7 +1232,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
       return;
     }
     const cab = machineMats[(i + Math.floor(i / 6)) % machineMats.length];
-    cabs.push([x, 0, z, ry]); cabTints.push(cab.color.clone().multiplyScalar(1.7));
+    cabs.push([x, 0, z, ry]); cabTints.push(VIP ? cab.color.clone().multiplyScalar(1.7) : new THREE.Color(['#c8b080', '#5a1018'][Math.floor(i / 2) % 2]));
     const scr = document.createElement('canvas'); scr.width = RC * 5; scr.height = RC * 3;
     const tex = new THREE.CanvasTexture(scr); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     add(new THREE.PlaneGeometry(0.75, 0.45), screenMat(tex), 0, 1.6, 0.155, g);
@@ -1169,7 +1248,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     if (!GUESTS.includes(i)) spot({ id, kind: 'slots', machine: VIP ? 'prestige' : 'fruits', title: i === 0 ? 'Machines à sous' : `Machine n° ${i + 1}`, x, z, reach: 1.8, stand: { ...front(1.35), yaw: ry }, ready: true, tp: i === 0 });
   });
   piece('borne', cabs, { tints: cabTints }); piece('borne_detail', cabs, { max: 11 }); // boutons, lecteur de billets : seulement de près
-  put(MD + 'bar_chair_round_01.glb', stools);
+  seats(stools);
   // au cœur de chaque carrousel : une colonne laquée jusqu'au plafond suspendu et, au-dessus des bornes, un bandeau lumineux rond
   const bandTex = canvasTex(2048, 128, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a0d12'); gr.addColorStop(0.5, '#14060a'); gr.addColorStop(1, '#2a0d12'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -1268,12 +1347,12 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
       const party = now < m.party, busy = m.mine.busy, flash = now < m.flash;
       m.led.map.offset.x -= dt * (party ? 3.2 : busy ? 1.4 : 0.25);
       if (party) m.led.color.setHSL((now / 900) % 1, 1, 0.55);
-      else { const k = flash ? 1.0 : busy ? 0.85 : 0.62 + 0.14 * Math.sin(now / 900 + m.x); m.led.color.setRGB(0.14 * k, k, 0.32 * k); }
+      else { const k = flash ? 1.0 : busy ? 0.85 : 0.62 + 0.14 * Math.sin(now / 900 + m.x); if (VIP) m.led.color.setRGB(0.14 * k, k, 0.32 * k); else m.led.color.setRGB(k, 0.66 * k, 0.24 * k); }
       m.glow.material.color.copy(m.led.color); m.glow.material.opacity = party ? 0.6 : busy ? 0.45 : 0.34;
       const blink = Math.floor(now / (party ? 110 : busy ? 260 : 700)) % 2;
       m.bulbs[0].visible = !!blink; m.bulbs[1].visible = !blink;
       const pulse = busy ? 0.45 : 0.65 + 0.35 * Math.abs(Math.sin(now / 500));
-      m.spinBtn.material.color.setRGB(0.16 * pulse, pulse, 0.36 * pulse);
+      if (VIP) m.spinBtn.material.color.setRGB(0.16 * pulse, pulse, 0.36 * pulse); else m.spinBtn.material.color.setRGB(pulse, 0.7 * pulse, 0.28 * pulse);
       m.btnMats.forEach((b, k) => { if (party) b.color.setHSL(((now / 300) + k / 4) % 1, 1, 0.55); else b.color.set(b.userData.base); });
     }
     stepCoins(dt);
@@ -1324,7 +1403,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     hoop(2.5, 0.035, M.gold, 3.57); hoop(2.5, 0.035, M.gold, 3.13); hoop(2.42, 0.02, M.neonGold, 3.12);
     for (const [x, z] of around(BAR.x, BAR.z, 2.45, 8)) add(new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6), M.gold, x, 4.05, z);
     round(BAR.x, BAR.z, 2.9);
-    put(MD + 'bar_chair_round_01.glb', around(BAR.x, BAR.z, 3.3, 11, 0.15).map(([x, z]) => [x, 0, z, 0, 0.9]));
+    seats(around(BAR.x, BAR.z, 3.3, 11, 0.15).map(([x, z]) => [x, 0, z, 0, 0.9]));
     put(HOTEL + 'CashRegister_01.glb', [[BAR.x + 1.6, 1.16, BAR.z + 1.75, 0.75 + Math.PI]]);
     spot({ id: 'bar', kind: 'bar', title: 'Bar', x: BAR.x, z: BAR.z, reach: 5, stand: { x: BAR.x + 4.1, z: BAR.z + 0.4, yaw: Math.PI / 2 }, ready: true });
   }
@@ -1345,7 +1424,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     add(candleGeo, M.gold, x, 0.835, z); const fl = add(flameGeo, basic('#ffc27a'), x, 0.875, z); // photophore
   }
   put(MALL + 'round_wooden_table_01.glb', tables);
-  put(MD + 'dining_chair_02.glb', chairs);
+  if (VIP) put(MD + 'dining_chair_02.glb', chairs); else piece('chaise', chairs);
 
   // =============================================================== Cabaret Le Velours (view/cabaret.js ; danseuses dans view/danse.js)
   const cabaret = VIP ? createDefile({ scene, W: RUN_WAY, M, std, basic, box, rbox, photo, canvasTex, put, round, solid, spot, add, place, SERIF, CHAIR: MD + 'dining_chair_02.glb', wall: V }) : createCabaret({ scene, STAGE, stAt, M, std, photo, wood, weave, canvasTex, put, round, spot, add, SERIF, HALL_H: 4.95, ARMCHAIR: HOTEL + 'ArmChair_01.glb' });
@@ -1396,7 +1475,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     return t;
   }
   const cardsPaint = (g, Wd, Hd) => {
-    const gr = g.createRadialGradient(Wd / 2, Hd / 2, 20, Wd / 2, Hd / 2, Wd * 0.7); gr.addColorStop(0, '#3a1030'); gr.addColorStop(1, '#0d0410');
+    const gr = g.createRadialGradient(Wd / 2, Hd / 2, 20, Wd / 2, Hd / 2, Wd * 0.7); gr.addColorStop(0, VIP ? '#3a1030' : '#17493a'); gr.addColorStop(1, VIP ? '#0d0410' : '#071610');
     g.fillStyle = gr; g.fillRect(0, 0, Wd, Hd);
     [['A', '♠', '#111'], ['K', '♥', '#c0142e'], ['Q', '♦', '#c0142e'], ['J', '♣', '#111']].forEach(([v, s, col], i) => {
       g.save(); g.translate(Wd * 0.2 + i * 70, Hd * 0.52); g.rotate((i - 1.5) * 0.18);
@@ -1638,7 +1717,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     const [x, z] = T.at(...(T === FULL ? [-0.2, 0.8] : [-0.55, 0])); place(sign(T === FULL ? 'TABLE COMPLÈTE' : 'TABLE FERMÉE', null, '', 0.5, 0.13), x, 1.02, z, T.ry - Math.PI / 2); // pancarte posée sur le tapis
   }
   piece('table_demi', halves); piece('table_ovale', ovals); piece('sabot', shoes, { max: 14 });
-  put(MD + 'dining_chair_02.glb', [...BJ.chairs, ...HE.chairs, ...chairsAt]);
+  { const all = [...BJ.chairs, ...HE.chairs, ...chairsAt]; if (VIP) put(MD + 'dining_chair_02.glb', all); else piece('chaise', all); }
   // le pupitre du chef de table, au centre
   piece('pupitre', [[PIT.x, 0, PIT.z]]);
   round(PIT.x, PIT.z, 0.75);
@@ -1843,7 +1922,8 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   solid(KX, -17.5, 1.6, 1.3);
   spot({ id: ID + 'cases', kind: 'cases', title: 'Caisses', x: KX, z: -17.5, reach: 3, stand: { x: KX, z: -15, yaw: 0 }, pose: { x: KX, y: 1.65, z: -15.4, yaw: 0, pitch: 0.02 }, ready: true });
   put(HOTEL + 'ArmChair_01.glb', VIP ? [[7.4, 0, -18, 0.3], [9.4, 0, -18, -0.3]] : [[-4.5, 0, -16.5, Math.PI / 6], [-6.5, 0, -16.5, -Math.PI / 6]]);
-  put(HOTEL + 'potted_plant_02.glb', (VIP ? [2, 4, 6, 9, 11, 13, 15] : [2, 4, 8, 10, 12, 14, 16]).map((i) => { const [x, z] = OUTLINE[i], d = Math.hypot(x, z + 2); return [x - x / d * 1.05, 0, z - (z + 2) / d * 1.05]; }));
+  put(HOTEL + 'potted_plant_02.glb', (VIP ? [2, 4, 6, 9, 11, 13, 15] : [2, 8, 12, 16]).map((i) => { const [x, z] = OUTLINE[i], d = Math.hypot(x, z + 2); return [x - x / d * 1.05, 0, z - (z + 2) / d * 1.05]; }));
+  if (!VIP) piece('bouquet', [4, 10, 14].map((i) => { const [x, z] = OUTLINE[i], d = Math.hypot(x, z + 2); return [x - x / d * 1.05, 0, z - (z + 2) / d * 1.05]; }));
 
   function setBoard(rows, sortLabel) {
     const g = boardCanvas.getContext('2d'), Wd = 1024, Hd = 480;
@@ -1903,7 +1983,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   {
     const who = (id, code, clips, x, z, ry, o = {}) => pending.push(gens.add({ id: VIP ? null : id, code, clips, x, z, ry, ...o }));
     const look = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
-    const NAVY = [1.6, 2.4, 5], GREY = [5, 5, 5.4], BROWN = [5, 3.4, 2.2], WINE = [2.6, 0.85, 1];
+    const NAVY = [1.6, 2.4, 5], GREY = [5, 5, 5.4], BROWN = VIP ? [5, 3.4, 2.2] : [2.4, 1.1, 1.5], WINE = [2.6, 0.85, 1];
     const TALK = ['parle', 'ecoute'], IDLE = ['attend', 'patiente', 'regarde'], SEAT = ['assis', 'attable2'], TABLE = ['attable', 'attable2'];
     // croupiers derrière leur table, face aux joueurs
     const dealer = (id, code, T, u) => { const [x, z] = T.at(u, 0), [tx, tz] = T.at(-2, 0); who(id, code, ['attend', 'patiente'], x, z, look(x, z, tx, tz)); round(x, z, 0.25); };
@@ -1916,7 +1996,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     for (const [id, u, v, code, suit] of [['apolline', 2.1, 3.5, 'f016', NAVY], ['hubert', 0.9, 4.7, 'm005', GREY]]) { const [x, z] = rlAt(u, v), [tx, tz] = rlAt(0.3, 3.4); who(id, code, IDLE, x, z, look(x, z, tx, tz), { y: 0.25, suit }); }
     const bar = around(BAR.x, BAR.z, 3.3, 11, 0.15);
     for (const [id, k, code] of [['manon', 2, 'f022'], ['thierry', 3, 'm015'], ['lucien', 8, 'm008']]) { const [x, z] = bar[k]; who(id, code, SEAT, x, z, look(x, z, BAR.x, BAR.z), { y: STOOL * 0.9 - SEAT_H }); }
-    GUESTS.forEach((i, k) => { const m = screens.get(ID + 'slot' + i), d = 0.85; m.who = VIP ? null : ['ginette', 'patrick', 'solange', 'mehdi', 'oceane', 'robert', 'monique', 'didier', 'clara'][k]; who(m.who, ['f015', 'm016', 'f020', 'm015', 'f010', 'm020', 'f016', 'm008', 'f014'][k], TABLE, m.x + Math.sin(m.ry) * d, m.z + Math.cos(m.ry) * d, m.ry + Math.PI, { y: STOOL * 0.85 - SEAT_H, suit: [null, GREY, null, null, null, BROWN, null, GREY, NAVY][k] }); });
+    GUESTS.forEach((i, k) => { const m = screens.get(ID + 'slot' + i), d = 0.85; m.who = VIP ? null : ['ginette', 'patrick', 'solange', 'mehdi', 'oceane', 'robert', 'monique', 'jeanregis', 'clara'][k]; who(m.who, ['f015', 'm016', 'f020', 'm015', 'f010', 'm020', 'f016', 'm008', 'f014'][k], TABLE, m.x + Math.sin(m.ry) * d, m.z + Math.cos(m.ry) * d, m.ry + Math.PI, { y: STOOL * 0.85 - SEAT_H, suit: [null, GREY, null, null, null, BROWN, null, GREY, NAVY][k] }); });
     for (const [id, k, code] of [['helene', 5, 'f020'], ['fabrice', 7, 'm020']]) { const [x, , z, ry] = chairs[k]; who(id, code, k === 5 ? TABLE : SEAT, x, z, ry, { suit: k === 5 ? WINE : BROWN }); }
     for (const [id, k, code] of [['constance', 15, 'f016'], ['philippe', 16, 'm005']]) { const s = rSeats[k]; who(id, code, SEAT, s.x, s.z, s.yaw + Math.PI, { y: s.y, suit: code === 'm005' ? NAVY : null }); }
     if (VIP) {
@@ -1930,6 +2010,8 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     // Cabaret Le Velours : le trio de la revue, et deux spectateurs (le troisième fauteuil est celui du joueur)
     ['f015', 'f022', 'f020'].forEach((code, k) => { const [x, z] = stAt(...PLACES[k]); who(null, code, ['attend'], x, z, STAGE.ry, { y: STAGE.y, dance: true, i3: k - 1 }); });
     [[0, 'm008', NAVY], [3, 'm015', GREY]].forEach(([k, code, suit]) => { const [x, , z, ry] = cabaret.chairs[k]; who(null, code, SEAT, x, z, ry, { suit, focus: (v) => v.set(STAGE.x, STAGE.y + 1.45, STAGE.z) }); });
+    // deux vrais joueurs du salon, avec leur accord : Nicolas, qui chante ses morceaux, et Didier, qui ne rentre jamais
+    for (const [id, code, x, z, tx, tz] of [['nicolas', 'm030', -3.5, 13.3, -0.6, 15], ['didier', 'm031', 3.7, 12.9, 0.8, 15.2]]) { who(id, code, IDLE, x, z, look(x, z, tx, tz), { solo: true, greets: 4, free: true }); round(x, z, 0.28); }
     // l'hôtesse et la sécurité à l'entrée, deux copains devant la grande roue, une habituée devant le classement
     for (const [id, code, x, z, tx, tz, suit, greets] of [['ines', 'f015', 1.05, 19.4, 0, 24, WINE, 5.5], ['moussa', 'm016', -2.5, 17.2, 0, 22, [0.7, 0.7, 0.8], 3],
       ['nico', 'm015', 2.9, 6.1, 1.2, 2, null, 0], ['samir', 'm020', 3.75, 5.5, 1.2, 2, NAVY, 0], ['rose', 'f010', -1.7, -18, 0, -19.7, null, 2.6]]) { who(id, code, IDLE, x, z, look(x, z, tx, tz), { suit, greets, free: true }); round(x, z, 0.28); }
@@ -2034,7 +2116,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     if (grouped) crowd.update(camera);
     gens.step(dt, P, camera, beat);
     if (!lit) return;
-    if (bloomOn && !lowQ) composer.render(); else renderer.render(scene, camera);
+    if (bloomOn && !lowQ) composer.render(); else { if (salle) salle.off(); renderer.render(scene, camera); }
   }
   // assis, la barre de commandes couvre le bas de l'image (`inset`, en pixels) : si elle mord sur ce qu'il faut voir (les `low`
   // premiers dixièmes de l'image, sur `wide` fois sa hauteur), on élargit le champ et on remonte l'image, au lieu de cacher les cartes
@@ -2109,7 +2191,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
       if (o.geometry) o.geometry.dispose();
       for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); }
     });
-    envRT.dispose(); composer.dispose(); bake.dispose();
+    envRT.dispose(); composer.dispose(); if (salle) salle.dispose(); bake.dispose();
     renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
   }
 
@@ -2120,7 +2202,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     // où tombe à l'écran un point du tapis (u, v) d'une table, en pixels ; slotAt : la place d'une carte
     tableScreen, slotAt: (id, s) => { const k = VIP ? id.slice(1) : id; return TABLES[k].slot(s, tableState.get(k)); },
     machineIds: () => [...screens.keys()], seatIds: () => [...screens.keys(), ...[...seatSpots.keys()].map((k) => ID + k)],
-    bake, gens, scene, posed, get settled() { return settled; }, lamps: { down: DOWN, sconces, hung, clouds: CLOUDS }, // lu par tools/casino-lumiere.html
+    bake, gens, scene, posed, get settled() { return settled; }, lamps: { down: DOWN, sconces, art: artLamps, hung, clouds: CLOUDS }, // lu par tools/casino-lumiere.html
     info: renderer.info, setBloom: (on) => { bloomOn = !!on; },
     // qualité : 0 haute, 1 moyenne (sans halo), 2 basse (image moins fine), 3 encore moins (allègement automatique seulement)
     setQuality(q) { const pr = Math.min(devicePixelRatio || 1, [1.5, 1.25, 1, 0.75][q]); lowQ = q > 0; gens.setQuality(q); if (cabaret.setQuality) cabaret.setQuality(q); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); resize(); }, setRoulette, rouletteSpin, show: cabaret, get rouletteBusy() { return !!RLS.spin; },

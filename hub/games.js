@@ -18,7 +18,7 @@ window.HUB_GAMES = [
       { key: 'bots', label: 'Pilotes IA (Bots)', options: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], def: 3 },
       { key: 'level', label: 'Niveau des bots', options: [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'As du ciel (Difficile)']], def: 'normal' },
     ],
-    cover: 'dogfight/img/affiche.jpg',
+    cover: 'dogfight/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'drift',
@@ -31,7 +31,7 @@ window.HUB_GAMES = [
     minPlayers: 1, maxPlayers: 5,
     accent: '#ff4b2b',
     icon: '🏎️', score: 'Meilleurs points', // classement : émoji des dernières parties, libellé et unité du meilleur score
-    cover: 'drift/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'drift/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'david',
@@ -53,7 +53,7 @@ window.HUB_GAMES = [
       { key: 'doubleGo', label: 'Salaire doublé pile sur Départ', options: [[0, 'Non'], [1, 'Oui']], def: 0 },
       { key: 'auctions', label: 'Enchères', options: [[1, 'Oui'], [0, 'Non']], def: 1 },
     ],
-    cover: 'david/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'david/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'calcul',
@@ -85,7 +85,7 @@ window.HUB_GAMES = [
       { key: 'duel', label: 'Face-à-face final', options: [[1, 'Oui'], [0, 'Non']], def: 1, onlyMode: 'chartier' },
       { key: 'chsab', label: 'Sabotage', options: [[0, 'Non'], [1, 'Oui']], def: 0, onlyMode: 'chartier' },
     ],
-    cover: 'calcul/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'calcul/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'bastion',
@@ -113,7 +113,7 @@ window.HUB_GAMES = [
       { key: 'bots', label: 'Bots', options: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']], def: 1 },
       { key: 'level', label: 'Niveau des bots', options: [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'Difficile']], def: 'normal' },
     ],
-    cover: 'bastion/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'bastion/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'outbreak',
@@ -132,7 +132,7 @@ window.HUB_GAMES = [
       { key: 'startWeapon', label: 'Arme de départ', options: [['pistol', 'Pistolet'], ['shotgun', 'Fusil à pompe'], ['smg', 'Mitraillette']], def: 'pistol' },
       { key: 'sector', label: 'Secteur', options: [['random', 'Au hasard'], ['lab', 'Labo'], ['sewers', 'Égouts'], ['hospital', 'Hôpital'], ['metro', 'Métro'], ['nice', 'Rues de Nice']], def: 'random' },
     ],
-    cover: 'outbreak/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'outbreak/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'filrouge',
@@ -150,7 +150,7 @@ window.HUB_GAMES = [
       { key: 'strikes', label: 'Fautes permises', options: [[1, '1'], [3, '3'], [5, '5']], def: 3 },
       { key: 'sabotage', label: 'Sabotages en duel', group: 'Règles maison', options: [[1, 'Oui'], [0, 'Non']], def: 1 },
     ],
-    cover: 'filrouge/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'filrouge/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'kart',
@@ -163,7 +163,7 @@ window.HUB_GAMES = [
     minPlayers: 1, maxPlayers: 6,
     accent: '#5ff3ff',
     icon: '🏎️', score: 'Meilleurs points',
-    cover: 'kart/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'kart/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'convoy',
@@ -179,7 +179,7 @@ window.HUB_GAMES = [
       { key: 'mode', label: 'Mode', options: [['expedition', 'Expédition'], ['endless', 'Sans fin']], def: 'expedition' },
       { key: 'difficulty', label: 'Difficulté', options: [['facile', 'Facile'], ['normal', 'Normale'], ['blizzard', 'Blizzard']], def: 'normal' },
     ],
-    cover: 'convoy/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'convoy/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'fief',
@@ -196,7 +196,7 @@ window.HUB_GAMES = [
       { key: 'diff', label: 'Difficulté', options: [['paisible', 'Paisible'], ['normale', 'Normale'], ['peste', 'Peste noire']], def: 'normale' },
       { key: 'bots', label: 'Équipiers IA', options: [[0, 'Aucun'], [1, '1 chevalier'], [2, '2 chevaliers']], def: 1 },
     ],
-    cover: 'fief/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'fief/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'golf',
@@ -210,7 +210,7 @@ window.HUB_GAMES = [
     icon: '⛳', score: 'Meilleur Stableford',
     // parcours, équipes, bots, vent et moment se choisissent sur l'écran d'accueil du jeu (golf/view/home.js)
     bots: true,
-    cover: 'golf/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'golf/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'pokemon',
@@ -230,7 +230,7 @@ window.HUB_GAMES = [
       { key: 'bots', label: 'Places libres', options: [[1, 'Remplies par des bots'], [0, 'Qualifié d\'office']], def: 1 },
       { key: 'level', label: 'Niveau des bots', options: [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'Difficile']], def: 'normal' },
     ],
-    cover: 'pokemon/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'pokemon/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'odyssee',
@@ -242,7 +242,7 @@ window.HUB_GAMES = [
     minPlayers: 1, maxPlayers: 6,
     big: true, // « Gros jeux » : un jeu beaucoup plus complet, rangé à part à l'accueil et dans le salon
     accent: '#5a88c8',
-    cover: 'odyssee/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'odyssee/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'minigolf',
@@ -254,7 +254,7 @@ window.HUB_GAMES = [
     minPlayers: 1, maxPlayers: 6,
     accent: '#2e8b57',
     icon: '🕳️',
-    cover: 'minigolf/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'minigolf/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'royale',
@@ -274,7 +274,7 @@ window.HUB_GAMES = [
       { key: 'level', label: 'Niveau des bots', options: [['auto', 'Auto (selon vos parties)'], ['facile', 'Facile'], ['normal', 'Moyen'], ['difficile', 'Difficile']], def: 'auto' },
       { key: 'time', label: 'Moment', options: [['jour', 'Jour'], ['crepuscule', 'Crépuscule'], ['soir', 'Soir']], def: 'jour' },
     ],
-    cover: 'royale/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'royale/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'mollo',
@@ -293,7 +293,7 @@ window.HUB_GAMES = [
       { key: 'hazards', label: 'Pièges du décor', group: 'Règles maison', options: [[1, 'Oui'], [0, 'Non']], def: 1 },
       { key: 'items', label: 'Objets', group: 'Règles maison', options: [[1, 'Oui'], [0, 'Non']], def: 1 },
     ],
-    cover: 'mollo/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'mollo/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'sitenoir',
@@ -311,7 +311,7 @@ window.HUB_GAMES = [
       { key: 'level', label: 'Niveau des bots', options: [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'Difficile']], def: 'normal' },
       { key: 'duree', label: 'Durée', options: [[10, '10 min'], [15, '15 min'], [20, '20 min']], def: 15 },
     ],
-    cover: 'sitenoir/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'sitenoir/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'mystery',
@@ -329,7 +329,7 @@ window.HUB_GAMES = [
       { key: 'level', label: 'Niveau des bots', options: [['facile', 'Facile'], ['normal', 'Moyen'], ['expert', 'Difficile']], def: 'normal' },
       { key: 'time', label: 'Durée d\'une manche', options: [[120, '2 min'], [180, '3 min'], [240, '4 min']], def: 180 },
     ],
-    cover: 'mystery/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'mystery/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'backrooms',
@@ -352,7 +352,7 @@ window.HUB_GAMES = [
       { key: 'start', label: '⭐ Niveau de départ', vip: true, options: [[0, 'Level 0'], [1, 'Level 1'], [37, 'Level 37 · Poolrooms'], [2, 'Level 2 · Tuyauteries'], [5, 'Level 5 · Terror Hotel'], [7, 'Level 7 · Thalassophobia'], [17, 'Level 17 · Mall']], def: 0 },
       { key: 'map', label: 'Carte', options: [['random', 'Au hasard'], ['daily', '🗓️ Carte du jour (la même pour tous)']], def: 'random' },
     ],
-    cover: 'backrooms/img/affiche.jpg?v=3', // affiche 960 × 540 : le Level 0 du jeu, grand titre et bandeau caméscope
+    cover: 'backrooms/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'casino',
@@ -362,10 +362,11 @@ window.HUB_GAMES = [
     desc: 'Entre dans un grand casino en 3D avec tes 5 € fictifs du jour : machines à sous, roulette sur grand écran avec tout le salon, blackjack, Casino Hold\'em, caisses à ouvrir, grande roue gratuite toutes les 3 h, et un classement du gain net entre potes.',
     url: 'casino/',
     minPlayers: 1, maxPlayers: 6,
+    big: true, // « Gros jeux » : un jeu beaucoup plus complet, rangé à part à l'accueil et dans le salon
     accent: '#ffd34d',
     icon: '🎰',
     settings: [],
-    cover: 'casino/img/affiche.jpg', // affiche 960 × 540 : la salle du jeu, grand titre et bandeau
+    cover: 'casino/img/affiche.jpg?v=2', // affiche 960 × 540 : cartes et jetons devant la salle du jeu (tools/casino-affiche.py)
   },
   {
     id: 'synapse',
@@ -376,7 +377,7 @@ window.HUB_GAMES = [
     url: 'synapse/',
     minPlayers: 1, maxPlayers: 6, // chacun joue de son côté ; les résultats restent dans le navigateur (pas de classement)
     accent: '#38bdf8',
-    cover: 'synapse/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'synapse/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'cordon',
@@ -393,7 +394,7 @@ window.HUB_GAMES = [
       { key: 'level', label: 'Difficulté', options: [['facile', 'Facile'], ['normal', 'Normale'], ['expert', 'Difficile']], def: 'normal' },
       { key: 'bots', label: 'Chefs IA (Bots)', options: [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']], def: 1 },
     ],
-    cover: 'cordon/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'cordon/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'crue',
@@ -409,7 +410,7 @@ window.HUB_GAMES = [
       { key: 'mode', label: 'Mode', options: [['campagne', 'Campagne (coop)'], ['infini', 'Sans fin (coop)'], ['duel', 'Duel : attaque contre défense']], def: 'campagne' },
       { key: 'diff', label: 'Difficulté', options: [['facile', 'Facile'], ['normal', 'Normale'], ['difficile', 'Difficile']], def: 'normal' },
     ],
-    cover: 'crue/img/affiche.jpg', // affiche 960 × 540 : vraie image du jeu, grand titre et bandeau
+    cover: 'crue/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
 ];
 

@@ -4,6 +4,7 @@
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
 import { dance, dress, stageLit, SEQUIN } from './danse.js';
 import { prepare, restore, live } from './vie.js';
+import { coiffe } from './tetes.js';
 import { clone } from '../../shared/vendor/three/SkeletonUtils.js';
 
 const DIR = 'models/gens/', NEAR = [7, 5.5, 3.5, 2.5], HALF = 13, STILL = 24, LIFE = 14, SHOW = [4, 3, 2, 1]; // LIFE : regard et respiration, au-delà ça ne se voit plus
@@ -313,13 +314,15 @@ if (vMapUv.x < 0.406) {
   })() });
 
   // p : { code, clips, x, y, z, ry, suit, path, at, body } ; dance, i3 : danseuse de la revue et sa place (danse.js)
+  // solo : il a son propre fichier (un vrai joueur, tools/casino-joueurs.py) et partage les animations des autres ; <code>_coiffe : cheveux et lunettes (tetes.js)
   // id : son nom dans voix/textes.json ; greets : distance à laquelle il salue ; free : il se tourne vers celui qui lui parle
   async function add(p) {
-    const kind = p.code[0], own = kind === 'd' ? p.code : kind; if (!files[own]) files[own] = loadModel(DIR + p.code + '.glb');
-    const src = await files[own], moves = kind === 'd' ? await files.f : src; if (!src || !moves) return;
+    const kind = p.code[0], own = kind === 'd' || p.solo ? p.code : kind; if (!files[own]) files[own] = loadModel(DIR + p.code + '.glb');
+    const src = await files[own], moves = kind === 'd' ? await files.f : p.solo ? await files[kind] : src; if (!src || !moves) return;
     const root = clone(src), kill = [];
     root.traverse((o) => {
       if (!o.isMesh) return;
+      if (o.name.startsWith(p.code + '_coiffe')) { o.material = coiffe(o.material.name); o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.45); return; }
       if (o.name !== p.code && o.name !== p.code + '_loin') { kill.push(o); return; }
       o.material = skin(p.code, p.suit, p.dance, p.gown, p.couture, o.skeleton && o.skeleton.bones);
       p[o.name === p.code ? 'near' : 'far'] = o;

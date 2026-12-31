@@ -93,9 +93,11 @@ def light(samples, only):
         lamp('SPOT', (x, y - 0.03, z), 330 * (k[0] if k else 1), 0.09, WARM, spot_size=1.65, spot_blend=1.0)
     for x, y, z, ry in S['sconces']:
         for dy in (0.24, -0.24):  # l'abat-jour laisse passer la lumière en haut et en bas
-            lamp('POINT', (x + math.sin(ry) * 0.3, y + dy, z + math.cos(ry) * 0.3), 20, 0.08, (1, 0.68, 0.4))
-    for x, y, z in S['hung']:
-        lamp('POINT', (x, y - 0.12, z), 60, 0.25, WARM)
+            lamp('POINT', (x + math.sin(ry) * 0.3, y + dy, z + math.cos(ry) * 0.3), 20 if VIP else 8, 0.08, (1, 0.68, 0.4))
+    for x, y, z in S.get('art', []):  # lampes à tableau
+        lamp('POINT', (x, y, z), 7, 0.1, (1, 0.8, 0.58))
+    for x, y, z, *k in S['hung']:
+        lamp('POINT', (x, y - 0.12, z), 60 * (k[0] if k else 1), 0.25, WARM)
     # surfaces à éclairer : des plans juste devant les vraies, invisibles aux rayons
     def denoise(a):
         # débruiteur d'Intel (Open Image Denoise), par le compositeur

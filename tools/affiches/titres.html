@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Titres des affiches</title><link rel="stylesheet" href="../../shared/fonts/fonts.css">
+<style>body{margin:0;background:#000}#a{position:relative;width:960px;height:540px;overflow:hidden;background:center/cover}
+#a::before{content:'';position:absolute;inset:0;background:linear-gradient(#070912a0,#07091248 26%,#07091200 46%),radial-gradient(120% 110% at 50% 45%,#0000 62%,#00000070)}
+h1{position:absolute;left:0;right:0;top:26px;margin:0;text-align:center;white-space:nowrap;line-height:1;text-transform:uppercase;color:#fff;font-size:var(--s);filter:drop-shadow(0 3px 0 #0009) drop-shadow(0 8px 18px #000b)}
+p{position:absolute;left:0;right:0;margin:0;text-align:center;font:700 21px/1 Jost;letter-spacing:.26em;text-indent:.26em;text-transform:uppercase;color:#fff;text-shadow:0 1px 3px #000,0 2px 12px #000c}p i{display:inline-block;width:46px;height:3px;margin:0 16px 6px;border-radius:2px;background:var(--c)}#a img{position:absolute;right:18px;bottom:0;height:392px;filter:drop-shadow(0 0 2px #ffb52a) drop-shadow(0 0 16px #ff9a2ab0) drop-shadow(0 6px 14px #000a)}</style></head>
+<body><div id="a"><h1></h1><p></p></div>
+<script>
+// un titre par jeu : [premier mot, second mot, couleur du second, accroche, police (facultatif)]
+const T = {
+  dogfight: ['Dogfight', '3D', '#7db8ff', 'Bataille aérienne'], drift: ['Duo', 'Drift', '#ff7a4a', 'Course & bataille'], david: ['David', 'Simulator', '#ff5a4a', 'Édition Nice'],
+  calcul: ['Tête de', 'Calcul', '#ff6fb0', 'The Candidate'], bastion: ['Bastion', 'Clash', '#6fe39a', 'Stratégie en temps réel'], outbreak: ['Outbreak', '', '#ff5a72', 'Secteur zéro'],
+  filrouge: ['Fil', 'Rouge', '#ff4a4a', 'Désamorçage à deux'], kart: ['Cyber', 'Kart', '#5ff3ff', 'Grand Prix'], convoy: ['Convoy', 'Storm', '#9fd3ff', 'Survie dans le blizzard'],
+  fief: ['Fief', 'Maudit', '#ffa950', 'Survie médiévale en coop', '800 {}px Cinzel'], golf: ['Birdie', 'Party', '#8fe85a', 'Golf 3D entre potes'], pokemon: ['Poké', 'Duel', '#ffd42a', 'Aventure & tournoi 3v3'],
+  odyssee: ['Odyssée', '', '#a8ccff', 'Aventure façon DS'], minigolf: ['Mini-Golf', 'Party', '#5ff0e0', 'Parcours déjantés'], royale: ['Island', 'Rush', '#ffd84a', 'Battle royale sur une île'],
+  mollo: ['Mollo !', '', '#ffd23f', 'Le dernier debout gagne'], sitenoir: ['Site', 'Noir', '#ff4a3a', 'Horreur à plusieurs'], mystery: ['Mystère', 'Mystère', '#ff6a78', 'Un meurtrier parmi les invités', '800 {}px Cinzel'],
+  backrooms: ['The', 'Backrooms', '#ffe98a', 'Survie & horreur', '700 {}px "Chakra Petch"'], synapse: ['Synapse', '', '#6fd4ff', 'Réflexes & rythme'], cordon: ['CRS', 'vs Manifs', '#ffd23f', 'Baston burlesque, à 4'], crue: ['Crue', '', '#6fe8ff', "Tower defense contre l'eau"],
+};
+window.affiche = async (jeu, img) => {
+  const [a, b, c, sous, f = 'italic 900 {}px Poppins'] = T[jeu], A = document.getElementById('a'), h = A.querySelector('h1'), p = A.querySelector('p');
+  const im = new Image(); im.src = img; await im.decode(); A.style.backgroundImage = `url("${img}")`; A.style.setProperty('--c', c); h.innerHTML = '<span></span>'; const s = h.firstChild; s.append(a); if (b) { const e = document.createElement('span'); e.style.color = c; e.textContent = ' ' + b; s.append(e); } else s.style.color = '#fff';
+  let k = 104; do { h.style.font = f.replace('{}', k); h.style.lineHeight = 1; await document.fonts.load(f.replace('{}', k), a + b); k -= 2; } while (s.getBoundingClientRect().width > 850);
+  A.querySelector('img')?.remove(); if (jeu === 'calcul') { const t = new Image(); t.src = '../../calcul/img/tete.webp'; await t.decode(); A.append(t); }
+  p.innerHTML = '<i></i><span></span><i></i>'; p.children[1].textContent = sous; await document.fonts.load('700 21px Jost', sous); p.style.top = 26 + (k + 2) + 14 + 'px'; return true;
+};
+window.jeux = Object.keys(T);
+</script></body></html>

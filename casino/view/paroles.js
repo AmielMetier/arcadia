@@ -4,7 +4,7 @@ const TALK_R = 11, HEAR_R = 13, KEEP = 10; // conversations d'ambiance, portée 
 
 export function createParoles({ sfx, hud, gens, pos, opts }) {
   let gx = null, dial = [], cues = null, dead = false;
-  const files = new Map(), talking = new Map(), met = new Map(), bags = new Map(), deaf = new Set();
+  const files = new Map(), talking = new Map(), met = new Map(), bags = new Map(), deaf = new Set(), songs = new Map(), sang = new Set();
   let nextAmb = performance.now() + 9000, dialog = null, lastD = -1;
   Promise.all(['textes', 'reperes'].map((f) => fetch(`voix/${f}.json`).then((r) => { if (!r.ok) throw new Error(f); return r.json(); })))
     .then(([t, r]) => {
@@ -26,7 +26,7 @@ export function createParoles({ sfx, hud, gens, pos, opts }) {
   }
 
   // id dit une phrase (la clé, ou une au hasard parmi plusieurs). mine : elle s'adresse au joueur (sous-titre toujours, coupe ce qui se dit)
-  async function say(id, keys, { mine = true, text: line = null } = {}) {
+  async function say(id, keys, { mine = true, text: line = null, song = null } = {}) {
     if (!gx || !gx[id] || dead) return false;
     const key = Array.isArray(keys) ? rand(keys) : keys, text = line || gx[id].l[key], p = at(id);
     if (!text || !p) return false;
@@ -34,11 +34,11 @@ export function createParoles({ sfx, hud, gens, pos, opts }) {
     if (!mine && (dist(p) > HEAR_R || talking.size > 1)) return false;
     if (mine && dialog) { dialog = null; for (const [k, o] of talking) { talking.delete(k); o.clip && o.clip.stop(0.25); } }
     const me = { mine, clip: null }; talking.set(id, me);
-    const cue = cues && cues[id] && cues[id][key];
-    const buf = cue && opts.voice && sfx.ready ? await voice(id) : null;
+    const cue = song ? [0, song.sec] : cues && cues[id] && cues[id][key];
+    const buf = cue && opts.voice && sfx.ready ? await voice(song ? song.f : id) : null;
     if (talking.get(id) !== me || dead) return false;
     const sec = cue ? cue[1] : 1 + text.length * 0.06;
-    if (opts.subs && (mine || dist(p) < 6)) hud.says(gx[id].nom, text, sec);
+    if (opts.subs && (mine || dist(p) < 6)) hud.says(gx[id].nom, text, song ? 6 : sec);
     p.talk = performance.now() + sec * 1000; p.eyes = mine ? p.talk + 2500 : 0;
     if (mine) sfx.lower(true);
     await new Promise((ok) => {
@@ -52,11 +52,21 @@ export function createParoles({ sfx, hud, gens, pos, opts }) {
     return true;
   }
 
+  // qui sait chanter (`chansons` de textes.json) alterne : une chanson, une phrase ; lui parler pendant qu'il chante l'interrompt
+  function sing(id) {
+    const l = gx[id].chansons, k = (songs.get(id) ?? -1) + 1, song = l[k % l.length]; songs.set(id, k);
+    return say(id, 'chante', { song, text: `♪ ${song.titre} ♪` });
+  }
+
   // on aborde quelqu'un : bonjour la première fois, puis ses phrases l'une après l'autre, dans un ordre tiré au sort
   function talkTo(id) {
     if (!gx || !gx[id]) return;
     const l = gx[id].l, first = !met.has(id);
     met.set(id, performance.now());
+    if (gx[id].chansons) {
+      if (first) { say(id, 'bonjour').then((ok) => { if (ok && !talking.has(id)) { sang.add(id); sing(id); } }); return; }
+      if (!sang.delete(id)) { sang.add(id); sing(id); return; }
+    }
     if (first) { say(id, l.bonjour2 ? ['bonjour', 'bonjour2'] : 'bonjour'); return; }
     let bag = bags.get(id);
     if (!bag || !bag.length) { bag = Object.keys(l).filter((k) => /^\d$/.test(k)).sort(() => Math.random() - 0.5); bags.set(id, bag); }

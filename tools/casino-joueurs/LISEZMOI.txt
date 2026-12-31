@@ -1,0 +1,4 @@
+Les deux vrais joueurs présents dans la salle (m030 et m031), modelés d'après leur photo, avec leur accord pour ce jeu seulement.
+Les photos ne sont PAS dans le dépôt et ne doivent pas y entrer. Un « atelier » est un dossier de travail hors du dépôt.
+Dans l'ordre : 1-base.py, forme.py, peau.py, coiffe.py (mode d'emploi en tête de chacun).
+Le jeu lit ensuite m03x.glb (corps, version de loin et <code>_coiffe) et les images m03x*.webp ; matières des cheveux et des lunettes : casino/view/tetes.js.

@@ -1,5 +1,23 @@
 # Journal des versions — Arcadia
 
+## 5.199 — 31 décembre 2026
+- **Arcadia Casino** — la grande salle devient un palace : murs de soie verte et boiseries ivoire, moulures dorées, plafonds clairs, lustres de cristal, bouquets de roses, machines laquées ivoire ou bordeaux.
+  - Nouveaux meubles : chaises à médaillon, tables aux pieds cannelés, bar à rosaces dorées, tabourets de velours, frontons sur les machines
+  - Le marbre et le parquet reflètent la salle, les gens et les machines
+  - Bords nets, ombres sous les pieds et les meubles, couleurs plus profondes et moins orangées
+  - Aux murs, douze tableaux de maîtres dans des cadres dorés, de Van Gogh à Vermeer ; à l'entrée, des tentures de velours rouge
+  - Nouvelle lumière : les lustres éclairent vraiment la salle, avec des ombres et des reflets refaits
+- **Arcadia Casino** — toutes les voix sont refaites : des hommes pour les hommes, des femmes pour les femmes, de l'âge du personnage, avec l'accent de France.
+- **Arcadia Casino** — les conversations ont du mordant : humour noir et sous-entendus grivois à toutes les tables. Méfie-toi de Lord Jean-Régis de Bordemer, un dragueur très lourd et très malchanceux.
+- **Arcadia Casino** — deux nouvelles têtes près de l'entrée, celles de vrais joueurs du salon.
+  - Leur visage est modelé d'après eux, jusqu'aux boucles et aux lunettes de Nicolas
+  - Nicolas te chante ses propres morceaux quand tu lui parles ; reparle-lui pour l'interrompre
+  - Didier fait juste un tour et il rentre, depuis l'ouverture
+- **Arcadia Casino** — nouvel habillage des boutons et des fenêtres : vert bouteille, ivoire et or, plus net et plus calme.
+- **Accueil** — toutes les affiches des jeux sont refaites en 3D : une vraie scène par jeu, avec ses personnages, ses décors et des titres plus nets.
+  - Le héros d'Odyssée et les Pokémon y deviennent des figurines en petits cubes
+- **Accueil** — Arcadia Casino rejoint Odyssée et The Backrooms dans « Les grands jeux ».
+
 ## 5.198 — 31 décembre 2026
 - **Arcadia Casino** — au blackjack et au Hold'em, les cartes ne restent plus coincées dans le sabot quand tu joues depuis un salon, et le bruit de jetons en rafale a disparu.
 - **Arcadia Casino** — on voit de nouveau les rouleaux des machines à sous défiler. Ils filent plus vite, avec un flou de vitesse, puis freinent et se calent avec un petit rebond.
