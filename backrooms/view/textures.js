@@ -913,7 +913,14 @@ export function createBackroomsTextures(level = 0) {
   const [lampCanvas, pctx] = hd(128, 64);
   pctx.fillStyle = '#3a3a36';
   pctx.fillRect(0, 0, 128, 64);
-  pctx.fillStyle = '#ffffff';
+  // les deux tubes se devinent derrière le plastique : deux bandes vives, un creux entre elles, des bords et des bouts plus ternes
+  const across = pctx.createLinearGradient(0, 5, 0, 59);
+  ['#a8a391', '#d6d1c0', '#ffffff', '#d6d1c0', '#b8b3a1', '#d6d1c0', '#ffffff', '#d6d1c0', '#a8a391'].forEach((c, i) => across.addColorStop(i / 8, c));
+  pctx.fillStyle = across;
+  pctx.fillRect(5, 5, 118, 54);
+  const along = pctx.createLinearGradient(5, 0, 123, 0);
+  for (const [at, a] of [[0, 0.45], [0.12, 0], [0.88, 0], [1, 0.45]]) along.addColorStop(at, `rgba(90, 82, 58, ${a})`);
+  pctx.fillStyle = along;
   pctx.fillRect(5, 5, 118, 54);
   pctx.fillStyle = 'rgba(160, 150, 120, 0.35)';
   for (let x = 5; x < 123; x += 3) pctx.fillRect(x, 5, 1, 54);

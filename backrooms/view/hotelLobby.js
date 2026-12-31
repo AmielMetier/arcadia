@@ -183,7 +183,7 @@ export function buildHotelLobby({ map, group, baked, CEIL: WALL_TOP }) {
   const marbleTex = tex(mc);
   const floorMat = baked(
     new THREE.MeshPhongMaterial({ map: marbleTex, bumpMap: tex(bc, false), bumpScale: 0.6, specularMap: tex(sc, false), specular: '#cfc6b4', shininess: 120 }),
-    { spec: 1.0, gloss: 240, mask: 0, hotel: 1, marble: 1 },
+    { spec: 1.0, gloss: 240, mask: 0, hotel: 1, marble: 1, rel: 'polish', mir: 1 },
   );
   Promise.all([loadImage('l5_marbre_blanc.jpg'), loadImage('l5_marbre_noir.jpg')]).then(([w, b]) => {
     drawMarbleTiles(mctx, 1024, w, b);

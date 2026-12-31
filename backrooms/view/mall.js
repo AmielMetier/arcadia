@@ -311,23 +311,23 @@ function makeMaterials(tx, baked) {
   const phong = (o) => new THREE.MeshPhongMaterial(o);
   // le sol poli : il reflète les lampes (spec), net comme une vitre sombre ; son poli vient de la matière scannée
   // (les joints et les rayures ne brillent pas)
-  const polish = (map, gloss) => baked(phong({ map, specularMap: gloss, specular: '#3a352c', shininess: 90 }), { spec: 0.95, gloss: 320, mask: 0 });
+  const polish = (map, gloss) => baked(phong({ map, specularMap: gloss, specular: '#3a352c', shininess: 90 }), { spec: 0.95, gloss: 320, mask: 0, rel: 'polish', mir: 1 });
   // l'enduit peint des murs : le grain de la photo, en relief (la lumière qui tombe du plafond l'accroche)
-  const paint = (map) => baked(lam({ map, bumpMap: tx.plasterRelief, bumpScale: 0.7 }), { bump: true, fade: [1.0, 3.0] });
+  const paint = (map) => baked(lam({ map, bumpMap: tx.plasterRelief, bumpScale: 0.7 }), { bump: true, fade: [1.0, 3.0], rel: 'paper' });
   // un rideau métallique à lames : chaque lame prend la lumière du haut
   const slats = (map, relief) => baked(phong({ map, bumpMap: relief, bumpScale: 3.2, specular: '#2c2c2c', shininess: 30 }), { spec: 0.3, gloss: 60, mask: 0, bump: true, fade: [1.3, 3.2] });
   // S : la taille réelle d'une répétition de la matière scannée, en mètres (la même densité partout)
   return {
     terrazzo: { m: polish(tx.terrazzo, tx.terrazzoGloss), S: 1.9 },
     checker: { m: polish(tx.checker, tx.checkerGloss), S: 3.0 },
-    carpetD: { m: baked(lam({ map: tx.carpetDark })), S: 1.5 },
-    carpetFun: { m: baked(lam({ map: tx.carpetArcade })), S: 2.6 },
-    carpetV: { m: baked(lam({ map: tx.carpetViolet })), S: 1.5 },
+    carpetD: { m: baked(lam({ map: tx.carpetDark }), { rel: 'carpet' }), S: 1.5 },
+    carpetFun: { m: baked(lam({ map: tx.carpetArcade }), { rel: 'carpet' }), S: 2.6 },
+    carpetV: { m: baked(lam({ map: tx.carpetViolet }), { rel: 'carpet' }), S: 1.5 },
     // l'annexe : un grès brun des années 70 (une aile plus ancienne)
     annexTile: { m: baked(phong({ map: tx.annexTile, bumpMap: tx.annexRelief, bumpScale: 1.2, specularMap: tx.annexGloss, specular: '#1c1a16', shininess: 30 }), { spec: 0.4, gloss: 80, mask: 0 }), S: 1.7 },
     lino: { m: baked(phong({ map: tx.lino, specularMap: tx.linoGloss, specular: '#1c1a16', shininess: 30 }), { spec: 0.4, gloss: 90, mask: 0 }), S: 2.0 },
     quarry: { m: baked(phong({ map: tx.quarry, bumpMap: tx.quarryRelief, bumpScale: 1.2, specularMap: tx.quarryGloss, specular: '#1c1a16', shininess: 30 }), { spec: 0.35, gloss: 70, mask: 0 }), S: 2.26 },
-    concrete: { m: baked(lam({ map: tx.concrete })), S: 2.0 },
+    concrete: { m: baked(lam({ map: tx.concrete }), { rel: 'concrete' }), S: 2.0 },
     // le sol stratifié des boutiques
     laminate: { m: baked(phong({ map: tx.laminate, specularMap: tx.laminateGloss, specular: '#241b12', shininess: 40 }), { spec: 0.35, gloss: 90, mask: 0 }), S: 1.7 },
     wood: { m: baked(phong({ map: tx.wood, specular: '#241b12', shininess: 40 }), { spec: 0.3, gloss: 70, mask: 0 }), S: 2.0 },
@@ -337,10 +337,10 @@ function makeMaterials(tx, baked) {
     paintGrey: { m: paint(tx.paintGrey), S: 2.0 },
     paintDark: { m: paint(tx.paintDark), S: 2.0 },
     paintChar: { m: paint(tx.paintChar), S: 2.0 },
-    block: { m: baked(lam({ map: tx.block, bumpMap: tx.blockRelief, bumpScale: 1.6 }), { bump: true, fade: [1.0, 3.0] }), S: 2.0 },
+    block: { m: baked(lam({ map: tx.block, bumpMap: tx.blockRelief, bumpScale: 1.6 }), { bump: true, fade: [1.0, 3.0], rel: 'block' }), S: 2.0 },
     // (le faux plafond : quatre dalles de 62,5 cm par répétition, calées sur la trame des luminaires)
-    ceilTiles: { m: baked(lam({ map: tx.ceilTiles })), S: 2.5 },
-    slab: { m: baked(lam({ map: tx.slab })), S: 2.0 },
+    ceilTiles: { m: baked(lam({ map: tx.ceilTiles }), { rel: 'tiles' }), S: 2.5 },
+    slab: { m: baked(lam({ map: tx.slab }), { rel: 'concrete' }), S: 2.0 },
     paper: { m: baked(lam({ map: tx.paper })), S: 2.5 },
     // la verrière la nuit : le ciel noir ne prend pas la lumière des lampes
     sky: { m: new THREE.MeshBasicMaterial({ map: tx.skyGlass, color: '#8f98a3' }), S: 3.0 },

@@ -1,7 +1,7 @@
 // The Backrooms : ce que chaque effet de l'image change vraiment à l'écran, scène par scène. Ouvre le vrai jeu dans un
 // Chrome invisible (piloté par son protocole, sans dépendance), se place, fige le monde, rend la même image avec et sans
 // chaque effet et compare les pixels relus dans la carte graphique. « témoin » : deux fois la même image (doit être nul).
-//   node tools/bench-backrooms-image.mjs [--scenes a,b] [--qualite high] [--images dossier] [--sans "nouveau rendu"] [--gpu]
+//   node tools/bench-backrooms-image.mjs [--scenes a,b] [--qualite high] [--images dossier] [--sans "nouveau rendu"] [--cout "effet,a+b"]
 // CHROME_PATH : un autre Chrome. --images écrit avant, après et la carte des écarts (PNG, taille réelle) de l'effet --sans.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,9 +18,11 @@ const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Conte
 const SCENES = {
   'level0': { level: 0, lamp: 0 },
   'level0-bas': { level: 0, floor: 1, lamp: 1 },
-  'tuyauteries': { level: 3, lamp: 0 },
-  'level1': { level: 1, lamp: 0 },
+  'level0-flaque': { level: 0, lamp: 0, wet: 1 },
+  'tuyauteries': { level: 3, lamp: 0, wet: 1 },
+  'level1': { level: 1, lamp: 0, wet: 1 },
   'level1-camescope': { level: 1, lamp: 1, cam: 1 },
+  'level1-nuit': { level: 1, lamp: 0, cam: 1, dark: 1 },
   'poolrooms': { level: 2, lamp: 0 },
   'ocean': { level: 6, lamp: 0 },
   'hotel': { level: 4, lamp: 0 },
@@ -39,23 +41,29 @@ const PLACE = `(async (o) => {
     for (let i = 0; i < 600 && !(B.scene && B.sim.level === o.level && (B.scene !== old || !o.level)); i++) await w(100);
     window.__started = true;
   }
-  await B.scene.compiled; await B.scene.ready; await w(2500);
-  const S = B.scene, sim = B.sim; // (relus maintenant : certains niveaux se construisent en deux fois)
+  // (certains niveaux se construisent en deux fois : on attend que la scène ne change plus)
+  for (let last = null, n = 0; n < 6; n = B.scene === last ? n + 1 : 0) { last = B.scene; await last.compiled; await last.ready; await w(400); }
+  const S = B.scene, sim = B.sim;
   B.setOpt('quality', o.quality); B.setOpt('motion', 0);
   const P = sim.player, fi = o.floor || 0, m = sim.fm(fi), C = 2.5;
   sim.step = () => {}; // le monde ne bouge plus : personne n'attaque pendant la mesure
+  if (sim.monster) { sim.monster.x = sim.monster.z = -60; } // (ni dans le champ)
   let best = null;
+  // les flaques et les pellicules d'eau : le jeu dit où (wetField)
+  const { wetField } = await import('/backrooms/view/scene.js');
+  const wet = (x, z, dx, dz) => { let k = 0; for (let d = 1.5; d < 7; d += 0.7) if (wetField(x + dx * d, z + dz * d) > (o.level ? 0.72 : 0.81)) k++; return m.sea || o.depth || o.level > 3 ? 0 : k; };
   const free = (x, z) => x > 0 && z > 0 && x < m.W * C && z < m.H * C && m.grid[Math.floor(z / C) * m.W + Math.floor(x / C)] === 1 && !(m.collide && m.collide(x, z, 0.4));
   if (o.view) best = o.view;
   else if (m.sea) {
-    // dehors, sur la terre ferme, une maison dans le champ et la mer derrière
-    const inside = (x, z) => m.houses.some((h) => h.rooms.some((r) => x > r[0] - 0.4 && z > r[1] - 0.4 && x < r[2] + 0.4 && z < r[3] + 0.4));
-    for (let z = 1; z < m.H * C; z += 0.7) for (let x = 1; x < m.W * C; x += 0.7) {
+    // dehors, au bord de l'eau : la mer ouverte sur toute la largeur de l'image, et des maisons au loin
+    const inside = (x, z) => m.houses.some((h) => h.rooms.some((r) => x > r[0] - 0.8 && z > r[1] - 0.8 && x < r[2] + 0.8 && z < r[3] + 0.8));
+    for (let z = 1; z < m.H * C; z += 1) for (let x = 1; x < m.W * C; x += 1) {
       if (m.inSea(x, z) || inside(x, z) || (m.collide && m.collide(x, z, 0.4))) continue;
-      for (const h of m.houses) {
-        const r = h.rooms[0], hx = (r[0] + r[2]) / 2, hz = (r[1] + r[3]) / 2, d = Math.hypot(hx - x, hz - z);
-        const s = -Math.abs(d - 13);
-        if (!best || s > best.s) best = { s, x, z, yaw: Math.atan2(-(hx - x), -(hz - z)) + 0.25, pitch: -0.08 };
+      for (let a = 0; a < 6.28; a += 0.26) {
+        let s = 0;
+        for (const k of [-0.6, -0.3, 0, 0.3, 0.6]) for (let d = 2; d < 26; d += 2) { const X = x - Math.sin(a + k) * d, Z = z - Math.cos(a + k) * d; if (inside(X, Z)) break; if (m.inSea(X, Z)) s++; }
+        for (const h of m.houses) { const r = h.rooms[0], hx = (r[0] + r[2]) / 2 - x, hz = (r[1] + r[3]) / 2 - z, d = Math.hypot(hx, hz); if (d > 26 && d < 80 && (-Math.sin(a) * hx - Math.cos(a) * hz) / d > 0.85) s += 4; }
+        if (!best || s > best.s) best = { s, x, z, yaw: a, pitch: -0.08 };
       }
     }
   }
@@ -64,9 +72,9 @@ const PLACE = `(async (o) => {
     for (let z = 2; z < m.H * C; z += 0.8) for (let x = 2; x < m.W * C; x += 0.8) {
       if (!free(x, z) || m.depthAt(x, z) > 0.02) continue;
       for (let a = 0; a < 6.28; a += 0.392) {
-        let wet = 0, n = 0;
-        for (let d = 0.6; d < 16; d += 0.6) { const X = x - Math.sin(a) * d, Z = z - Math.cos(a) * d; if (m.lightBlocked(x, z, X, Z) || !(X > 0 && Z > 0 && X < m.W * C && Z < m.H * C) || m.grid[Math.floor(Z / C) * m.W + Math.floor(X / C)] !== 1) break; n++; if (m.depthAt(X, Z) > 0.2) wet++; }
-        const s = Math.min(n, 22) + Math.min(wet, 12);
+        let near = 0, n = 0;
+        for (let d = 0.6; d < 16; d += 0.6) { const X = x - Math.sin(a) * d, Z = z - Math.cos(a) * d; if (m.lightBlocked(x, z, X, Z) || !(X > 0 && Z > 0 && X < m.W * C && Z < m.H * C) || m.grid[Math.floor(Z / C) * m.W + Math.floor(X / C)] !== 1) break; n++; if (d < 7 && m.depthAt(X, Z) > 0.2) near++; }
+        const s = Math.min(n, 22) + Math.min(near, 9) * 3;
         if (!best || s > best.s) best = { s, x, z, yaw: a, pitch: -0.2 };
       }
     }
@@ -80,22 +88,27 @@ const PLACE = `(async (o) => {
         while (n < 9 && free(x + dx * C * (n + 1), z + dz * C * (n + 1))) { n++; const l = m.lights.find((l) => Math.hypot(l.x - x - dx * C * n, l.z - z - dz * C * n) < 2 && l.state === 'on'); if (l) lit++; }
         const flick = m.lights.some((l) => l.state === 'flicker' && Math.hypot(l.x - x - dx * 6, l.z - z - dz * 6) < 12);
         const side = !free(x + dz * C, z + dx * C) || !free(x - dz * C, z - dx * C) ? 1 : 0;
-        const s = Math.min(n, 6) + Math.min(3, lit) * 2 + side * 2 - (flick ? 6 : 0) + (o.depth && m.depthAt ? (m.depthAt(x + dx * 5, z + dz * 5) > 0.2 ? 6 : 0) : 0);
+        const s = Math.min(n, 6) + Math.min(3, lit) * 2 + side * 2 - (flick ? 6 : 0) - (o.dark ? lit * 5 : 0) + (o.wet ? wet(x, z, dx, dz) * 1.5 : 0) + (o.depth && m.depthAt ? (m.depthAt(x + dx * 5, z + dz * 5) > 0.2 ? 6 : 0) : 0);
         if (!best || s > best.s) best = { s, x, z, yaw: Math.atan2(-dx, -dz) + 0.32, pitch: -0.16 };
       }
     }
   }
   P.floor = fi; P.x = best.x; P.z = best.z; P.yaw = best.yaw; P.pitch = best.pitch;
   P.flashlight = !!o.lamp;
-  if (o.cam) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', key: 'v' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV', key: 'v' })); }
-  await w(1300);
-  P.x = best.x; P.z = best.z; P.yaw = best.yaw; P.pitch = best.pitch; P.flashlight = !!o.lamp;
-  await w(300);
-  window.__cam = P.cam;
+  P.cam = !!o.cam; // (la touche V passe par le moteur, qui ne tourne plus)
+  await w(500);
   window.__raf = window.requestAnimationFrame;
-  window.requestAnimationFrame = () => 0;
+  window.requestAnimationFrame = () => 0; // la boucle du jeu s'arrête : c'est nous qui dessinons
+  await w(100);
+  P.x = best.x; P.z = best.z; P.yaw = best.yaw; P.pitch = best.pitch; P.flashlight = !!o.lamp;
+  // un pas de temps du jeu, à la demande (aussi pour --js)
+  let t = performance.now() / 1000;
+  window.__step = async (n) => { for (let i = 0; i < n; i++) { S.render(sim, (t += 1 / 30)); if (i % 4 === 3) await w(1); } };
+  await __step(o.cam ? 75 : 45);
+  if (o.cam && !(S.vhs.uniforms.uCam && S.vhs.uniforms.uCam.value > 0.9)) throw new Error('le caméscope ne s\\'est pas allumé');
   // la définition ne change qu'une fois par demi-seconde : on attend la pleine taille, sinon on compare deux tailles
   for (let i = 0; i < 6 && (i < 2 || S.vhs.lines !== S.vhs.maxLines); i++) { await w(550); S.vhs.render(S.scene, S.camera, 10, 0, 1); }
+  if (B.scene !== S || Math.hypot(S.camera.position.x - best.x, S.camera.position.z - best.z) > 1.5) throw new Error('caméra mal placée ' + JSON.stringify([B.scene !== S, B.sim !== sim, B.sim.player !== P, S.camera.position.toArray(), best.x, best.z, B.sim.player.x, B.sim.player.z, B.sim.level]));
   return { ...best, lines: S.vhs.lines };
 })`;
 
@@ -126,6 +139,7 @@ ws.addEventListener('message', (e) => {
   const m = JSON.parse(e.data);
   if (m.id) { pend.get(m.id)(m); pend.delete(m.id); }
   else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  else if (m.method === 'Log.entryAdded' && /webgl/i.test(m.params.entry.text)) errors.push(m.params.entry.text.slice(0, 500));
   else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value || a.description).join(' ').slice(0, 900));
 });
 const cmd = (method, params = {}) => new Promise((r) => { const n = ++id; pend.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
@@ -135,6 +149,8 @@ const run = async (js) => {
   return r.result.result.value;
 };
 await cmd('Runtime.enable');
+await cmd('Log.enable'); // (les erreurs WebGL n'arrivent que là)
+process.on('uncaughtException', (e) => { console.log(String(e.stack || e).slice(0, 600), '\nERREURS', [...new Set(errors)].slice(0, 6)); process.exit(1); });
 await cmd('Page.enable');
 await cmd('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 // le même hasard à chaque passage : même carte, mêmes néons
@@ -153,14 +169,17 @@ for (const name of list) {
   await cmd('Page.navigate', { url: `http://127.0.0.1:${PORT}/backrooms/?debug&nointro&seed=7` });
   await run('new Promise((r) => { const t = setInterval(() => { if (window.__br && __br.gfx && __br.scene && __br.sim) { clearInterval(t); r(1); } }, 100); })');
   const at = await run(`${PLACE}(${JSON.stringify(o)})`);
-  const r = (report[name] = { at: `${at.x.toFixed(1)},${at.z.toFixed(1)}, ${at.lines} lignes`, proof: await run('__br.gfx.proof()'), mats: await run('__br.gfx.materials()') });
+  const r = (report[name] = { at: `${at.x.toFixed(1)},${at.z.toFixed(1)}, ${at.lines} lignes`, proof: await run(`__br.gfx.proof(${arg('effets', '') ? JSON.stringify(arg('effets', '').split(',')) : ''})`), mats: await run('__br.gfx.materials()') });
   console.log(`\n== ${name} (${r.at}) · ${r.mats.materials} matières, ${r.mats.lit} cuites, ${r.mats.relief} avec relief, ${r.mats.spec} à reflets, ${r.mats.shadow} portent une ombre · ${JSON.stringify(r.mats.types)}`);
   for (const k in r.proof) console.log(`  ${k.padEnd(20)} écart moyen ${String(r.proof[k].mean).padStart(6)}/255 · ${String(r.proof[k].pct).padStart(5)} % des pixels · max ${r.proof[k].max}`);
-  if (arg('gpu', false)) console.log(`  carte graphique : ${(r.gpu = await run('__br.gfx.gpu()'))} ms`);
+  if (arg('cout', '')) for (const n of arg('cout', '').split(',')) { const c = await run(`__br.gfx.cost(${JSON.stringify(n)})`); console.log(`  ${n.padEnd(24)} avec ${c.avec} ms · sans ${c.sans} ms`); }
   if (js) console.log('  ' + JSON.stringify(await run(js)));
   if (images) {
     save(name, await run('__br.gfx.shot().toDataURL("image/png")'));
-    if (without) for (const k of ['before', 'after', 'heat']) save(`${name}-${k}`, await run(`__br.gfx.compare(${JSON.stringify(without)}).${k}.toDataURL("image/png")`));
+    if (without) {
+      await run(`window.__cmp = __br.gfx.compare(${JSON.stringify(without)}), 1`);
+      for (const k of ['before', 'after', 'heat']) save(`${name}-${k}`, await run(`__cmp.${k}.toDataURL("image/png")`));
+    }
     if (views) for (const v of String(views).split(',')) save(`${name}-vue${v}`, await run(`(__br.gfx.view(${+v}), __br.gfx.shot().toDataURL("image/png"))`));
   }
 }

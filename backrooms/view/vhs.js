@@ -38,7 +38,7 @@ const FX_DEFAULTS = {
   cctv: 0, // caméra de surveillance (Level 1, poste de garde) : noir et blanc verdâtre, contrasté, lignes qui défilent
 };
 // l'étalonnage par défaut (le toboggan, l'escalier) : jaune franc et un peu vert, comme dans les vidéos
-const GRADE = { sat: 1.08, contrast: 0, low: [1, 1, 0.86], high: [1, 1, 0.86] };
+const GRADE = { sat: 1.08, contrast: 0, shade: 0, low: [1, 1, 0.86], high: [1, 1, 0.86] };
 // les effets plein écran que l'option « flashs adoucis » ralentit
 const SLEW_KEYS = ['tracking', 'signalLoss', 'bars', 'splice'];
 
@@ -74,10 +74,12 @@ uniform float uBright;
 uniform float uCam;     // 0 : à l'œil nu, 1 : au caméscope
 uniform float uBox;     // largeur visible de l'image (4:3 au caméscope, 1 sinon)
 uniform float uNight;   // mode nuit du caméscope (0 à 1)
+uniform float uNightGain; // son gain (0 : l'ancien, qui écrasait les gris)
 uniform float uCctv;    // caméra de surveillance (0 à 1)
 uniform vec3 uMotion;   // flou de course (runblur.js) : glissement du regard (x, y), fuite vers les bords (z)
 uniform float uSat;     // étalonnage : saturation, contraste, teinte des ombres et des lumières (setGrade)
 uniform float uContrast;
+uniform float uShade;   // l'œil habitué au noir : relève la pénombre (setGrade)
 uniform vec3 uLow;
 uniform vec3 uHigh;
 uniform float uRaw;     // diagnostic (gfx.js) : l'image de la scène telle quelle
@@ -232,6 +234,9 @@ void main() {
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(lum), col, uSat);
   col = col * mix(uLow, uHigh, smoothstep(0.0, 0.6, lum)) + vec3(0.003, 0.003, 0.002);
+  // la pénombre, relevée d'un facteur qui s'éteint vite (rien au-dessus d'un quart de blanc) : le noir reste noir, mais on
+  // devine un mur ou un angle lampe éteinte
+  col *= 1.0 + uShade * exp(-dot(col, vec3(0.299, 0.587, 0.114)) * 12.0);
   if (uContrast > 0.0) {
     vec3 cc = clamp(col, 0.0, 1.0);
     col = mix(col, cc * cc * (3.0 - 2.0 * cc), uContrast * smoothstep(0.1, 0.4, lum)); // les noirs gardent leurs détails
@@ -316,7 +321,9 @@ void main() {
   // mode nuit : vert monochrome, gain poussé à fond
   if (uNight > 0.001) {
     float ln = dot(col, vec3(0.299, 0.587, 0.114));
-    vec3 ng = vec3(0.42, 1.0, 0.46) * pow(ln, 0.85) * 1.0 + vec3(0.0, 0.025, 0.0);
+    // le gain du capteur relève les gris sans toucher au noir : les volumes et les matières restent lisibles
+    ln = mix(pow(ln, 0.85), pow(1.0 - exp(-ln * 4.2), 1.3), uNightGain);
+    vec3 ng = vec3(0.42, 1.0, 0.46) * ln + vec3(0.0, 0.025, 0.0);
     col = mix(col, ng, uNight);
   }
   // caméra de surveillance : un noir et blanc un peu vert, contrasté, une barre plus claire qui remonte lentement
@@ -332,7 +339,7 @@ void main() {
   col *= 1.0 - sAmp + sAmp * sin(vUv.y * cyc * 6.2831853);
   // grain : à peine à l'œil nu ; fort au caméscope, et plus encore dans le noir et en mode nuit
   float gain = clamp((uExposure - 1.0) * 0.06, 0.0, 0.04);
-  col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * (0.006 + dg0 * 0.05 + cm * (0.03 + gain) + uNight * 0.09 + dg * 0.18);
+  col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * (0.006 + dg0 * 0.05 + cm * (0.03 + gain) + uNight * mix(0.09, 0.055, uNightGain) + dg * 0.18);
   col += band * dg * 0.05;
   // parasites blancs : seulement quand l'entité est là
   if (dg > 0.05 && hash(vec2(floor(vUv.x * 160.0), floor(vUv.y * 120.0) + floor(uTime * 20.0))) > 1.0 - dg * 0.004) col += soft > 0.5 ? 0.2 : 0.5;
@@ -434,10 +441,12 @@ export function createVhsFilter(renderer) {
       uCam: { value: 0 },
       uBox: { value: 1 },
       uNight: { value: 0 },
+      uNightGain: { value: 1 },
       uCctv: { value: 0 },
       uMotion: { value: new THREE.Vector3() },
       uSat: { value: GRADE.sat },
       uContrast: { value: GRADE.contrast },
+      uShade: { value: GRADE.shade },
       uLow: { value: new THREE.Vector3(...GRADE.low) },
       uHigh: { value: new THREE.Vector3(...GRADE.high) },
       uRaw: { value: 0 },
@@ -452,7 +461,9 @@ export function createVhsFilter(renderer) {
   // (lumière diffusée ajoutée, ce qu'elle cache assombri). La scène la fournit avec setFog
   let fogFn = null;
   let fogOn = true;
-  let raw = false; // diagnostic : ni brume, ni courbe d'image (gfx.js)
+  let airFn = null; // l'air de la pièce (setAir) : occlusion et poussière, sous la brume
+  let airOn = true;
+  let raw = false; // diagnostic : ni brume, ni courbe d'image (gfx.js) ; 'air' : avec l'occlusion quand même
   let fogRT = null;
   let fogRT2 = null;
   // flou de la brume (horizontal puis vertical) qui ne traverse pas les contours : un pixel ne prend que ses voisins
@@ -486,24 +497,26 @@ void main() {
     depthTest: false,
     depthWrite: false,
   });
+  // l'air posé sur la scène, dans une image à part : fondre dans la cible à 4 échantillons obligeait la carte graphique à
+  // la recharger et à la résoudre une seconde fois, ce qui coûtait presque autant que la scène
   const fogComp = new THREE.ShaderMaterial({
-    uniforms: { tFog: { value: null } },
+    uniforms: { tDiffuse: { value: target.texture }, tFog: { value: null } },
     vertexShader,
-    fragmentShader: `uniform sampler2D tFog;
+    fragmentShader: `uniform sampler2D tDiffuse;
+uniform sampler2D tFog;
 varying vec2 vUv;
 void main() {
-  gl_FragColor = texture2D(tFog, vUv);
+  vec4 f = texture2D(tFog, vUv);
+  gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb * (1.0 - f.a) + f.rgb, 1.0);
 }`,
     depthTest: false,
     depthWrite: false,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha: THREE.ZeroFactor,
-    blendDstAlpha: THREE.OneFactor,
   });
+  let comp = null; // (créée avec la profondeur, voir needDepth)
+  let lit = target.texture; // l'image de la scène que lisent le halo, la mesure de la lumière et la passe finale
   const fogSize = () => {
     if (!fogRT) return;
+    if (comp.width !== target.width || comp.height !== target.height) comp.setSize(target.width, target.height);
     // en pleine définition, la brume (douce) se calcule en demi-définition ; au-delà de 1100 lignes, au tiers (5.25)
     const k = target.height > 1100 ? 3 : target.height > 760 ? 2 : 1;
     const w = Math.max(1, Math.round(target.width / k));
@@ -512,6 +525,15 @@ void main() {
       fogRT.setSize(w, h);
       fogRT2.setSize(w, h);
     }
+  };
+  const needDepth = () => {
+    if (target.depthTexture) return;
+    target.depthTexture = new THREE.DepthTexture(target.width, target.height);
+    target.dispose(); // la cible se refait au prochain rendu, avec sa profondeur en texture
+    fogRT = half();
+    fogRT2 = half();
+    comp = half();
+    fogSize();
   };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
@@ -673,23 +695,29 @@ void main() {
     // brume cette image). La profondeur de la scène devient alors une texture (lue par la brume)
     setFog(fn) {
       fogFn = typeof fn === 'function' ? fn : null;
-      if (fogFn && !target.depthTexture) {
-        target.depthTexture = new THREE.DepthTexture(target.width, target.height);
-        target.dispose(); // la cible se refait au prochain rendu, avec sa profondeur en texture
-        fogRT = half();
-        fogRT2 = half();
-        fogSize();
-      }
+      if (fogFn) needDepth();
+    },
+    // l'air de la pièce, au même format : fn(camera, profondeur) rend son matériau (ou null)
+    setAir(fn) {
+      airFn = fn;
+      needDepth();
+    },
+    get airOn() {
+      return airOn;
+    },
+    set airOn(v) {
+      airOn = v;
     },
     // l'éblouissement large autour des lumières vives (0 : le halo serré seul, comme aux autres niveaux)
     setGlare(k) {
       glare = clamp(num(k, 0), 0, 2);
     },
-    // l'étalonnage du niveau : saturation, contraste (0 à 1), teinte des ombres (low) et des lumières (high)
+    // l'étalonnage du niveau : saturation, contraste (0 à 1), pénombre relevée (shade), teinte des ombres (low) et des lumières (high)
     setGrade(g = {}) {
-      const { sat, contrast, low, high } = { ...GRADE, ...g };
+      const { sat, contrast, shade, low, high } = { ...GRADE, ...g };
       U.uSat.value = sat;
       U.uContrast.value = contrast;
+      U.uShade.value = shade;
       U.uLow.value.fromArray(low);
       U.uHigh.value.fromArray(high);
     },
@@ -767,11 +795,23 @@ void main() {
         renderer.setRenderTarget(target);
         renderer.render(scene, camera);
         hasFrame = true;
-        const fm = fogFn && fogOn && !raw && target.depthTexture ? fogFn(camera, target.depthTexture) : null;
-        if (fm) {
-          quad.material = fm;
+        const am = airFn && airOn && (!raw || raw === 'air') ? airFn(camera, target.depthTexture) : null;
+        const fm = fogFn && fogOn && !raw ? fogFn(camera, target.depthTexture) : null;
+        if (am || fm) {
           renderer.setRenderTarget(fogRT);
-          renderer.render(post, cam);
+          const auto = renderer.autoClear;
+          renderer.autoClear = false;
+          if (am) {
+            quad.material = am;
+            renderer.render(post, cam);
+          }
+          if (fm) {
+            // la brume devant l'air (prémultipliée), ou seule
+            fm.blending = am ? THREE.CustomBlending : THREE.NoBlending;
+            quad.material = fm;
+            renderer.render(post, cam);
+          }
+          renderer.autoClear = auto;
           const B = fogBlur.uniforms;
           B.tDepth.value = target.depthTexture;
           B.uNF.value.set(camera.near, camera.far);
@@ -784,20 +824,18 @@ void main() {
           B.uDir.value.set(0, 1 / fogRT.height);
           renderer.setRenderTarget(fogRT);
           renderer.render(post, cam);
-          // posée sur l'image de la scène, sans l'effacer
           quad.material = fogComp;
           fogComp.uniforms.tFog.value = fogRT.texture;
-          const ac = renderer.autoClear;
-          renderer.autoClear = false;
-          renderer.setRenderTarget(target);
+          renderer.setRenderTarget(comp);
           renderer.render(post, cam);
-          renderer.autoClear = ac;
         }
+        lit = am || fm ? comp.texture : target.texture;
+        bright.uniforms.tDiffuse.value = U.tDiffuse.value = lit;
         // la mesure de la lumière (voir meter)
         if (t - meterT > 0.25 && !meterBusy && renderer.readRenderTargetPixelsAsync) {
           meterT = t;
           quad.material = meterMat;
-          meterMat.uniforms.tDiffuse.value = target.texture;
+          meterMat.uniforms.tDiffuse.value = lit;
           renderer.setRenderTarget(meterRT);
           renderer.render(post, cam);
           meterBusy = true;
@@ -848,7 +886,7 @@ void main() {
         const fh = focusA.height;
         for (let i = 0; i < 2; i++) {
           const rad = (0.5 + 1.6 * focus) * (1 + i); // en pixels de demi-définition
-          pass(blurMat, i ? focusB.texture : target.texture, dirTmp.set(rad / fw, 0), focusA);
+          pass(blurMat, i ? focusB.texture : lit, dirTmp.set(rad / fw, 0), focusA);
           pass(blurMat, focusA.texture, dirTmp.set(0, rad / fh), focusB);
         }
       }
@@ -857,7 +895,7 @@ void main() {
       renderer.render(post, cam);
     },
     dispose() {
-      for (const rt of [target, bloomA, bloomB, bloomC, bloomC2, bloomD, bloomD2, focusA, focusB, fogRT, fogRT2, meterRT]) if (rt) rt.dispose();
+      for (const rt of [target, bloomA, bloomB, bloomC, bloomC2, bloomD, bloomD2, focusA, focusB, fogRT, fogRT2, comp, meterRT]) if (rt) rt.dispose();
       for (const m of [material, bright, blurMat, addMat, addBlend, fogComp, fogBlur, meterMat]) m.dispose();
       quad.geometry.dispose();
     },

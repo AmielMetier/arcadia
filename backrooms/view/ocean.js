@@ -6,6 +6,7 @@ import * as THREE from '../../shared/vendor/three/three.module.min.js';
 import { CELL_SIZE } from '../engine/map.js';
 import { SEA_Y, RAFT, DECK, WALL_T, HOUSE_H } from '../engine/ocean.js';
 import { modelUrl } from './models.js';
+import { gfxU } from './gfx.js';
 
 const C = CELL_SIZE;
 const TEX = (name) => new URL(`../tex/${name}`, import.meta.url).href;
@@ -346,7 +347,23 @@ export function buildOcean({ map, scene, loader }) {
   const H = map.H * C;
 
   // 1. Le ciel (photo panoramique) et sa lumière : le jour qui baisse derrière la brume, le soleil bas à l'horizon
+  // La brume prend la couleur du ciel à l'horizon, dans la direction où l'on regarde (HZ parts égales, en couleurs
+  // linéaires) : d'une seule teinte, elle était plus claire que le ciel et les maisons au loin luisaient dessus
+  const HZ = 32;
+  let horizon = null;
+  const readHorizon = (img) => {
+    const c = document.createElement('canvas');
+    c.width = HZ;
+    c.height = 1;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, img.height * 0.455, img.width, img.height * 0.04, 0, 0, HZ, 1);
+    const d = g.getImageData(0, 0, HZ, 1).data;
+    horizon = Array.from({ length: HZ }, (_, i) => new THREE.Color().setRGB(d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255, THREE.SRGBColorSpace));
+  };
+  const fog0 = (scene.userData.fog0 = scene.fog.color.clone());
+  const look = new THREE.Vector3();
   new THREE.TextureLoader().load(TEX('l7_ciel.jpg'), (t) => {
+    readHorizon(t.image);
     t.mapping = THREE.EquirectangularReflectionMapping;
     t.colorSpace = THREE.SRGBColorSpace;
     scene.background = t;
@@ -387,6 +404,8 @@ export function buildOcean({ map, scene, loader }) {
       uniform vec3 uSun;
       uniform vec3 uDeep;
       uniform vec3 uMid;
+      uniform sampler2D uDetail;
+      uniform float uGfx;
       #include <common>
       #include <fog_pars_fragment>
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -419,7 +438,9 @@ export function buildOcean({ map, scene, loader }) {
         float hx = height(p + vec2(e, 0.0), detail);
         float hz = height(p + vec2(0.0, e), detail);
         float flat1 = mix(0.3, 0.65, detail);
-        vec3 N = normalize(vec3(-(hx - h0) / e * flat1, 1.0, -(hz - h0) / e * flat1));
+        // de près, les rides du vent sur le flanc des vagues (deux trains croisés ; au loin, les mipmaps les effacent)
+        vec2 rip = (texture2D(uDetail, p * 0.31 + uT * vec2(0.035, 0.02)).rg + texture2D(uDetail, p.yx * 0.83 - uT * vec2(0.05, -0.03)).rg - 1.0) * uGfx;
+        vec3 N = normalize(vec3(-(hx - h0) / e * flat1 + rip.x * 0.5, 1.0, -(hz - h0) / e * flat1 + rip.y * 0.5));
         // le reflet du ciel (la photo panoramique), d'autant plus fort qu'on regarde l'eau en rasant
         vec3 R = reflect(-V, N);
         R.y = abs(R.y);
@@ -439,9 +460,14 @@ export function buildOcean({ map, scene, loader }) {
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        #include <fog_fragment>
+        #ifdef USE_FOG
+          vec3 far = textureLod(uSky, vec2(atan(-V.z, -V.x) / 6.2832 + 0.5, 0.525), 4.0).rgb;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, far, uGfx), 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth));
+        #endif
       }`,
   });
+  seaMat.uniforms.uGfx = gfxU.uGfx;
+  seaMat.uniforms.uDetail = gfxU.uDetail;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), seaMat);
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(W / 2, SEA_Y, H / 2);
@@ -730,7 +756,13 @@ export function buildOcean({ map, scene, loader }) {
 
   let back = -2;
   return {
-    update(sim, time, dt) {
+    update(sim, time, dt, camera) {
+      if (horizon && gfxU.uGfx.value) {
+        camera.getWorldDirection(look);
+        const at = (Math.atan2(look.z, look.x) / 6.2832 + 0.5) * HZ - 0.5;
+        const i = Math.floor(at);
+        scene.fog.color.copy(horizon[(i + HZ) % HZ]).lerp(horizon[(i + 1) % HZ], at - i);
+      } else scene.fog.color.copy(fog0);
       seaMat.uniforms.uT.value = time;
       // le gyrophare de la trappe : un éclat toutes les 1,4 s
       const flash = Math.max(0, Math.sin(time * 4.5)) ** 3;

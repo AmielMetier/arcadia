@@ -6,6 +6,7 @@
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
 import { mergeGeometries } from '../../shared/vendor/three/BufferGeometryUtils.js';
 import { CELL_SIZE } from '../engine/map.js';
+import { mirrorU, renderMirror } from './mirror.js';
 import { POOL_CEIL, WALL_T, MOUTH, roomDepth, poolSdf, islandSdf } from '../engine/poolrooms.js';
 
 const C = CELL_SIZE;
@@ -28,12 +29,12 @@ function geometry(pos, uv, extra) {
 export function buildWater({ map, group, baked, textures, bake, fog, film, tileRelief }) {
   // le carrelage émaillé : la photo, son relief (les joints en creux), et ses reflets (voir BK_POOL dans scene.js)
   const glaze = (tex, opts, extra = {}) => baked(new THREE.MeshPhongMaterial({ map: tex, bumpMap: tileRelief(tex), bumpScale: 1.1, specular: '#2c3537', shininess: 70, ...extra }), opts);
-  const mosaic = glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90 }, { side: THREE.DoubleSide });
-  const wallMat = glaze(textures.mosaic, { pool: 'wall', spec: 0.22, gloss: 140 });
+  const mosaic = glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90, rel: 'glaze' }, { side: THREE.DoubleSide });
+  const wallMat = glaze(textures.mosaic, { pool: 'wall', spec: 0.22, gloss: 140, rel: 'glaze', par: 0.004 });
   const mats = {
-    dry: glaze(textures.carpet, { pool: 'floor', spec: 0.25, gloss: 200 }),
-    pool: glaze(textures.pool, { pool: 'wall', spec: 0.2, gloss: 140 }, { side: THREE.DoubleSide }),
-    coping: baked(new THREE.MeshPhongMaterial({ color: '#eef1ec', specular: '#2c3537', shininess: 60, side: THREE.DoubleSide }), { pool: 'floor', spec: 0.25, gloss: 140 }),
+    dry: glaze(textures.carpet, { pool: 'floor', spec: 0.25, gloss: 200, rel: 'glaze', mir: 1 }),
+    pool: glaze(textures.pool, { pool: 'wall', spec: 0.2, gloss: 140, rel: 'glaze' }, { side: THREE.DoubleSide }),
+    coping: baked(new THREE.MeshPhongMaterial({ color: '#eef1ec', specular: '#2c3537', shininess: 60, side: THREE.DoubleSide }), { pool: 'floor', spec: 0.25, gloss: 140, mir: 1 }),
   };
   const add = (geo, mat) => {
     const m = new THREE.Mesh(geo, mat);
@@ -388,7 +389,7 @@ export function buildWater({ map, group, baked, textures, bake, fog, film, tileR
   if (flatCeil[0].length) add(geometry(flatCeil[0], flatCeil[1]), mosaic);
   if (groin[0].length) add(geometry(groin[0], groin[1]), mosaic);
   if (barrel[0].length) add(geometry(barrel[0], barrel[1]), mosaic);
-  if (ribs[0].length) add(geometry(ribs[0], ribs[1]), glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90 }, { color: '#cddcda', side: THREE.DoubleSide }));
+  if (ribs[0].length) add(geometry(ribs[0], ribs[1]), glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90, rel: 'glaze' }, { color: '#cddcda', side: THREE.DoubleSide }));
   if (gables[0].length) add(geometry(gables[0], gables[1]), mosaic);
   if (glass[0].length) {
     // le verre armé, laiteux : il donne le jour (il ne prend pas la lumière). Des petits bois sombres entre les vitres ;
@@ -1089,9 +1090,7 @@ void main() {
     uLampP: { value: new THREE.Vector3() },
     uLampD: { value: new THREE.Vector3(0, 0, -1) },
     uLamp: { value: 0 },
-    uRefl: { value: null },
-    uReflOn: { value: 0 },
-    uReflM: { value: new THREE.Matrix4() },
+    ...mirrorU,
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
@@ -1236,7 +1235,6 @@ void main() {
   let ghost = null;
   let nextGhost = 25 + Math.random() * 20;
 
-  const mirror = { on: true, rt: null, cam: new THREE.PerspectiveCamera(), size: new THREE.Vector2(), n: new THREE.Vector3(0, 1, 0), o: new THREE.Vector3(), cp: new THREE.Vector3(), v: new THREE.Vector3(), l: new THREE.Vector3(), t: new THREE.Vector3(), rot: new THREE.Matrix4(), plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4() };
 
   // --- 9. L'eau qui change de niveau quand on ne la regarde pas ---
   let level = BASE;
@@ -1250,67 +1248,12 @@ void main() {
     get level() {
       return level;
     },
-    mirrorU: uniforms.uReflOn,
-    setMirror(on) {
-      mirror.on = on;
-      if (!on) uniforms.uReflOn.value = 0;
-    },
-    // la salle vue dans l'eau : une caméra en miroir sous le plan de l'eau, dont le plan proche est ce plan (rien de ce
-    // qui est sous l'eau n'y entre), dans une petite image (360 lignes) ; l'eau la lit à l'endroit de chaque pixel
-    reflect(renderer, scene, camera, hide = []) {
-      uniforms.uReflOn.value = 0;
-      if (!mirror.on || !surface.visible) return;
-      const y = surface.position.y + group.position.y;
-      camera.updateMatrixWorld();
-      const cp = mirror.cp.setFromMatrixPosition(camera.matrixWorld);
-      if (cp.y < y + 0.05) return;
-      // assez d'eau à portée de vue ?
-      let near = false;
-      for (const w of waterSpots) if (Math.abs(w.x - cp.x) + Math.abs(w.z - cp.z) < 30) { near = true; break; }
-      if (!near) return;
-      renderer.getDrawingBufferSize(mirror.size);
-      const h = 360;
-      const w = Math.max(64, Math.round((h * mirror.size.x) / Math.max(1, mirror.size.y)));
-      if (!mirror.rt || mirror.rt.width !== w || mirror.rt.height !== h) {
-        if (mirror.rt) mirror.rt.dispose();
-        mirror.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
-      }
-      const vc = mirror.cam;
-      const N = mirror.n;
-      const O = mirror.o.set(cp.x, y, cp.z);
-      // (la méthode de Reflector.js de three.js : position et visée réfléchies, le haut aussi)
-      const view = mirror.v.subVectors(O, cp).reflect(N).negate().add(O);
-      mirror.rot.extractRotation(camera.matrixWorld);
-      const look = mirror.l.set(0, 0, -1).applyMatrix4(mirror.rot).add(cp);
-      const tgt = mirror.t.subVectors(O, look).reflect(N).negate().add(O);
-      vc.position.copy(view);
-      vc.up.set(0, 1, 0).applyMatrix4(mirror.rot).reflect(N);
-      vc.lookAt(tgt);
-      vc.near = camera.near;
-      vc.far = camera.far;
-      vc.updateMatrixWorld();
-      vc.projectionMatrix.copy(camera.projectionMatrix);
-      uniforms.uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
-      // plan proche oblique (Lengyel) : le plan de l'eau
-      mirror.plane.setFromNormalAndCoplanarPoint(N, O).applyMatrix4(vc.matrixWorldInverse);
-      const cl = mirror.clip.set(mirror.plane.normal.x, mirror.plane.normal.y, mirror.plane.normal.z, mirror.plane.constant);
-      const e = vc.projectionMatrix.elements;
-      const q = mirror.q.set((Math.sign(cl.x) + e[8]) / e[0], (Math.sign(cl.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
-      cl.multiplyScalar(2 / cl.dot(q));
-      e[2] = cl.x;
-      e[6] = cl.y;
-      e[10] = cl.z + 1 - 0.003;
-      e[14] = cl.w;
-      const was = [surface, shadow, ...hide].map((o) => [o, o.visible]);
-      for (const [o] of was) o.visible = false;
-      const old = renderer.getRenderTarget();
-      renderer.setRenderTarget(mirror.rt);
-      renderer.clear();
-      renderer.render(scene, vc);
-      renderer.setRenderTarget(old);
-      for (const [o, v] of was) o.visible = v;
-      uniforms.uRefl.value = mirror.rt.texture;
-      uniforms.uReflOn.value = 1;
+    // le reflet de la salle dans l'eau (mirror.js), s'il y en a à portée de vue ; rend false sinon
+    reflect(renderer, scene, camera, hide, lines) {
+      if (!surface.visible) return false;
+      const { x, z } = camera.position;
+      if (!waterSpots.some((w) => Math.abs(w.x - x) + Math.abs(w.z - z) < 30)) return false;
+      return renderMirror(renderer, scene, camera, surface.position.y + group.position.y, [surface, shadow, ...hide], lines);
     },
     // la lampe torche, pour son éclat sur l'eau (position, direction, force)
     setLamp(pos, dir, k) {

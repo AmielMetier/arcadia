@@ -20,6 +20,7 @@ export function createGfxDebug(getScene, getSim, quality) {
   // rend l'image du moment avec des réglages fixes (ni le temps, ni l'exposition, ni le grain ne changent d'un appel à l'autre)
   const draw = (S) => {
     S.vhs.setFx({ freeze: false }); // (en pause, l'image est figée sur la dernière trame)
+    S.gfx.reflect();
     S.vhs.render(S.scene, S.camera, 10, 0, 1);
     const gl = S.renderer.getContext();
     const w = gl.drawingBufferWidth;
@@ -97,9 +98,13 @@ export function createGfxDebug(getScene, getSim, quality) {
     // la preuve : pour chaque effet, l'image sans lui comparée à l'image avec lui ; « témoin » : deux fois la même
     proof(names = null) {
       const S = getScene();
-      draw(S); // (la première image peut changer de taille)
-      const ref = draw(S);
-      const out = { 'témoin': gap(ref, draw(S)) };
+      let ref = draw(S); // (la première image peut changer de taille)
+      let aa = null;
+      for (let i = 0; i < 4 && !(aa && aa.mean < 0.05); i++) {
+        ref = draw(S);
+        aa = gap(ref, draw(S));
+      }
+      const out = { 'témoin': aa }; // (s'il n'est pas nul, les autres lignes ne prouvent rien)
       for (const n of names || S.gfx.names) out[n] = without(S, n, () => gap(ref, draw(S)));
       draw(S);
       last = out;
@@ -121,26 +126,30 @@ export function createGfxDebug(getScene, getSim, quality) {
     get views() {
       return VIEWS;
     },
-    // le temps de carte graphique d'une image (ms), médiane de n rendus ; -1 si le navigateur ne sait pas le mesurer
-    async gpu(n = 24) {
+    // le temps d'une image (ms), avec et sans un effet (« a+b » : coupés ensemble) : des séries d'images enchaînées et finies
+    // (on relit un pixel), en alternant les deux et après un échauffement. Les requêtes de temps de WebGL comptent aussi
+    // les attentes entre les passes : leurs chiffres ne s'additionnent pas
+    async cost(name = null, series = 6, images = 12) {
       const S = getScene();
       const gl = S.renderer.getContext();
-      const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-      if (!ext) return -1;
-      const ms = [];
-      for (let i = 0; i < n; i++) {
-        const q = gl.createQuery();
-        gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
-        S.gfx.reflect();
-        S.vhs.render(S.scene, S.camera, 10, 0, 1);
-        gl.endQuery(ext.TIME_ELAPSED_EXT);
-        gl.flush();
-        for (let k = 0; k < 200 && !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE); k++) await new Promise((r) => setTimeout(r, 1));
-        if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
-        gl.deleteQuery(q);
+      const px = new Uint8Array(4);
+      const ms = [[], []];
+      for (let k = 0; k < series * 2 + 2; k++) {
+        const off = name && k % 2 ? name.split('+').map((e) => S.gfx.cut(e)) : [];
+        draw(S);
+        const t = performance.now();
+        for (let i = 0; i < images; i++) {
+          S.gfx.reflect();
+          S.vhs.render(S.scene, S.camera, 10, 0, 1);
+        }
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        if (k > 1) ms[k % 2].push((performance.now() - t) / images);
+        off.reverse().forEach((f) => f());
+        await new Promise((r) => setTimeout(r, 5));
       }
-      ms.sort((a, b) => a - b);
-      return ms.length ? +ms[ms.length >> 1].toFixed(2) : -1;
+      const mid = (a) => +a.sort((x, y) => x - y)[a.length >> 1].toFixed(2);
+      return { avec: mid(ms[0]), sans: mid(ms[1]) };
     },
     toggle() {
       if (hud) {

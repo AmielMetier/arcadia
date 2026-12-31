@@ -10,6 +10,15 @@
   - Poolrooms : carrelage blanc et eau plus fraîche
   - Hôtel et Tuyauteries plus chauds, centre commercial et océan plus froids dans l'ombre
   - Une très légère frange de couleur dans les coins de l'image, comme avec un vrai objectif
+- **The Backrooms** — les murs, les sols et les plafonds ont enfin une vraie matière.
+  - Moquette fibreuse, parpaings poreux, carrelage émaillé qui ondule : le relief accroche la lumière des néons
+  - Les coins, les plinthes, les cartons et les tuyaux sont marqués par une ombre douce
+  - Flaques au sol au Level 1 et dans les Tuyauteries, et marbre du centre commercial et du hall de l'hôtel : on y voit la pièce se refléter
+  - De la poussière flotte dans la lumière des lampes et dans le faisceau de ta torche ; dans les Tuyauteries, une lampe qui grésille crache des étincelles
+  - Level 0 : lampe éteinte, on devine les murs et les angles au lieu d'un écran noir
+  - Océan : les maisons au loin se fondent dans la brume, et le vent ride l'eau
+  - Caméscope : le mode nuit montre vraiment ce qu'il y a devant toi
+  - Nouvelle qualité « Ultra » dans ⚙ Image ; en « Basse », ces effets sont coupés pour les petites machines
 
 ## 5.199 — 31 décembre 2026
 - **Arcadia Casino** — la grande salle devient un palace : murs de soie verte et boiseries ivoire, moulures dorées, plafonds clairs, lustres de cristal, bouquets de roses, machines laquées ivoire ou bordeaux.

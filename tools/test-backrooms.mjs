@@ -5079,6 +5079,7 @@ test("puits sans fond : l'entité ne marche plus au-dessus, elle les contourne ;
 // ------------------------------------------------------------------ les bugs relevés par l'audit (5.25)
 import { autoRes, RES_MIN } from '../backrooms/view/autores.js';
 import { runBlur, RADIAL, TURN_MAX } from '../backrooms/view/runblur.js';
+import { PRESETS, LOOKS, RELIEF, detailTex, gfxKey } from '../backrooms/view/gfx.js';
 
 test("à plusieurs : chaque action qu'un invité envoie est acceptée par l'hôte, et il en fait quelque chose (le saut était jeté)", () => {
   const src = fs.readFileSync(new URL('../backrooms/app.js', import.meta.url), 'utf8');
@@ -6439,6 +6440,25 @@ test('Flou de course : il monte en courant, s\'éteint au pas, reste borné, et 
   assert.deepEqual([...b.step(dt, true, false, 2, 0, 0)], [0, 0, 0], 'réglage à zéro');
   go(30, true);
   assert.equal(go(30, false)[2], 0, 'on s\'arrête : il s\'en va');
+});
+
+test("image : la qualité basse coupe tout, chaque lieu a son réglage, chaque relief demandé existe, le relief ne penche pas", () => {
+  assert.ok(Object.values(PRESETS.low).every((v) => v === 0), 'basse : aucun des effets ajoutés');
+  for (const k in PRESETS.low) assert.ok(PRESETS.medium[k] <= PRESETS.high[k] && PRESETS.high[k] <= PRESETS.ultra[k], `« ${k} » monte avec la qualité`);
+  const read = (f) => fs.readFileSync(new URL(`../backrooms/${f}`, import.meta.url), 'utf8');
+  const scene = read('view/scene.js');
+  const zone = /const GRADES = \{([\s\S]*?)\n\};/.exec(scene)[1];
+  assert.deepEqual([...zone.matchAll(/^  (\w+): /gm)].map((m) => m[1]).sort(), Object.keys(LOOKS).sort(), 'un réglage par lieu étalonné');
+  for (const f of ['scene', 'water', 'mall', 'hotelLobby']) for (const m of read(`view/${f}.js`).matchAll(/\brel: '(\w+)'/g)) assert.ok(RELIEF[m[1]], `le relief « ${m[1]} » (${f}.js) existe`);
+  for (const f of ['mirror', 'air', 'motes', 'gfx']) assert.ok(read('index.html').includes(`'view/${f}.js'`), `${f}.js est préchargé`);
+  assert.notEqual(gfxKey({ rel: 'paper' }), gfxKey({ rel: 'paper', mir: 1 }), 'deux nuanceurs différents, deux clés');
+  // la pente moyenne est nulle : sinon toute la surface s'éclairerait de travers, et s'éteindrait au loin
+  const { data } = detailTex().image;
+  for (const c of [0, 1]) {
+    let sum = 0;
+    for (let i = c; i < data.length; i += 4) sum += data[i];
+    assert.ok(Math.abs(sum / (data.length / 4) - 127.5) < 3, 'pente moyenne nulle');
+  }
 });
 
 console.log(`\n${count} tests réussis pour The Backrooms !`);

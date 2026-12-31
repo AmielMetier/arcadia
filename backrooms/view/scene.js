@@ -16,7 +16,10 @@ import { createBackroomsTextures } from './textures.js';
 import { createVhsFilter } from './vhs.js';
 import { autoRes, RES_MIN } from './autores.js';
 import { runBlur } from './runblur.js';
-import { createGfx, gfxU, DBG_GLSL } from './gfx.js';
+import { createGfx, gfxU, DBG_GLSL, GFX_PARS, REL_GLSL, PRESETS, LOOKS, detailTex, gfxKey, gfxPatch, gfxShader } from './gfx.js';
+import { mirrorU, renderMirror } from './mirror.js';
+import { createAir } from './air.js';
+import { createMotes } from './motes.js';
 import { createInset } from './inset.js';
 import { buildWarehouse } from './warehouse.js';
 import { buildGear } from './gear.js';
@@ -190,10 +193,10 @@ const modelsLoaded = async () => {
 const OPTS = { fov: 72, motion: 1, blur: 1, brightness: 1, reduceFlashes: false, quality: 'auto', tape: false };
 // L'étalonnage de chaque niveau (vhs.setGrade) : low teinte les ombres (couloirs sombres), high les zones éclairées.
 // Le contraste : 0,12 à 0,18 là où c'est éclairé, 0,08 au plus dans les niveaux sombres (la courbe épargne les noirs, mais
-// une pénombre y perdrait encore)
+// une pénombre y perdrait encore). shade : la pénombre relevée, noir compris à zéro (la lampe reste utile)
 const GRADES = {
-  l0: { sat: 1.03, contrast: 0.18, low: [1, 1, 0.86], high: [1, 1, 0.86] },
-  l1: { sat: 0.96, contrast: 0.06, low: [0.92, 0.98, 1], high: [1, 1, 0.92] },
+  l0: { sat: 1.03, contrast: 0.18, shade: 0.8, low: [1, 1, 0.86], high: [1, 1, 0.86] },
+  l1: { sat: 0.96, contrast: 0.06, shade: 0.4, low: [0.92, 0.98, 1], high: [1, 1, 0.92] },
   pool: { sat: 1.06, contrast: 0.12, low: [0.92, 1, 0.97], high: [0.98, 1, 0.96] },
   pipes: { sat: 1.04, contrast: 0.08, low: [1, 0.96, 0.88], high: [1.03, 0.99, 0.82] },
   hotel: { sat: 1.05, contrast: 0.03, low: [1.03, 0.98, 0.9], high: [1.03, 0.99, 0.86] },
@@ -248,6 +251,12 @@ export function filmAt(x, z) {
   const t = Math.min(1, Math.max(0, (wetField(x, z) - 0.8) / 0.035));
   return t * t * (3 - 2 * t);
 }
+
+const filmSpots = (map) => {
+  const out = [];
+  for (let z = 0.6; z < map.H * CELL_SIZE; z += 1.2) for (let x = 0.6; x < map.W * CELL_SIZE; x += 1.2) if (map.grid[Math.floor(z / CELL_SIZE) * map.W + Math.floor(x / CELL_SIZE)] !== T.WALL && filmAt(x, z) > 0.2) out.push({ x, z });
+  return out;
+};
 
 // Poolrooms : le diffuseur d'une dalle lumineuse (vu d'en dessous). Le plastique prismatique laisse deviner les trois
 // tubes : trois bandes plus vives, un cœur plus clair que les bords, une fine marge plus terne contre le cadre
@@ -1327,7 +1336,7 @@ float occVis(vec3 p, vec3 lp) {
       const wall1 = L1 && opts && opts.wall1; // les murs du Level 1 : la poussière et la suie sous le plafond
       const marble = L3 && opts && opts.marble; // le hall de l'hôtel : un marbre poli, sans l'usure de la moquette
       const push = opts && opts.push; // les murs en biais : la lumière lue un peu devant eux, dans le couloir (pas au coin des cases)
-      if (spec || PIPES || base || EDGE || SEGS || film || gloss || DYN || push || pool || hotel || MALL) mat.customProgramCacheKey = () => 'bk' + (MALL ? '-mall' : '') + (hotel ? '-hotel' : '') + (marble ? '-marble' : '') + (pool ? '-pool-' + pool : '') + (push ? '-push' : '') + (spec ? '-spec' : '') + (grime ? '-grime' : '') + (tile ? '-tile' : '') + (PIPES ? '-pipes' : '') + (base ? '-base' : '') + (EDGE || SEGS ? '-edge' : '') + (film ? '-film' : '') + (gloss ? '-gloss' : '') + (DYN ? '-dyn' : '') + (bump ? '-bump' + (MALL && opts.fade ? opts.fade.join('_') : '') : '') + (wall1 ? '-wall1' : '');
+      mat.customProgramCacheKey = () => 'bk' + (MALL ? '-mall' : '') + (hotel ? '-hotel' : '') + (marble ? '-marble' : '') + (pool ? '-pool-' + pool : '') + (push ? '-push' : '') + (spec ? '-spec' : '') + (grime ? '-grime' : '') + (tile ? '-tile' : '') + (PIPES ? '-pipes' : '') + (base ? '-base' : '') + (EDGE || SEGS ? '-edge' : '') + (film ? '-film' : '') + (gloss ? '-gloss' : '') + (DYN ? '-dyn' : '') + (bump ? '-bump' + (MALL && opts.fade ? opts.fade.join('_') : '') : '') + (wall1 ? '-wall1' : '') + gfxKey(opts || {});
       mat.userData.baked = opts || {};
       if (specU) mat.userData.specK = specU.uSpecK;
       mat.onBeforeCompile = (sh) => {
@@ -1375,6 +1384,7 @@ float occVis(vec3 p, vec3 lp) {
         if (base) sh.defines = { ...(sh.defines || {}), BK_BASE: 1 };
         if (push) sh.defines = { ...(sh.defines || {}), BK_PUSH: push.toFixed(3) };
         if (EDGE || SEGS) sh.defines = { ...(sh.defines || {}), BK_EDGE: 1 };
+        gfxShader(sh, mat.userData.baked, mat);
         sh.vertexShader = 'varying vec3 vBakeP;\nvarying vec3 vBakeN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
           vec4 bakeWP = vec4(transformed, 1.0);
           vec3 bakeN = objectNormal;
@@ -1453,6 +1463,7 @@ ${OCC_GLSL}
 #endif
 varying vec3 vBakeP;
 varying vec3 vBakeN;
+` + GFX_PARS + `
 float bkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bkNoise(vec2 p) {
   vec2 i = floor(p);
@@ -1608,6 +1619,9 @@ float bkCaust(vec2 uv, float t) {
                 float fd = max(fq.x, fq.y);
                 fRef += uFilmC[i] * ((1.0 - smoothstep(-fBlur, fBlur, fd)) * 3.0 + exp(-max(fd, 0.0) / (0.2 + fBlur * 2.0)) * 0.18);
               }
+              // la vraie pièce (murs, plinthes, objets), par-dessus ce plafond deviné ; les dalles, déjà nettes, gardent leur éclat
+              vec4 fM = bkMir(vBakeP, fRip * vec2(1.0, 1.6) * min(1.0, 2.0 / fLen), 0.6 + fLen * 0.1);
+              fRef = mix(fRef, max(fRef * 0.8, fM.rgb), fM.a * uPud);
               // la lampe torche : un reflet vif là où le faisceau tombe sur l'eau
               vec3 fS = vec3(0.0);
               #if NUM_SPOT_LIGHTS > 0
@@ -1639,6 +1653,10 @@ float bkCaust(vec2 uv, float t) {
             float gTone = bkFbm(gq * 0.11 + 4.0);
             diffuseColor.rgb *= mix(0.88, 1.1, gTone) * mix(1.0, 0.93, smoothstep(0.55, 0.8, bkFbm(gq * 0.45 + 21.0)));
             float gPol = smoothstep(0.3, 0.72, bkFbm(gq * 0.19 + 13.0));
+            // les flaques, au creux des taches d'humidité : de l'eau, donc un miroir
+            float gPud = smoothstep(0.7, 0.74, wF) * uPud;
+            gPol = max(gPol, gPud);
+            diffuseColor.rgb *= 1.0 - gPud * 0.4;
             vec3 gE = cameraPosition - vBakeP;
             float gLen = length(gE);
             float gEy = max(gE.y, 0.03);
@@ -1651,7 +1669,7 @@ float bkCaust(vec2 uv, float t) {
             // micro-surface dans l'axe du regard déplace le reflet de 2a·h / sin² ; en travers, de 2a·h seulement. D'où,
             // de loin, les longues traînées verticales sous chaque réglette, et de près (on regarde à ses pieds) des
             // reflets ronds
-            float gA = mix(0.038, 0.017, gPol);
+            float gA = mix(mix(0.038, 0.017, gPol), 0.004, gPud);
             vec2 gs = vec2(2.0 * gA * uGlossH / (gSin * gSin), 2.0 * gA * uGlossH) + 0.04;
             float gAmp = 0.28 / (0.28 + 3.1416 * gs.x * gs.y); // la part du lobe que la réglette remplit
             // le grain du béton moucheture les traînées (de près seulement : de loin, il scintillerait)
@@ -1666,6 +1684,11 @@ float bkCaust(vec2 uv, float t) {
             }
             // (les tubes sont bien plus lumineux que ce que l'écran peut montrer : d'où le gain, qui sature en douceur)
             totalEmissiveRadiance += (1.0 - exp(-gRef * gAmp * 10.0)) * gFr * mix(0.5, 1.0, gPol) * (1.0 + wet * 1.6);
+            {
+              // et tout le reste de l'entrepôt : net dans une flaque, une ombre étirée dans le béton lissé
+              vec4 gM = bkMir(vBakeP, gN * 0.012 / max(gLen, 1.0), mix(mix(4.6, 3.2, gPol), 0.4, gPud));
+              totalEmissiveRadiance += min(gM.rgb, vec3(1.5)) * gM.a * gFr * mix(mix(0.5, 1.0, gPol), 1.25, gPud);
+            }
             #ifdef BK_DYN
             {
               // les feux de couleur aussi : une traînée orange sous un gyrophare, rouge sous un flash d'alarme. Chacun à sa
@@ -1798,11 +1821,12 @@ float bkCaust(vec2 uv, float t) {
           // vers le haut, la prend, sa lèvre haute reste dans l'ombre
           vec3 bkNW = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
           float bkRel = abs(ny) < 0.5 ? 1.0 + clamp((bkNW.y - vBakeN.y) * 1.5, -0.4, 0.3) : 1.0;
-          shape *= bkRel;
           #else
           vec3 bkNW = vBakeN;
           float bkRel = 1.0;
           #endif
+          ` + REL_GLSL + `
+          shape *= bkRel;
           // sous l'eau (Poolrooms) : teinte cyan qui fonce avec la profondeur, et les caustiques
           float sub = uPool * smoothstep(0.0, 0.06, uWaterY - by);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.9, 0.96) * mix(1.0, 0.6, clamp((uWaterY - by) / 1.2, 0.0, 1.0)), sub);
@@ -1905,6 +1929,9 @@ float bkCaust(vec2 uv, float t) {
                 gRef += uFilmC[i] * exp(-dot(ok, ok));
               }
               vec3 cRef = uBakeTint * texture2D(uBake, clamp(gHit * uBakeScale, 0.0, 1.0)).r * 1.5;
+              vec4 pM = bkMir(vBakeP, tilt * 1.5, mix(3.6, 0.8, wetD));
+              // (les dalles lumineuses sont déjà dans gRef : du miroir, on ne garde pas leur éclat)
+              cRef = mix(cRef, min(pM.rgb, vec3(1.1)) * mix(0.8, 1.15, wetD), pM.a * uPud);
               float gm = bkGloss * mix(0.45, 1.0, wetD);
               bkPoolAdd += (gRef * 2.0 * (1.64 / (1.64 + 3.1416 * gs.x * gs.y)) + cRef) * gFr * gm;
               diffuseColor.rgb *= 1.0 - gFr * 0.6 * gm;
@@ -2024,6 +2051,23 @@ float bkCaust(vec2 uv, float t) {
             #endif
             // le sol : plus luisant là où il est humide, mat là où la poussière s'est déposée
             if (ny > 0.5) sm *= 0.45 + wet * 1.3 + bkFbm(vBakeP.xz * 0.6 + 3.0) * 0.5;
+            #ifdef BK_MIR
+            if (ny > 0.5) {
+              // la pièce dans le sol ciré : nette dans une flaque (Tuyauteries), voilée ailleurs
+              #ifdef BK_PIPES
+              float mPud = smoothstep(0.66, 0.7, wF) * uPud;
+              float mLod = mix(3.4, 0.4, mPud);
+              float mK = mix(0.55, 1.2, mPud);
+              diffuseColor.rgb *= 1.0 - mPud * 0.4;
+              #else
+              float mLod = 1.6;
+              float mK = 0.9 * specularStrength;
+              #endif
+              float mFr = 0.045 + 0.955 * pow(1.0 - clamp(dot(vBakeN, normalize(cameraPosition - vBakeP)), 0.0, 1.0), 5.0);
+              vec4 mM = bkMir(vBakeP, bkNW.xz * 0.05, mLod);
+              totalEmissiveRadiance += min(mM.rgb, vec3(1.5)) * mM.a * mFr * mK * bkGloss * uPud;
+            }
+            #endif
             #if defined(BK_HOTEL) || defined(BK_MALL)
             sm *= specularStrength; // l'hôtel : le noyer verni brille, le papier peint presque pas ; le mall : le poli de la matière scannée
             #endif
@@ -2067,6 +2111,7 @@ float bkCaust(vec2 uv, float t) {
             gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor + (uBakeTint * bk.r + uBakeTint2 * bk.b) * uHaze, fogFactor );
           #endif`);
         sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + DBG_GLSL);
+        gfxPatch(sh);
       };
       return mat;
     };
@@ -2083,8 +2128,8 @@ float bkCaust(vec2 uv, float t) {
       carpet.needsUpdate = true;
     });
     const floorMat = PIPES
-      ? baked(new THREE.MeshPhongMaterial({ map: carpet, specular: '#3a342a', shininess: 70 }), { spec: 1.05, gloss: 1100 })
-      : baked(new THREE.MeshLambertMaterial({ map: carpet, ...(L0 ? { bumpMap: relief(carpet), bumpScale: 1.4 } : L3 ? { bumpMap: relief(carpet), bumpScale: 1.1 } : null) }), L0 ? { film: 1 } : L1 ? { gloss: 1 } : L3 ? { hotel: 1 } : null);
+      ? baked(new THREE.MeshPhongMaterial({ map: carpet, specular: '#3a342a', shininess: 70 }), { spec: 1.05, gloss: 1100, rel: 'screed', mir: 1 })
+      : baked(new THREE.MeshLambertMaterial({ map: carpet, ...(L0 ? { bumpMap: relief(carpet), bumpScale: 1.4 } : L3 ? { bumpMap: relief(carpet), bumpScale: 1.1 } : null) }), L0 ? { film: 1, rel: 'carpet', mir: 1 } : L1 ? { gloss: 1, rel: 'screed', mir: 1 } : L3 ? { hotel: 1, rel: 'carpet' } : null);
     const holes = MALL ? [] : holesOf(map); // (le mall dessine ses vides et ses trémies lui-même)
     // Level 7 : pas de moquette sur l'eau (l'océan est dessous, view/ocean.js)
     if (map.seaHoles) {
@@ -2162,6 +2207,7 @@ float bkCaust(vec2 uv, float t) {
     }
     let water = null;
     let mall = null;
+    let films = null; // Level 0 : où sont les pellicules d'eau
     const waterLampP = new THREE.Vector3();
     const waterLampT = new THREE.Vector3();
     if (L2) {
@@ -2197,7 +2243,7 @@ float bkCaust(vec2 uv, float t) {
       ceilTex.needsUpdate = true;
     });
     // (Level 2 : la dalle de béton, sombre, au-dessus des tuyaux)
-    const ceilMat = baked(new THREE.MeshLambertMaterial({ map: ceilTex, color: PIPES ? '#9a958a' : '#ffffff' }), L1 ? { gloss: 1 } : L3 ? { hotel: 1 } : null);
+    const ceilMat = baked(new THREE.MeshLambertMaterial({ map: ceilTex, color: PIPES ? '#9a958a' : '#ffffff' }), L1 ? { gloss: 1, rel: 'concrete' } : L3 ? { hotel: 1, rel: 'tiles' } : { rel: PIPES ? 'concrete' : 'tiles' });
     const above = fi > 0 ? floors[fi - 1] : null;
     // (et là où passe un couloir en diagonale : son propre plafond, plus bas, prend la place)
     const diagHoles = L2 ? [] : (map.diags || []).flatMap((dg) => [...dg.cells, ...dg.cuts]).map(([x, z]) => ({ x: (x + 0.5) * CELL_SIZE, z: (z + 0.5) * CELL_SIZE, hx: CELL_SIZE / 2, hz: CELL_SIZE / 2 }));
@@ -2263,7 +2309,7 @@ float bkCaust(vec2 uv, float t) {
       textures.ready.then(() => {
         dTex.needsUpdate = true;
       });
-      const dMat = baked(new THREE.MeshLambertMaterial({ map: dTex, side: THREE.DoubleSide }));
+      const dMat = baked(new THREE.MeshLambertMaterial({ map: dTex, side: THREE.DoubleSide }), { rel: 'tiles' });
       group.add(new THREE.Mesh(geo, dMat));
     }
 
@@ -2277,11 +2323,11 @@ float bkCaust(vec2 uv, float t) {
       // Level 2 : une face par côté de mur visible, revêtue selon l'endroit (carrelage ocre ou brun des galeries,
       // brique des réserves, brique peinte des chaufferies) ; le carrelage émaillé brille, ses joints non
       const wallMats = {
-        [Z.TILE]: baked(new THREE.MeshPhongMaterial({ map: tx2.tileA.map, bumpMap: tx2.tileA.bump, bumpScale: 1.0, specular: '#3d3628', shininess: 55 }), { spec: 1.3, gloss: 110, grime: true, tile: tx2.tileA.rowH }),
-        [Z.TILE_DARK]: baked(new THREE.MeshPhongMaterial({ map: tx2.tileB.map, bumpMap: tx2.tileB.bump, bumpScale: 1.0, specular: '#3a3024', shininess: 55 }), { spec: 1.4, gloss: 110, grime: true, tile: tx2.tileB.rowH }),
-        [Z.BRICK]: baked(new THREE.MeshPhongMaterial({ map: tx2.brick.map, bumpMap: tx2.brick.bump, bumpScale: 3, specular: '#111111', shininess: 10 }), { spec: 0.08, gloss: 12, mask: 0, grime: true }),
-        [Z.BOILER]: baked(new THREE.MeshPhongMaterial({ map: tx2.boiler.map, bumpMap: tx2.boiler.bump, bumpScale: 2.5, specular: '#1c1a16', shininess: 25 }), { spec: 0.25, gloss: 30, mask: 0.6, grime: true }),
-        [Z.HALL]: baked(new THREE.MeshPhongMaterial({ map: tx2.hall.map, bumpMap: tx2.hall.bump, bumpScale: 2, specular: '#1c1c1a', shininess: 20 }), { spec: 0.2, gloss: 25, mask: 0.4, grime: true }),
+        [Z.TILE]: baked(new THREE.MeshPhongMaterial({ map: tx2.tileA.map, bumpMap: tx2.tileA.bump, bumpScale: 1.0, specular: '#3d3628', shininess: 55 }), { spec: 1.3, gloss: 110, grime: true, tile: tx2.tileA.rowH, rel: 'glaze', par: 0.006 }),
+        [Z.TILE_DARK]: baked(new THREE.MeshPhongMaterial({ map: tx2.tileB.map, bumpMap: tx2.tileB.bump, bumpScale: 1.0, specular: '#3a3024', shininess: 55 }), { spec: 1.4, gloss: 110, grime: true, tile: tx2.tileB.rowH, rel: 'glaze', par: 0.006 }),
+        [Z.BRICK]: baked(new THREE.MeshPhongMaterial({ map: tx2.brick.map, bumpMap: tx2.brick.bump, bumpScale: 3, specular: '#111111', shininess: 10 }), { spec: 0.08, gloss: 12, mask: 0, grime: true, rel: 'brick', par: 0.014 }),
+        [Z.BOILER]: baked(new THREE.MeshPhongMaterial({ map: tx2.boiler.map, bumpMap: tx2.boiler.bump, bumpScale: 2.5, specular: '#1c1a16', shininess: 25 }), { spec: 0.25, gloss: 30, mask: 0.6, grime: true, rel: 'brick', par: 0.012 }),
+        [Z.HALL]: baked(new THREE.MeshPhongMaterial({ map: tx2.hall.map, bumpMap: tx2.hall.bump, bumpScale: 2, specular: '#1c1c1a', shininess: 20 }), { spec: 0.2, gloss: 25, mask: 0.4, grime: true, rel: 'block', par: 0.01 }),
       };
       wallMat = wallMats[Z.TILE];
       hallMat = wallMats[Z.HALL];
@@ -2324,10 +2370,10 @@ float bkCaust(vec2 uv, float t) {
       // l'étage du bas du Level 0 : le même papier peint, délavé vers le gris
       // (Level 1 : le relief des parpaings, et la crasse du haut des murs)
       // Poolrooms : la mosaïque émaillée, en relief, qui brille sous les dalles (voir tileRelief et BK_POOL)
-      if (L2) wallMat = baked(new THREE.MeshPhongMaterial({ map: textures.wall, bumpMap: tileRelief(textures.wall), bumpScale: 1.2, specular: '#2c3537', shininess: 70 }), { pool: 'wall', spec: 0.22, gloss: 140 });
+      if (L2) wallMat = baked(new THREE.MeshPhongMaterial({ map: textures.wall, bumpMap: tileRelief(textures.wall), bumpScale: 1.2, specular: '#2c3537', shininess: 70 }), { pool: 'wall', spec: 0.22, gloss: 140, rel: 'glaze', par: 0.004 });
       // Level 5 : le damas en relief, le lambris de noyer verni qui brille sous les appliques et la lampe torche
-      else if (L3) wallMat = baked(new THREE.MeshPhongMaterial({ map: textures.wall, bumpMap: textures.wallBump, bumpScale: 1.5, specularMap: textures.wallSpec, specular: '#3a2a20', shininess: 70 }), { spec: 0.55, gloss: 45, mask: 0, hotel: 1 });
-      else wallMat = baked(new THREE.MeshLambertMaterial({ map: L0 && fi === 1 ? textures.wallLow : textures.wall, ...(L1 && textures.wallBump ? { bumpMap: textures.wallBump, bumpScale: 1.6 } : L0 ? { bumpMap: relief(fi === 1 ? textures.wallLow : textures.wall), bumpScale: 1.0 } : null) }), L0 ? { base: true } : L1 ? { bump: !!textures.wallBump, wall1: true } : null);
+      else if (L3) wallMat = baked(new THREE.MeshPhongMaterial({ map: textures.wall, bumpMap: textures.wallBump, bumpScale: 1.5, specularMap: textures.wallSpec, specular: '#3a2a20', shininess: 70 }), { spec: 0.55, gloss: 45, mask: 0, hotel: 1, rel: 'paper' });
+      else wallMat = baked(new THREE.MeshLambertMaterial({ map: L0 && fi === 1 ? textures.wallLow : textures.wall, ...(L1 && textures.wallBump ? { bumpMap: textures.wallBump, bumpScale: 1.6 } : L0 ? { bumpMap: relief(fi === 1 ? textures.wallLow : textures.wall), bumpScale: 1.0 } : null) }), L0 ? { base: true, rel: 'paper' } : L1 ? { bump: !!textures.wallBump, wall1: true, rel: 'block', par: 0.008 } : null);
       const wallsMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL_SIZE, CEIL + SUNK, CELL_SIZE), wallMat, wallCount);
       // le mur percé du trou de la cassette perchée se construit à part (6b)
       const nicheWall = map.niche ? (map.niche.gz + map.niche.dz) * W + map.niche.gx + map.niche.dx : -1;
@@ -2487,7 +2533,7 @@ float bkCaust(vec2 uv, float t) {
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geo.setIndex(idx);
       geo.computeBoundingSphere();
-      group.add(new THREE.Mesh(geo, baked(new THREE.MeshLambertMaterial({ map: wallMat.map }), { base: true, push: 0.45 })));
+      group.add(new THREE.Mesh(geo, baked(new THREE.MeshLambertMaterial({ map: wallMat.map }), { base: true, push: 0.45, rel: 'paper' })));
     }
 
     // 4. Néons au plafond (les morts sont gris, ceux qui grésillent clignotent)
@@ -4040,6 +4086,8 @@ void main() {
 }`,
         depthTest: false,
         depthWrite: false,
+        blendSrc: THREE.OneFactor, // (par-dessus l'air de la pièce : vhs.render)
+        blendDst: THREE.OneMinusSrcAlphaFactor,
       });
       const lampP = new THREE.Vector3();
       const lampT = new THREE.Vector3();
@@ -4679,12 +4727,23 @@ void main() {
       gear,
       // qualité basse : sans les ombres des feux de couleur ni la lumière renvoyée par la poussière (plus léger)
       // Poolrooms : le reflet de la salle dans l'eau, rendu juste avant l'image (rien en qualité basse)
-      reflect(cam, hide) {
-        if (water) water.reflect(renderer, scene, cam, hide);
+      // sinon la pièce dans le sol, là où il est mouillé ou poli (Level 0 : seulement près d'une pellicule d'eau ; hôtel :
+      // dans le hall de marbre)
+      reflect(cam, hide, q) {
+        if (water && water.reflect(renderer, scene, cam, hide, q.water)) return;
+        if (!q.mirror || OCEAN) return;
+        const { x, z } = cam.position;
+        if (L0) {
+          if (!films) films = filmSpots(map);
+          if (!films.some((f) => Math.abs(f.x - x) + Math.abs(f.z - z) < 14)) return;
+        }
+        const h = L3 && map.lobby;
+        if (L3 && !(h && x > h.x0 * CELL_SIZE - 6 && x < (h.x1 + 1) * CELL_SIZE + 6 && z > h.z0 * CELL_SIZE - 6 && z < (h.z1 + 1) * CELL_SIZE + 6)) return;
+        renderMirror(renderer, scene, cam, group.position.y, hide, q.mirror);
       },
-      mirrorU: water ? water.mirrorU : null, // en service : 1 (gfx.js)
+      bake: bakeUniforms,
+      floorY: group.position.y,
       lightQuality(low) {
-        if (water) water.setMirror(!low);
         bakeUniforms.uLowQ.value = low ? 1 : 0;
         if (dynU.uOccInfo) dynU.uOccInfo.value.w = low ? 0 : 1;
         if (groundFog) {
@@ -4726,6 +4785,8 @@ void main() {
           }
         }
         if (pipesView) pipesView.lights(dynList, time);
+        // l'éclair d'une gerbe d'étincelles
+        if (motes.glow) dynList.push({ x: motes.at.x, y: motes.at.y - group.position.y, z: motes.at.z, r: 1.6 * motes.glow, g: 1.0 * motes.glow, b: 0.45 * motes.glow, rad: 5, nx: 0, ny: 0, nz: 0, w: 0 });
         if (hotel) hotel.lights(dynList, time);
         if (mall) mall.lights(dynList, time);
         // l'ascenseur d'arrivée, portes ouvertes : la lumière de sa cabine déborde sur le couloir
@@ -5429,7 +5490,11 @@ void main() {
               }
             } else {
               f.calm -= 1 / 15;
-              if (f.calm <= 0) f.burst = 0.2 + Math.random() * 0.7;
+              if (f.calm <= 0) {
+                f.burst = 0.2 + Math.random() * 0.7;
+                // Tuyauteries : la lampe crache parfois une gerbe d'étincelles (assez près pour qu'on la voie)
+                if (PIPES && q.motes && Math.random() < 0.5 && Math.hypot(f.l.x - camera.position.x, f.l.z - camera.position.z) < 14) motes.burst(f.l.x, group.position.y + f.l.y, f.l.z, f.l.y);
+              }
             }
             if (k !== f.k) {
               f.k = k;
@@ -5491,6 +5556,35 @@ void main() {
     }
     for (const fv of floorViews) if (fv.cull) fv.cull(V);
   };
+  // l'air de la pièce (occlusion, poussière éclairée, faisceau), les grains, et ce que la qualité choisie calcule
+  const look = LOOKS[L1 ? 'l1' : L2 ? 'pool' : PIPES ? 'pipes' : L3 ? 'hotel' : MALL ? 'mall' : OCEAN ? 'ocean' : 'l0'];
+  let q = PRESETS.high;
+  const setPreset = (name) => {
+    q = PRESETS[name] || PRESETS.high;
+    gfxU.uGfx.value = q.rel;
+    gfxU.uPar.value = q.par;
+    gfxU.uPud.value = q.mirror ? 1 : 0;
+    mirrorU.uReflOn.value = 0;
+    for (const fl of floorViews) fl.lightQuality?.(name === 'low');
+  };
+  const air = createAir();
+  // le miroir de l'image qui vient (l'eau, sinon le sol de l'étage où l'on est) ; aucun sur une caméra de surveillance
+  // en qualité haute, le reflet des sols n'est refait qu'une image sur deux : chaque point y est cherché par sa place dans le
+  // monde (uReflM est celle de l'image gardée), le retard ne se voit pas. L'eau des Poolrooms, elle, l'est à chaque image
+  let mirrorKept = false;
+  const mirrorPass = (off) => {
+    mirrorKept = !mirrorKept && !off && !L2 && q.mirror < 500 && mirrorU.uReflOn.value > 0;
+    if (mirrorKept) return;
+    mirrorU.uReflOn.value = 0;
+    if (!off) (floorViews[viewFloor] || floorViews[0]).reflect(camera, [held, motes.points], q);
+  };
+  const motes = createMotes(700);
+  scene.add(motes.points, motes.sparks);
+  vhs.setAir((cam, depth) => {
+    const fv = floorViews[viewFloor] || floorViews[0];
+    return air.update(cam, depth, { look, q, bake: fv.bake, floorY: fv.floorY, ceil: CEIL, fog: scene.fog ? scene.fog.density : 0, lamp: flashLight, hazeOn: !cctvNow });
+  });
+  let cctvNow = false; // l'image est celle d'une caméra de surveillance (pas de lampe torche à cette place)
   let viewFloor = 0; // l'étage du joueur regardé (pour savoir si la phase rouge a commencé chez lui)
 
   // Lampe torche du joueur (attachée à la caméra)
@@ -5857,6 +5951,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   const res = autoRes(); // résolution dynamique : commence au plus haut (borné par ce que permet l'écran)
   let compiled = false; // les matériaux sont compilés : on peut dessiner (voir api.compiled)
   let primed = null; // appelé dès qu'une image a été préparée sans être dessinée (voir api.compiled)
+  let autoMid = false; // « Auto » a dû passer aux effets de la qualité moyenne
   let autoLow = false; // « Auto » a dû passer aux effets de la qualité basse (voir plus bas)
   let floorT = 0; // secondes passées à la définition plancher, l'image peinant encore
   let qualityWas = null; // la qualité déjà appliquée au filtre (il ne retaille l'image que si elle change)
@@ -5891,7 +5986,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     monsterGroup,
     vhs,
     // les effets de l'image, un par un (diagnostic : gfxdebug.js)
-    gfx: createGfx({ vhs, scene, grade, mirror: () => floorViews[0].mirrorU, reflect: () => floorViews.forEach((fv) => fv.reflect(camera, [held])) }),
+    gfx: createGfx({ vhs, scene, grade, air, motes, preset: () => q, reflect: mirrorPass, water: L2 }),
     get lightHere() {
       return lightNow;
     },
@@ -5984,9 +6079,9 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         qualityWas = OPTS.quality;
         vhs.setQuality?.(OPTS.quality === 'auto' ? 'high' : OPTS.quality);
         // Level 1, qualité basse : ni ombres des feux de couleur, ni lumière dans la poussière
-        const low = OPTS.quality === 'low';
-        for (const fl of floorViews) fl.lightQuality?.(low);
+        setPreset(OPTS.quality === 'auto' ? 'high' : OPTS.quality);
         autoLow = false;
+        autoMid = false;
         floorT = 0;
       }
     },
@@ -6056,7 +6151,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       viewFloor = P.floor || 0;
       for (const fv of floorViews) fv.update(sim, P, time, dt);
       if (fishView) fishView.update(sim, P, time, dt);
-      if (oceanView) oceanView.update(sim, time, dt);
+      if (oceanView) oceanView.update(sim, time, dt, camera);
 
       // 1. Caméra : balancement lent de la marche, plus marqué en courant ; une chute la fait plonger d'un étage
       if (P.moving) bob += dt * (P.running ? 9 : 5.5);
@@ -6511,8 +6606,11 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         if (!autoLow && ln <= RES_MIN && res.avg > 20) {
           floorT += dt;
           if (floorT > 4) {
-            autoLow = true;
-            for (const fl of floorViews) fl.lightQuality?.(true);
+            // d'abord sans miroir ni parallaxe ; si ça ne suffit pas, 4 s plus tard, le strict nécessaire
+            floorT = 0;
+            if (autoMid) autoLow = true;
+            autoMid = true;
+            setPreset(autoLow ? 'low' : 'medium');
           }
         } else if (!autoLow) floorT = 0;
       }
@@ -6555,7 +6653,10 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       cullFor(inset.due(shotQ) ? { x: S.x, y: ey, z: S.z, fr: inset.frustum(shotQ, eyeQ, fov, insetFr) } : null);
       // au poste : on se voit soi-même, assis, sur la caméra qui filme le poste
       if (cctvCam) avatars.update(P, true, feetY(sim.stairs, P.x, P.z, P.floor || 0), lightNow, dt, time);
-      if (!cctvCam) for (const fv of floorViews) fv.reflect(camera, [held]);
+      cctvNow = !!cctvCam;
+      motes.update(dt, time, vhs.lines, cctvCam ? 0 : q.motes, camera, (floorViews[P.floor || 0] || floorViews[0]).bake, (floorViews[P.floor || 0] || floorViews[0]).floorY, CEIL, air.u);
+      motes.points.material.uniforms.uK.value = look.motes;
+      mirrorPass(cctvCam);
       if (!compiled) {
         primed();
         primed = null;
@@ -6594,6 +6695,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     },
   };
   liveScene = api;
+  detailTex();
   api.applyOptions();
   // les matériaux se compilent en arrière-plan AVANT la première image : tant que ce n'est pas fini, rien n'est
   // dessiné (render ne fait rien). Avant, le dessin commençait tout de suite, et chaque matériau pas encore prêt
