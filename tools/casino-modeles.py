@@ -540,6 +540,6 @@ if PALACE:
 
 for o in bpy.data.objects: o.select_set(True)
 f = os.path.join(ROOT, 'models', 'palace.glb' if PALACE else 'salle.glb')
-bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
+bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=10,
                           export_draco_position_quantization=14, export_draco_normal_quantization=9, export_draco_texcoord_quantization=12, export_draco_color_quantization=8, export_animations=False)
 print('##', os.path.getsize(f) // 1024, 'Ko')

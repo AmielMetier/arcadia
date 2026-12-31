@@ -19,3 +19,4 @@ salle.glb et palace.glb (tables, bornes, bar, pupitre, chaises, bouquets, cadres
 Musique et applaudissements de la salle : « Sunny Side Up » d'Alex McCulloch et « R19-34-Golf Crowd Applauds » de craigsmith (CC0),
 lus dans golf/music et golf/sounds (crédits complets sur place).
 Bruits de pas : Kenney, Impact Sounds (CC0), lus dans royale/sounds (crédits complets sur place).
+Chandelier_01, marble_bust_01 et CashRegister_01 : copies allégées (géométrie Draco) de celles de backrooms/models/hotel/ (Poly Haven, CC0).

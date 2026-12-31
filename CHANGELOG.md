@@ -1,6 +1,6 @@
 # Journal des versions — Arcadia
 
-## 5.201 — 31 décembre 2026
+## 5.202 — 31 décembre 2026
 - **The Backrooms** — quand tu cours, les murs et le sol filent sur les bords de l'image, comme dans une vraie caméra ; le centre reste net pour voir où tu vas.
   - Tourner la tête en courant file aussi l'image, sans jamais la noyer
   - Réglage « Flou de course » dans ⚙ Image, de coupé à 100 % ; il se coupe aussi quand « Caméra à l'épaule » est à 0
@@ -31,6 +31,11 @@
   - En qualité « Auto », une machine qui peine perd d'abord des reflets, et garde une image nette
   - Nouveau menu ⚙ en pleine partie, rangé par onglets : un onglet « Graphismes » règle un par un la définition, les textures, le relief, les ombres portées, les ombres des recoins, les reflets, la brume, la poussière, le halo des lampes et le grain, chacun sur plusieurs niveaux
   - Nouvelle qualité « Ultra », et « Perso » dès que tu touches un réglage ; en « Basse », ces effets sont coupés pour les petites machines
+
+## 5.201 — 31 décembre 2026
+- **Arcadia Casino** — fini la salle qui s'affiche à moitié vide pendant une quinzaine de secondes : un écran de chargement attend que tout soit en place.
+  - Le casino s'ouvre aussi bien plus vite, surtout la première fois
+  - Même chose dans l'ascenseur du salon VIP : les portes s'ouvrent sur une salle complète
 
 ## 5.200 — 31 décembre 2026
 - **Accueil** — les vidéos des jeux sont toutes refaites : de petites scènes animées en 3D, avec trois plans par jeu, à la place des anciens montages de captures.

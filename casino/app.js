@@ -224,7 +224,7 @@ async function goLevel(level) {
   try {
     const old = casino; casino = null; old.dispose(); S.level = level; await pause(60); casino = build(level);
     casino.setBloom(S.bloom); if (S.q) casino.setQuality(S.q); sfx.speakers = casino.speakers; // l'arrivée en jeu : derrière les portes
-    while (S.alive && casino && !casino.settled && performance.now() - t0 < 15000) await pause(80);
+    while (S.alive && casino && !casino.ready && performance.now() - t0 < 45000) await pause(80);
     if (!S.alive) return;
     casino.setRoulette({ phase: RLC.phase || 'bets', endsAt: RLC.endsAt, history: RLC.history, players: [...RLR.players.values()], result: RLC.phase === 'result' ? RLC.result : null });
     if (RLC.phase === 'spin' && RLC.result != null) casino.rouletteSpin(RLC.result, Math.max(300, RLC.endsAt - Date.now()), () => sfx.play('ball', { vol: rlHear() }));
@@ -885,7 +885,7 @@ function frame(now) {
 // l'image s'allège toute seule si le PC ne suit pas (moins de 24 images par seconde pendant 3 s), sans jamais remonter
 const FPS = { t: 0, n: 0, bad: 0 };
 function watchFps(now) {
-  if (!casino || !casino.settled || document.hidden || now - FPS.t > 3000) { FPS.t = now; FPS.n = FPS.bad = 0; return; } // chargement, onglet caché ou longue pause : on repart
+  if (!casino || !casino.ready || document.hidden || now - FPS.t > 3000) { FPS.t = now; FPS.n = FPS.bad = 0; return; } // chargement, onglet caché ou longue pause : on repart
   FPS.n++;
   if (now - FPS.t < 1000) return;
   const fps = FPS.n * 1000 / (now - FPS.t);
@@ -965,5 +965,14 @@ function boot(info) {
   if (claimed) sfx.play('chime');
   tick();
   raf = requestAnimationFrame(frame);
+  waitRoom();
+}
+// écran de chargement : il ne s'en va que quand la salle est prête (le Hub garde le sien par-dessus pendant ce temps)
+function waitRoom() {
+  const el = $('#loading'), bar = el.querySelector('i'), t0 = performance.now(); let k = 0;
+  const iv = setInterval(() => {
+    if (S.alive && casino && !casino.ready && performance.now() - t0 < 60000) { k = Math.max(k, casino.progress); bar.style.transform = `scaleX(${k.toFixed(3)})`; return; }
+    clearInterval(iv); bar.style.transform = 'none'; el.classList.add('gone'); setTimeout(() => el.remove(), 500);
+  }, 100);
 }
 if (H.embedded) H.on('init', boot); else boot({ role: 'solo', myId: 0 });

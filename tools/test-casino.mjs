@@ -1,4 +1,5 @@
 // Arcadia Casino : tests du moteur (porte-monnaie, tirages, machine à sous). node tools/test-casino.mjs
+import { spawnSync } from 'node:child_process';
 import * as E from '../casino/engine/economy.js';
 import * as S from '../casino/engine/games/slots.js';
 import { randInt, seeded } from '../casino/engine/rng.js';
@@ -380,6 +381,11 @@ ok(CA.CASES.risquee.items.at(-1).value === 2500 && CA.CASES.highroller.items.at(
   const app = readFileSync(new URL('../casino/app.js', import.meta.url), 'utf8'), body = app.slice(app.indexOf('function onMsg('));
   const self = body.indexOf('if (from === S.myId) return;'), first = body.indexOf("if (m.t === ");
   ok(self > 0 && self < first, 'réseau : le jeu ignore ses propres messages avant de les lire');
+}
+
+{ // l'ouverture demande d'emblée tous les modules et les gros fichiers
+  const { status } = spawnSync(process.execPath, [new URL('./casino-precharge.mjs', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'), '--check']);
+  ok(status === 0, 'précharge du casino à jour (node tools/casino-precharge.mjs)');
 }
 
 console.log(fails ? `${fails} échec(s) sur ${n}` : `OK : ${n} vérifications`);

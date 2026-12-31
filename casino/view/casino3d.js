@@ -86,12 +86,16 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   color = pow( max( color, 0.0 ), vec3( 1.42 ) ) * 1.14;
   return clamp( mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, 1.2 ), 0.0, 1.0 );
 }`);
+// fichiers demandés et arrivés (tous les chargeurs de la page passent par ce gestionnaire, images et modèles)
+const LOADS = { done: 0, total: 0 };
+THREE.DefaultLoadingManager.onStart = THREE.DefaultLoadingManager.onProgress = (url, done, total) => { LOADS.done = done; LOADS.total = total; };
 export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReact = () => {}, grouped = true, level = 'hall', quality = 0 } = {}) {
   // deux étages, un seul à la fois : la grande salle ('hall') et le sous-sol VIP ('vip'), mêmes jeux sur un autre plan ; au sous-sol, les places portent un « v » devant leur nom
   const VIP = level === 'vip', ID = VIP ? 'v' : '';
   const SPAWN = VIP ? { x: 0, z: 13.6, yaw: 0 } : { x: 0, z: 24.5, yaw: 0 };
   const WHEEL = VIP ? { x: -14.47, z: -13.84, y: 3.1, r: 2.4, ry: 0.4825, base: 2.7, away: 4.4 } : { x: 0, z: 2, y: 3.1, r: 2.4, ry: 0, base: 4.6, away: 6.5 };
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = /[?&]debug/.test(location.search); // relire le journal de chaque matière bloque le démarrage
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping; // couleurs d'appareil photo : les lampes blanchissent, rien ne devient fluo
@@ -142,7 +146,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   const repaint = (t) => t.userData.paint();
   // les polices du site arrivent après le premier dessin : on repeint les enseignes quand elles sont là
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (alive) redraws.forEach((f) => f()); });
-  const loader = new THREE.TextureLoader();
+  const loader = new THREE.TextureLoader(), first = { ...LOADS };
   const photos = {};
   function photo(name, rx = 1, ry = 1) {
     if (!photos[name]) { const t = loader.load(BR + 'tex/' + name); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; photos[name] = t; }
@@ -173,9 +177,8 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   // ---------- matières
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const bake = createBake(VIP ? LUMIERE_VIP : LUMIERE, VIP ? {} : { sol: [1.1, 2.1, 0.42], murs: [1.9, 1.15, 0.5], plafond: [1.9, 1.35, 0.25], nuages: [3.1, 1.15, 0.2] });
-  // la première image attend la lumière (petites images, vite là), 4 s au plus : on n'entre pas dans une salle à moitié éclairée
-  let lit = false;
-  Promise.race([Promise.resolve().then(() => Promise.all([bake.loaded, furnished])), new Promise((ok) => setTimeout(ok, 4000))]).then(() => { lit = true; });
+  // rien n'est montré avant que tout soit là (`lit`, plus bas) ; l'écran de chargement (#loading, app.js) suit `progress` et `ready`
+  let lit = false, ready = false;
   const floorBake = bake.surface('sol', V(-24, 0, 26), V(48, 0, 0), V(0, 0, -46), V(0, 1, 0));
   // matières propres au casino (casino/tex) ; repeat : par unité de coordonnée (souvent le mètre)
   const own = (name, rx, ry = rx, srgb = false) => { const t = loader.load('tex/' + name); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(rx, ry); return t; };
@@ -693,14 +696,14 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   box(1.02, 0.08, 4.02, M.gold, -8.3, 0.95, 21);
   solid(-8.3, 21, 0.65, 2.1);
   place(sign('CAISSE', null, '#33e6ff', 2, 0.45), -9.82, 3.1, 21, Math.PI / 2);
-  put(HOTEL + 'CashRegister_01.glb', [[-8.3, 1.16, 20.2, Math.PI / 2]]);
+  put(MD + 'CashRegister_01.glb', [[-8.3, 1.16, 20.2, Math.PI / 2]]);
   put(HOTEL + 'sofa_02.glb', [[8.6, 0, 19.6, -Math.PI / 2], [8.6, 0, 22.6, -Math.PI / 2]]);
   solid(8.6, 21.1, 0.6, 2.6);
   piece('bouquet', [[-9.2, 0, 17], [9.2, 0, 17], [-9.2, 0, 25.2], [9.2, 0, 25.2]]);
-  put(HOTEL + 'Chandelier_01.glb', [[0, 0, 19.5, 0, 1.4], [0, 0, 23, 0, 1.4]], { hang: LOBBY_H });
+  put(MD + 'Chandelier_01.glb', [[0, 0, 19.5, 0, 1.4], [0, 0, 23, 0, 1.4]], { hang: LOBBY_H });
   // bustes sur colonnes de marbre noir, devant l'arche
   for (const x of [-8, 8]) { box(0.6, 1.2, 0.6, M.marbleB, x, 0.6, 17.2); solid(x, 17.2, 0.35, 0.35); }
-  put(HOTEL + 'marble_bust_01.glb', [[-8, 1.2, 17.2, 0], [8, 1.2, 17.2, 0]]);
+  put(MD + 'marble_bust_01.glb', [[-8, 1.2, 17.2, 0], [8, 1.2, 17.2, 0]]);
   spot({ id: 'entree', kind: 'place', title: 'Entrée', x: 0, z: 24, reach: 0, stand: { x: 0, z: 24.5, yaw: 0 }, ready: true });
   }
   // tabourets : au sous-sol le modèle en bois ; dans la grande salle, une assise ronde capitonnée de velours sur un pied de laiton
@@ -1404,7 +1407,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     for (const [x, z] of around(BAR.x, BAR.z, 2.45, 8)) add(new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6), M.gold, x, 4.05, z);
     round(BAR.x, BAR.z, 2.9);
     seats(around(BAR.x, BAR.z, 3.3, 11, 0.15).map(([x, z]) => [x, 0, z, 0, 0.9]));
-    put(HOTEL + 'CashRegister_01.glb', [[BAR.x + 1.6, 1.16, BAR.z + 1.75, 0.75 + Math.PI]]);
+    put(MD + 'CashRegister_01.glb', [[BAR.x + 1.6, 1.16, BAR.z + 1.75, 0.75 + Math.PI]]);
     spot({ id: 'bar', kind: 'bar', title: 'Bar', x: BAR.x, z: BAR.z, reach: 5, stand: { x: BAR.x + 4.1, z: BAR.z + 0.4, yaw: Math.PI / 2 }, ready: true });
   }
   // restaurant : tables rondes nappées et leurs chaises
@@ -2043,14 +2046,38 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   // ---------- reflets : la salle éclairée et meublée est photographiée en son centre et sert d'environnement
   const posed = Promise.all(pending);
   let settled = false;
-  Promise.all([posed, bake.loaded, studio]).then(() => {
+  const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  // les matières se compilent toutes à la fois, sur plusieurs fils, dès que la salle est montée et pendant que les fichiers arrivent ;
+  // laissées au premier dessin, elles passeraient une par une en bloquant tout (près de 10 s). Vers une image, comme au vrai dessin
+  // de la grande salle : c'est une autre version de chaque matière que vers l'écran
+  const compile = async () => {
     if (!alive) return;
-    const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    const eye = new THREE.CubeCamera(0.1, 60, rt); eye.position.set(-6, 2.4, 6); scene.add(eye); if (grouped) crowd.update(eye, true); eye.update(renderer, scene); scene.remove(eye);
-    const pm = new THREE.PMREMGenerator(renderer), env = pm.fromCubemap(rt.texture);
-    envRT.dispose(); envRT = env; scene.environment = env.texture; scene.environmentIntensity = 1; pm.dispose(); rt.dispose();
+    const old = renderer.getRenderTarget(), t0 = performance.now(); renderer.setRenderTarget(cubeRT);
+    try { renderer.compile(scene, camera); } finally { renderer.setRenderTarget(old); }
+    while (alive && performance.now() - t0 < 15000 && renderer.info.programs.some((p) => !p.isReady())) await new Promise((ok) => setTimeout(ok, 25));
+  };
+  studio.then(compile);
+  Promise.all([posed, bake.loaded, studio]).then(compile).then(() => {
+    if (!alive) { cubeRT.dispose(); return; }
+    const eye = new THREE.CubeCamera(0.1, 60, cubeRT); eye.position.set(-6, 2.4, 6); scene.add(eye); if (grouped) crowd.update(eye, true); eye.update(renderer, scene); scene.remove(eye);
+    const pm = new THREE.PMREMGenerator(renderer), env = pm.fromCubemap(cubeRT.texture);
+    envRT.dispose(); envRT = env; scene.environment = env.texture; scene.environmentIntensity = 1; pm.dispose(); cubeRT.dispose();
     settled = true;
   });
+  // la salle est prête quand ses images et ses modèles sont arrivés, envoyés à la carte graphique et ses matières compilées ;
+  // 40 s au plus : sur une connexion très lente, on entre avec ce qu'on a
+  const nap = (ms) => new Promise((ok) => setTimeout(ok, ms)), born = performance.now(), late = () => performance.now() - born > 40000;
+  (async () => {
+    for (let calm = 0; alive && calm < 3 && !late(); await nap(60)) calm = settled && LOADS.done >= LOADS.total ? calm + 1 : 0;
+    if (!alive) return;
+    const seen = new Set(); let t0 = performance.now();
+    scene.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) for (const k in m) if (m[k] && m[k].isTexture && !m[k].isRenderTargetTexture && m[k].image && (m[k].image.complete ?? true) && m[k].image.width) seen.add(m[k]); });
+    for (const t of seen) { renderer.initTexture(t); if (performance.now() - t0 > 30) { await nap(0); if (!alive) return; t0 = performance.now(); } }
+    await compile();
+    if (!alive) return;
+    lit = true; step(0, null, null); ready = true;
+    setTimeout(() => { if (alive) gens.refine(); }, 1500);
+  })();
 
   // ---------- caméra et marche
   const P = { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw, pitch: 0 };
@@ -2202,7 +2229,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     // où tombe à l'écran un point du tapis (u, v) d'une table, en pixels ; slotAt : la place d'une carte
     tableScreen, slotAt: (id, s) => { const k = VIP ? id.slice(1) : id; return TABLES[k].slot(s, tableState.get(k)); },
     machineIds: () => [...screens.keys()], seatIds: () => [...screens.keys(), ...[...seatSpots.keys()].map((k) => ID + k)],
-    bake, gens, scene, posed, get settled() { return settled; }, lamps: { down: DOWN, sconces, art: artLamps, hung, clouds: CLOUDS }, // lu par tools/casino-lumiere.html
+    bake, gens, scene, posed, get settled() { return settled; }, get ready() { return ready; }, get progress() { return 0.8 * (LOADS.done - first.done) / Math.max(110, LOADS.total - first.total) + (settled ? 0.15 : 0); }, // 110 : à peu près ce que demande la grande salle lamps: { down: DOWN, sconces, art: artLamps, hung, clouds: CLOUDS }, // lu par tools/casino-lumiere.html
     info: renderer.info, setBloom: (on) => { bloomOn = !!on; },
     // qualité : 0 haute, 1 moyenne (sans halo), 2 basse (image moins fine), 3 encore moins (allègement automatique seulement)
     setQuality(q) { const pr = Math.min(devicePixelRatio || 1, [1.5, 1.25, 1, 0.75][q]); lowQ = q > 0; gens.setQuality(q); if (cabaret.setQuality) cabaret.setQuality(q); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); resize(); }, setRoulette, rouletteSpin, show: cabaret, get rouletteBusy() { return !!RLS.spin; },
