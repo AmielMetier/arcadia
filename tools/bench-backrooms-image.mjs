@@ -177,6 +177,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws;
 const stop = () => { try { ws && ws.close(); } catch { /* déjà fermé */ } chrome.kill(); server.kill(); };
 process.on('exit', stop);
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1)); // (coupée, la mesure referme son serveur : resté ouvert, il servirait un autre code à la suivante)
+server.on('exit', (code) => { if (code) { console.log(`ERREUR port ${PORT} déjà pris : --port pour en changer`); process.exit(1); } });
 
 async function connect() {
   for (let i = 0; i < 60; i++) {
