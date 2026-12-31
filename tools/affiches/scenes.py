@@ -46,7 +46,7 @@ def cordon():
             y = 5 + k * 5.2; col = ('#e8cfa8', '#d9b48a', '#eadfc8', '#c98f6e')[(k + s) % 4]; h = 8 + (k * 3 % 4); box(6, 5.1, h, M(col, 0.85), (s * 10.6, y, h / 2)); box(6.4, 5.2, 0.35, M('#f3ead8', 0.7), (s * 10.6, y, h)); box(6, 5.1, 1.6, M('#5d6b7a', 0.6), (s * 10.6, y, h + 0.8), r=0.6)
             for a in range(3):
                 for b in range(int(h // 2.3)): box(0.1, 0.95, 1.4, M('#2a3b50', 0.12, coat=1), (s * 7.58, y - 1.6 + a * 1.6, 1.5 + b * 2.3)); box(0.2, 1.2, 0.1, M('#f3ead8', 0.7), (s * 7.55, y - 1.6 + a * 1.6, 0.72 + b * 2.3))
-    glb(C + 'vehicules.glb', (-4.9, 1.6, 0), PI - 0.45, only=('fourgon',), h=2.3)
+    piece('cordon', 'fourgon', (-5.0, 1.7, 0), 0.5, 0.95, quart=False); piece('cordon', 'canon', (5.6, 3.0, 0), -0.55, 0.95, quart=False, tourne={'lance': 0.3}); piece('cordon', 'canard', (0.6, 12.5, 0), 0.1, 1.05, quart=False)
     for x, y, r in ((-1.9, 2.4, 0.5), (1.2, 2.5, 0.35), (4.1, 2.2, 0.55)): smoke(r * 1.9, (x, y, r * 0.8), ('#ff9ab0', '#ffe28a', '#9ad0ff')[int(x) % 3], 2.2, 2.0)
     for k in range(120): box(0.06, 0.004, 0.09, M(('#ff4b5c', '#ffd23f', '#3fa7ff', '#5fd36a')[k % 4], 0.6), (random.uniform(-6, 6), random.uniform(0, 8), random.uniform(1.5, 6)), (random.random() * 6,) * 3, 0.001)
     sun((-3, -6, 6), 5.5, '#ffe6bf', 0.02); area((0, -5, 4), (0, 2, 1), 420, 4, '#cfe0ff'); cam((0, -6.2, 2.9), (0, 3, 2.35), 31, (0, 1.5, 1.2), 5.6)
@@ -201,9 +201,8 @@ def calcul():
     for k in range(70): ball(random.uniform(0.01, 0.03), M('#ffd98a', glow=8), (random.uniform(-6, 6), random.uniform(0, 7), random.uniform(0.4, 5)), seg=8)
     area((-5, -4, 6), (0, 1, 1), 700, 3, '#ffd0e4'); area((5, -4, 5), (0, 1, 1), 550, 3, '#c4dcff'); area((0, 6, 6), (0, 1, 1), 700, 4, '#b070ff'); cam((1.75, -7.4, 1.7), (1.75, 2, 2.55), 32, (0, 0, 1), 4)
 
-def tank(at, rot, c, k=1.0, vise=0.0):
-    n0 = set(bpy.data.objects); m = M(c, 0.35, coat=0.5); d = M('#2a2d35', 0.6); [box(0.36, 1.9, 0.46, d, (s * 0.62, 0, 0.24), r=0.2) for s in (-1, 1)]; [cyl(0.17, 0.38, M('#6a6f7c', 0.4, 0.7), (s * 0.63, y * 0.42, 0.22), (0, PI / 2, 0)) for s in (-1, 1) for y in (-1.6, -0.55, 0.55, 1.6)]
-    box(1.05, 1.75, 0.38, m, (0, 0, 0.52), r=0.1); box(0.82, 0.86, 0.34, m, (0, 0.08, 0.86), (0, 0, vise), 0.13); R = Matrix.Rotation(vise, 3, 'Z'); p = R @ Vector((0, -0.85, 0)); cyl(0.085, 1.2, d, (p.x, p.y + 0.08, 0.9), (PI / 2, 0, vise)); p = R @ Vector((0, -1.45, 0)); cyl(0.13, 0.22, m, (p.x, p.y + 0.08, 0.9), (PI / 2, 0, vise)); return groupe(n0, at, rot, k)
+def tank(at, rot, c, k=1.0, vise=0.0, nom='tank'):
+    return piece('bastion', nom, at, rot, 0.036 * k, c, '#8affc4', {'tour': vise})
 def groupe(n0, at, rot=0.0, k=1.0):
     r = bpy.data.objects.new('g', None); S['sc'].collection.objects.link(r)
     for o in [o for o in bpy.data.objects if o not in n0 and o != r and not o.parent]: o.parent = r
@@ -211,14 +210,15 @@ def groupe(n0, at, rot=0.0, k=1.0):
 def bastion():
     sky('#ffe3b0', '#3d86d0', 0.9, mid='#b4def2'); ground(70, 60, M('#5fa84a', 0.9, tex='kart/tex/grass.jpg', scale=3), (0, 20, 0), 0.25, 0.2); v = M('#2fbf71', 0.3, coat=0.6); b = M('#e9edf3', 0.35, coat=0.4); g = M('#4a505e', 0.5, 0.3); lum = M('#6dffb0', glow=9); jaune = M('#ffcf33', 0.35, coat=0.4)
     cyl(4.6, 0.5, M('#a9b0bc', 0.7, tex='kart/tex/concrete.jpg', scale=3), (0, 6.6, 0.2), seg=6, bevel=0.06)
-    for r, z, h, m in ((2.1, 0.9, 1.0, b), (1.75, 1.75, 0.8, v), (1.35, 2.5, 0.9, b), (0.95, 3.25, 0.7, v)): cyl(r, h, m, (0, 6.6, z), seg=8, bevel=0.07)
-    ring(1.8, 0.06, lum, (0, 6.6, 1.35)); ring(1.42, 0.05, lum, (0, 6.6, 2.15)); ball(0.72, M('#8affc4', 0.05, glow=4), (0, 6.6, 3.75)); [box(0.1, 0.1, 1.5, g, (math.cos(a) * 0.85, 6.6 + math.sin(a) * 0.85, 4.0), (0, 0, a)) for a in (0.4, 1.97, 3.54, 5.1)]
+    piece('bastion', 'hq', (0, 6.6, 0.4), 0.5, 0.062, '#2fbf71', '#8affc4', {'tourne': 0.4})
     for a in [PI + k * PI / 8 for k in range(9)]:
         if abs(a - 1.5 * PI) < 0.3: continue
-        x, y = math.cos(a) * 5, 6.6 + math.sin(a) * 4.3; box(1.75, 0.5, 1.1, b, (x, y, 0.55), (0, 0, a + PI / 2), 0.05); [box(0.38, 0.56, 0.32, v, (x + math.cos(a + PI / 2) * q, y + math.sin(a + PI / 2) * q * 0.9, 1.2), (0, 0, a + PI / 2), 0.04) for q in (-0.6, 0, 0.6)]
-    for x, y in ((-3.6, 3.3), (3.6, 3.3)): cyl(0.7, 1.7, b, (x, y, 0.85), seg=8); cyl(0.8, 0.25, v, (x, y, 1.75), seg=8); box(0.85, 1.0, 0.55, g, (x, y, 2.15), (0.12, 0, 0), 0.1); [cyl(0.085, 1.3, M('#22252d', 0.4, 0.6), (x + s * 0.2, y - 0.95, 2.05), (PI / 2 + 0.12, 0, 0)) for s in (-1, 1)]
+        piece('bastion', 'wall', (math.cos(a) * 5, 6.6 + math.sin(a) * 4.3, 0), a, 0.048, '#2fbf71')
+    for x in (-3.6, 3.6): piece('bastion', 'turret', (x, 3.0, 0), 0, 0.05, '#2fbf71', '#8affc4', {'tour': 0.12 if x < 0 else -0.12})
+    for x, y, n in ((-5.6, 5.6, 'tesla'), (5.8, 6.0, 'barracks')): piece('bastion', n, (x, y, 0), 0.4, 0.045, '#2fbf71', '#8affc4')
+    for x, y, n in ((-2.7, 1.5, 'marine'), (-2.1, 2.1, 'marine'), (2.7, 0.6, 'marine'), (0.0, 1.9, 'rocket')): piece('bastion', n, (x, y, 0), 0.1, 0.042, '#2fbf71')
     for x, y, r, vv in ((-1.35, 0.7, 0.35, 0.25), (1.35, 1.5, 0.1, -0.35)): tank((x, y, 0.05), r, '#2fbf71', 0.95, vv)
-    for x, y, r in ((-4.3, -1.6, 2.5), (4.2, -1.5, -2.5), (6.0, 1.4, -2.0)): tank((x, y, 0.05), r, '#e0392c', 0.95, 0.2)
+    [tank((x, y, 0.05), r, '#e0392c', 0.95, 0.2, n) for x, y, r, n in ((-4.3, -1.6, 2.5, 'tank'), (4.2, -1.5, -2.5, 'titan'), (6.0, 1.4, -2.0, 'tank'))]
     for a, c in (((-3.4, 2.1, 2.0), (-4.5, -0.4, 0.9)), ((3.8, 2.1, 2.0), (4.3, -0.3, 0.9))): tube([a, c], 0.04, M('#8affc4', glow=30)); ball(0.3, M('#ffb347', glow=14), c, seg=16); smoke(0.75, (c[0], c[1], c[2] + 0.3), '#5a4a40', 3, 2)
     for x, y in ((-7, 8), (7.2, 7.5), (-6.2, 5.0)): [mesh([(0, 0, 1)] + [(math.cos(q) * 0.3, math.sin(q) * 0.3, 0.25) for q in [w * TAU / 6 for w in range(6)]] + [(0, 0, -0.3)], [(0, 1 + i, 1 + (i + 1) % 6) for i in range(6)] + [(7, 1 + (i + 1) % 6, 1 + i) for i in range(6)], M('#3fe0ff', 0.05, glow=1.6, coat=1), (x + random.gauss(0, 0.5), y + random.gauss(0, 0.5), 0), (random.gauss(0, 0.3), random.gauss(0, 0.3), 0), random.uniform(0.7, 1.7), 0.1) for _ in range(6)]
     foret([(s * random.uniform(9, 22), random.uniform(9, 32)) for _ in range(28) for s in (-1, 1)], (3, 5.5)); sun((-5, -4, 6), 5, '#ffe9c4'); area((3, -6, 4), (0, 2, 1), 260, 4, '#d5e6ff'); cam((0, -9.4, 3.5), (0, 4, 3.3), 32, (0, 1, 1), 6)
@@ -259,20 +259,21 @@ def filrouge():
     for i in range(4): ball(0.055, M(('#ff2a1a', '#ff2a1a', '#ffb01a', '#3a1210')[i], glow=(12, 12, 9, 0)[i]), (0.62 + i * 0.34, 1.05, 0.81), seg=16)
     bulb((1.15, 0.9, 1.45), 42, '#ff2a18', 0.25); spot((-3.2, -1.2, 5.2), (0, 1.2, 0.8), 1100, '#ffd6a0', 0.75, 0.6, 0.15); area((4, 3.5, 3.5), (0, 1.5, 0.8), 170, 2, '#6f9cff'); area((0, -4, 2.2), (0, 1, 0.9), 45, 2, '#ffe6cc'); area((0, 2, 5), (0, 1.5, 0.8), 260, 3, '#ffe2c0'); cam((0.1, -3.7, 3.7), (0.05, 1.35, 1.3), 36, (0, 0.9, 1.1), 5)
 
-def kart_(at, rot, c1, c2, k=1.0, tilt=(0, 0)):
-    n0 = set(bpy.data.objects); a = M(c1, 0.16, coat=1); b = M(c2, 0.2, coat=1); d = M('#17191f', 0.55); al = M('#d3d8e2', 0.15, 1); lum = M(c2, glow=9)
-    box(0.72, 1.9, 0.2, a, (0, 0, 0.3), r=0.09); box(0.5, 0.95, 0.24, a, (0, -0.95, 0.38), (-0.14, 0, 0), 0.11); box(1.35, 0.26, 0.1, b, (0, -1.42, 0.25), r=0.045); [box(0.34, 0.95, 0.26, a, (s * 0.52, 0.1, 0.33), r=0.1) for s in (-1, 1)]; box(0.62, 0.16, 0.68, d, (0, 0.5, 0.72), (0.22, 0, 0), 0.07); box(1.2, 0.32, 0.05, b, (0, 0.98, 0.98), (0.15, 0, 0), 0.02); [box(0.05, 0.22, 0.5, d, (s * 0.38, 0.92, 0.72)) for s in (-1, 1)]
-    for x, y, r, w in ((-0.68, -0.85, 0.27, 0.27), (0.68, -0.85, 0.27, 0.27), (-0.7, 0.72, 0.33, 0.36), (0.7, 0.72, 0.33, 0.36)): cyl(r, w, d, (x, y, r), (0, PI / 2, 0), bevel=0.07); [cyl(r * 0.58, 0.02, al, (x + s * w / 2, y, r), (0, PI / 2, 0)) for s in (-1, 1)]; ring(r * 0.6, 0.02, lum, (x + math.copysign(w / 2 + 0.01, x), y, r), (0, PI / 2, 0))
-    [cyl(0.07, 0.45, al, (s * 0.2, 1.08, 0.45), (PI / 2 - 0.2, 0, 0)) for s in (-1, 1)]; [ball(0.07, M('#7ff0ff', glow=30), (s * 0.2, 1.35, 0.5), (1, 3.2, 1), seg=16) for s in (-1, 1)]
-    ball(0.27, b, (0, 0.18, 0.74), (0.95, 0.8, 1.15)); ball(0.33, a, (0, 0.12, 1.28)); ball(0.3, M('#0b1020', 0.03, coat=1), (0, 0.045, 1.29), (0.94, 0.96, 0.6)); tube([(-0.2, -0.24, 1.3), (0, -0.29, 1.29), (0.2, -0.24, 1.3)], 0.028, lum); ring(0.17, 0.028, d, (0, -0.32, 0.8), (PI / 2 - 0.5, 0, 0))
-    [tube([(s * 0.24, 0.12, 0.92), (s * 0.4, -0.1, 0.78), (s * 0.16, -0.3, 0.82)], 0.075, b) for s in (-1, 1)]; [ball(0.09, M('#f4f4f8', 0.4), (s * 0.16, -0.32, 0.83), seg=20) for s in (-1, 1)]; return groupe(n0, at, (tilt[0], tilt[1], rot), k)
+KART_POS = dict(comete=((0.9, 0.95, 0.36), (0.96, -0.95, 0.45), (0.66, -0.36), 0), fleche=((0.82, 1.15, 0.33), (0.92, -1.0, 0.48), (0.56, -0.4), 0), buggy=((0.98, 0.95, 0.5), (1.0, -0.9, 0.56), (0.66, -0.3), 0.18), mastodonte=((1.0, 0.95, 0.42), (1.08, -0.95, 0.56), (0.9, -0.3), 0))   # comme KART_PLAN de kart/index.html
+def kart_(at, rot, modele, pilote, c1, k=1.0, tilt=(0, 0)):
+    """un kart du jeu, ses roues (marquées « roue » : film.py les fait tourner) et son pilote"""
+    n0 = set(bpy.data.objects); av, ar, (h, z), y0 = KART_POS[modele]; piece('kart', modele, (0, 0, y0), 0, 1, c1); piece('kart', pilote, (0, -z, h + y0), 0, 1, c1)
+    for b, (x, y, r) in (('av', av), ('ar', ar)):
+        for s in (-1, 1): w = piece('kart', f'roue_{b}_{modele}', (s * x, -y, r), PI if s > 0 else 0, 1, c1); w['roue'] = -s
+    for s in (-1, 1): ball(0.09, M('#7ff0ff', glow=30), (s * 0.3, 1.75, 0.6 + y0), (1, 3.0, 1), seg=16)
+    return groupe(n0, at, (tilt[0], tilt[1], rot), k)
 def kart():
     sky('#5a1f9a', '#080420', 0.55, mid='#2a0f5a'); X = lambda y: math.sin(max(0, y - 2) * 0.085) * 9; Zz = lambda y: 1.6 * math.sin(max(0, y - 4) * 0.13)
     C = ('#ff2a55', '#ff8a1f', '#ffe02a', '#36e06a', '#25c4ff', '#6a5bff', '#d63cff'); n = 150; w = 8.4 / 7
     for i, c in enumerate(C):
         v = [(X(y) + (i - 3.5 + q) * w, y, Zz(y)) for y in [-7 + k * 0.4 for k in range(n)] for q in (0, 1)]; mesh(v, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(n - 1)], M(c, 0.12, glow=0.55, coat=1))
     for s in (-1, 1): tube([(X(y) + s * 4.35, y, Zz(y) + 0.42) for y in [-7 + k * 1.2 for k in range(50)]], 0.09, M('#eaf6ff', glow=5)); [cyl(0.05, 0.5, M('#c9b8ff', 0.2, 1), (X(y) + s * 4.35, y, Zz(y) + 0.2)) for y in [-6 + k * 2 for k in range(28)]]
-    kart_((-0.75, 0.3, 0.02), 0.32, '#ff2348', '#ffd42a', 1.12, (0, 0.03)); kart_((2.35, 3.0, 0.02), -0.12, '#1f7dff', '#6affea', 1.12); kart_((-2.9, 5.0, 0.03), 0.18, '#2fc95a', '#ffffff', 1.12)
+    kart_((-0.75, 0.3, 0.02), 0.32, 'comete', 'nonnon', '#ff2348', 0.84, (0, 0.03)); kart_((2.45, 2.9, 0.02), -0.12, 'fleche', 'runner', '#1f7dff', 0.84); kart_((-2.9, 4.8, 0.03), 0.18, 'buggy', 'leapfrog', '#2fc95a', 0.84)
     for k, (x, y, z) in enumerate(((1.0, 8.5, 1.3), (-0.9, 8.7, 1.3), (2.9, 8.8, 1.3))): y0 = y; box(0.85, 0.85, 0.85, M('#ffd23f', 0.04, glass=0.75, glow=0.5, coat=1), (X(y) + x, y, Zz(y) + z), (0.5, 0.4, k), 0.09); text('?', 0.7, M('#ffffff', glow=6), (X(y) + x, y - 0.1, Zz(y) + z), (PI / 2, 0, 0), 0.05)
     for x, y, r in ((-0.2, 1.75, 0.2), (0.05, 2.0, 0.26), (-1.55, 1.7, 0.2)): ball(r * 0.5, M('#ff8a2a', glow=24), (x, y, 0.25), seg=12)
     for k in range(34): a = random.uniform(-0.6, 0.6); tube([(-0.45 + random.gauss(0, 0.5), 1.6, 0.1), (-0.45 + random.gauss(0, 0.7) + a, 1.6 + random.uniform(0.2, 1), random.uniform(0.15, 0.7))], 0.009, M('#ffb03a', glow=26))

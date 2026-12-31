@@ -224,6 +224,7 @@
 <script src="../shared/perf.js"></script>
 <script src="../shared/bridge.js"></script>
 <script src="../shared/volume.js"></script>
+<script src="../shared/pieces.js"></script>
 <!-- Three.js r169 embarqué dans le dépôt (shared/vendor) + modules complémentaires (kart/vendor) -->
 <script type="importmap">
   { "imports": {
@@ -315,6 +316,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+// karts et pilotes modelés dans Blender (tools/jeux3d/kart.py) ; s'ils manquent, les formes simples de buildKart et buildDriver prennent le relais
+const PIECES = await window.Pieces.load(THREE, 'models/pieces.bin?v=1').catch(() => null);
 
 /* =============================================================================
    0. RESSOURCES EXTERNES (OPTIONNELLES)
@@ -1338,6 +1341,20 @@ function scatterInstanced(geo, mat, list, { cast = true, colors = null } = {}) {
     if (colors) im.setColorAt(k, colors[k % colors.length]); });
   im.castShadow = cast; im.receiveShadow = true; WORLD.root.add(im); return im;
 }
+/* Arbres et montagnes modelés dans Blender (tools/jeux3d/kart.py) : un lot par matière. plantes() rend false si le modèle manque. */
+const MAT_DECOR = {
+  feuille: std({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }), palme: std({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 }),
+  aiguille: std({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }), tronc: std({ vertexColors: true, roughness: 0.95 }),
+};
+addWind(MAT_DECOR.feuille, 0.01); addWind(MAT_DECOR.palme, 0.016); addWind(MAT_DECOR.aiguille, 0.006);
+for (const m of Object.values(MAT_DECOR)) { m.shadowSide = THREE.DoubleSide; m.userData.keep = true; }
+function plantes(nom, list, { colors = null, cast = true, mat = null } = {}) {
+  if (!PIECES || !PIECES[nom]) return false;
+  const zones = new Map();   // un lot par zone de 130 m : ce qui est derrière la caméra n'est pas dessiné
+  for (const o of list) { const z = Math.floor(o.x / 130) + '_' + Math.floor(o.z / 130); if (!zones.has(z)) zones.set(z, []); zones.get(z).push(o); }
+  for (const L of zones.values()) for (const d of PIECES[nom]) scatterInstanced(d.geo, mat && d.m !== 'tronc' ? mat : MAT_DECOR[d.m], L, { cast, colors: d.m === 'tronc' ? null : colors });
+  return true;
+}
 function rockGeometry() {
   const g = new THREE.DodecahedronGeometry(1, 1), rp = g.attributes.position;
   for (let k = 0; k < rp.count; k++) { _v1.set(rp.getX(k), rp.getY(k), rp.getZ(k)); const f = 1 + noise2(_v1.x * 2 + 3, _v1.z * 2 + _v1.y) * 0.22; rp.setXYZ(k, _v1.x * f, _v1.y * f, _v1.z * f); }
@@ -1352,10 +1369,13 @@ function buildFarMountains(cx, cz, rMin, rMax, count, { hMin = 260, hMax = 520, 
     const snow = smooth(snowLine, snowLine + 0.2, y * nz + noise2(_v1.x * 4, _v1.z * 4) * 0.1); mc[k * 3] = lerp(0.42, 0.95, snow); mc[k * 3 + 1] = lerp(0.55, 0.97, snow); mc[k * 3 + 2] = lerp(0.72, 1.0, snow);
   }
   mGeo.computeVertexNormals(); mGeo.setAttribute('color', new THREE.BufferAttribute(mc, 3));
+  const vraies = snowLine <= 1 && PIECES && PIECES.montagne0;   // massifs de Blender, voilés de bleu par la distance
+  const vMat = vraies ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, color: snowLine < 0.5 ? 0xe4ecf6 : 0xa9bccb, emissive: 0x6f9cc8, emissiveIntensity: 0.3 }) : null;
   const mMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, color });
   for (let k = 0; k < count; k++) {
     const a = (k / count) * Math.PI * 2 + rnd(-0.1, 0.1), r = rnd(rMin, rMax), m = addMesh(mGeo, mMat, { receive: false });
     const h = rnd(hMin, hMax), w = rnd(260, 420); m.scale.set(w, h, w * rnd(0.7, 1.2)); m.rotation.y = rnd(0, 6);
+    if (vraies) { m.geometry = PIECES['montagne' + (k % 2)][0].geo; m.material = vMat; m.scale.set(w * 1.9, h * 1.15, w * 1.9); }
     m.position.set(cx + Math.cos(a) * r, -40, cz + Math.sin(a) * r);
   }
 }
@@ -1755,14 +1775,14 @@ function buildGrandCircuit() {
     }
     const oakFol = foliageGeometry(30, 3.4, 2.8, 3.4, 6.6, 3.4, 1), popFol = foliageGeometry(26, 1.6, 4.6, 1.6, 7.5, 2.6, 2);
     const greens = ['#ffffff', '#e8ffd8', '#d6f0c4', '#f5ffe0'].map((h) => new THREE.Color(h));
-    scatterInstanced(trunkGeometry(6.2, 0.55, 0.32, 3, 4), MAT_TREE.bark, oaks.concat(autumn));
-    scatterInstanced(oakFol, MAT_TREE.leaves, oaks, { colors: greens });
-    scatterInstanced(oakFol, MAT_TREE.autumn, autumn);
-    scatterInstanced(trunkGeometry(7, 0.38, 0.22, 0, 5), MAT_TREE.bark, poplars);
-    scatterInstanced(popFol, MAT_TREE.leaves, poplars, { colors: greens });
-    scatterInstanced(trunkGeometry(3, 0.4, 0.28, 0, 6), MAT_TREE.bark, pines);
-    scatterInstanced(pineGeometry(7), MAT_TREE.pine, pines);
-    scatterInstanced(foliageGeometry(14, 2.6, 1.6, 2.6, 1.2, 2.6, 9), MAT_TREE.leaves, bushes, { colors: greens });
+    if (!plantes('chene', oaks, { colors: greens }) || !plantes('chene_or', autumn)) {
+      scatterInstanced(trunkGeometry(6.2, 0.55, 0.32, 3, 4), MAT_TREE.bark, oaks.concat(autumn));
+      scatterInstanced(oakFol, MAT_TREE.leaves, oaks, { colors: greens });
+      scatterInstanced(oakFol, MAT_TREE.autumn, autumn);
+    }
+    if (!plantes('peuplier', poplars, { colors: greens })) { scatterInstanced(trunkGeometry(7, 0.38, 0.22, 0, 5), MAT_TREE.bark, poplars); scatterInstanced(popFol, MAT_TREE.leaves, poplars, { colors: greens }); }
+    if (!plantes('sapin', pines)) { scatterInstanced(trunkGeometry(3, 0.4, 0.28, 0, 6), MAT_TREE.bark, pines); scatterInstanced(pineGeometry(7), MAT_TREE.pine, pines); }
+    if (!plantes('buisson', bushes, { colors: greens })) scatterInstanced(foliageGeometry(14, 2.6, 1.6, 2.6, 1.2, 2.6, 9), MAT_TREE.leaves, bushes, { colors: greens });
     const tuftGeo = mergeGeometries([new THREE.PlaneGeometry(1.3, 1.0).translate(0, 0.5, 0), new THREE.PlaneGeometry(1.3, 1.0).translate(0, 0.5, 0).rotateY(Math.PI / 2)]);
     const tn = tuftGeo.attributes.normal; for (let k = 0; k < tn.count; k++) tn.setXYZ(k, 0, 1, 0);
     scatterInstanced(tuftGeo, MAT_TREE.tuft, tufts, { cast: false });
@@ -1915,20 +1935,7 @@ function buildGrandCircuit() {
       exclusions.push({ x: Q.x, z: Q.z, r: 9 });
     });
     // Montagnes lointaines (couleur atmosphérique, neige au sommet)
-    const mGeo = new THREE.IcosahedronGeometry(1, 4), mp = mGeo.attributes.position, mc = new Float32Array(mp.count * 3);
-    for (let k = 0; k < mp.count; k++) {
-      _v1.set(mp.getX(k), mp.getY(k), mp.getZ(k)); const y = Math.max(_v1.y, -0.2);
-      const n = 1 + noise2(_v1.x * 2.5 + 4, _v1.z * 2.5 + _v1.y * 2) * 0.18;
-      mp.setXYZ(k, _v1.x * n, y * n, _v1.z * n);
-      const snow = smooth(0.55, 0.75, y * n + noise2(_v1.x * 4, _v1.z * 4) * 0.1); mc[k * 3] = lerp(0.42, 0.95, snow); mc[k * 3 + 1] = lerp(0.55, 0.97, snow); mc[k * 3 + 2] = lerp(0.72, 1.0, snow);
-    }
-    mGeo.computeVertexNormals(); mGeo.setAttribute('color', new THREE.BufferAttribute(mc, 3));
-    const mMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, color: 0xb9cfe6 });
-    for (let k = 0; k < 26; k++) {
-      const a = (k / 26) * Math.PI * 2 + rnd(-0.1, 0.1), r = rnd(1650, 2000), m = addMesh(mGeo, mMat, { receive: false });
-      const h = rnd(260, 520), w = rnd(260, 420); m.scale.set(w, h, w * rnd(0.7, 1.2)); m.rotation.y = rnd(0, 6);
-      m.position.set(TER.cx + Math.cos(a) * r, -40, TER.cz + Math.sin(a) * r);
-    }
+    buildFarMountains(TER.cx, TER.cz, 1650, 2000, 26);
   }
 
   buildStadium(); buildCountryside(); buildVegetation();
@@ -2045,8 +2052,7 @@ function buildWhisky() {
     pines.push({ x, y: y - 0.4, z, s: rnd(0.8, 1.5), r: rnd(0, 6.28) });
     if (rng() < 0.08) rocks.push({ x: x + rnd(-6, 6), y: y - 0.5, z: z + rnd(-6, 6), s: rnd(1, 3), sy: rnd(0.5, 1.2), r: rnd(0, 6) });
   }
-  scatterInstanced(trunkGeometry(3, 0.42, 0.3, 0, 6), MAT_TREE.bark, pines);
-  scatterInstanced(pineGeometry(7), MAT_TREE.pineSnow, pines);
+  if (!plantes('sapin_neige', pines)) { scatterInstanced(trunkGeometry(3, 0.42, 0.3, 0, 6), MAT_TREE.bark, pines); scatterInstanced(pineGeometry(7), MAT_TREE.pineSnow, pines); }
   scatterInstanced(rockGeometry(), std({ map: TEX.rock, normalMap: TEX.rockN, roughness: 0.9, color: 0xc8ccd6 }), rocks);
   const roofMat = std({ map: TEX.snow, roughness: 0.8 }), woodMat = std({ map: TEX.wood, color: 0xb07a52, roughness: 0.85 }), winMat = std({ color: 0x111, emissive: 0xffc46b, emissiveIntensity: 2.2 });
   const chalet = (d, l, rot) => {
@@ -2526,6 +2532,7 @@ function envMats() {
 function scatterPalms(list, seed = 3) {
   if (!list.length) return; const M = envMats();
   for (const [k, sub] of [0, 1].map((k) => [k, list.filter((_, i) => i % 2 === k)])) {
+    if (plantes('palmier' + k, sub)) continue;
     const G = palmGeometry(seed + k * 7, k ? 12.5 : 10.5, k ? 2.8 : 1.6);
     scatterInstanced(G.trunk, M.palmBark, sub); scatterInstanced(G.crown, M.frond, sub); scatterInstanced(G.nuts, M.nut, sub, { cast: false });
   }
@@ -2711,17 +2718,20 @@ function buildJungle() {
   }
   const jungleLeaves = std({ map: TEX.leaves, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, color: 0x9fd08a }); addWind(jungleLeaves, 0.01);
   const greens = [new THREE.Color(0.75, 0.95, 0.7), new THREE.Color(0.6, 0.85, 0.55), new THREE.Color(0.85, 1, 0.75), new THREE.Color(0.55, 0.78, 0.5)];
+  const vrais = plantes('geant', giants, { colors: greens });
+  if (!vrais) {
   scatterInstanced(trunkGeometry(16, 1.3, 0.7, 5, 11), MAT_TREE.bark, giants);
   scatterInstanced(foliageGeometry(46, 8, 3.6, 8, 17, 5.2, 12), jungleLeaves, giants, { colors: greens });
   scatterInstanced(foliageGeometry(20, 4.5, 2.4, 4.5, 11, 3.8, 13), jungleLeaves, giants.filter((_, k) => k % 2), { colors: greens });
+  }
   // contreforts au pied des géants
   const butt = mergeGeometries([0, 1, 2, 3, 4].map((k) => { const b = new THREE.BoxGeometry(0.35, 3, 2.6); b.translate(0, 1.2, 1.5); b.rotateY(k * 1.26); return b.toNonIndexed(); }));
-  scatterInstanced(butt, MAT_TREE.bark, giants, { cast: false });
-  scatterInstanced(trunkGeometry(7, 0.45, 0.28, 3, 17), MAT_TREE.bark, mids);
-  scatterInstanced(foliageGeometry(26, 3.6, 2.6, 3.6, 7.2, 3.4, 18), jungleLeaves, mids, { colors: greens });
+  if (!vrais) scatterInstanced(butt, MAT_TREE.bark, giants, { cast: false });
+  if (!vrais) scatterInstanced(trunkGeometry(7, 0.45, 0.28, 3, 17), MAT_TREE.bark, mids); else plantes('moyen', mids, { colors: greens });
+  if (!vrais) scatterInstanced(foliageGeometry(26, 3.6, 2.6, 3.6, 7.2, 3.4, 18), jungleLeaves, mids, { colors: greens });
   scatterPalms(palms, 21);
   scatterInstanced(fernGeometry(4, 1), M.frond, ferns, { cast: false });
-  scatterInstanced(foliageGeometry(14, 2.6, 1.6, 2.6, 1.2, 2.6, 9), jungleLeaves, bushes, { colors: greens });
+  if (!plantes('buisson_j', bushes, { colors: greens })) scatterInstanced(foliageGeometry(14, 2.6, 1.6, 2.6, 1.2, 2.6, 9), jungleLeaves, bushes, { colors: greens });
   scatterInstanced(rockGeometry(), std({ map: TEX.rock, normalMap: TEX.rockN, color: 0x93a07a, roughness: 0.9 }), rocks);
   { const tuftGeo = mergeGeometries([0, 1, 2].map((k) => new THREE.PlaneGeometry(1.4, 0.9).translate(0, 0.42, 0).rotateY((k * Math.PI) / 3))); scatterInstanced(tuftGeo, MAT_TREE.tuft, tufts, { cast: false }); }
   // lianes qui pendent des géants proches de la route
@@ -3292,10 +3302,10 @@ function buildBeach() {
     if (rng() < 0.6) pines.push({ x, y: y - 0.4, z, s: rnd(0.7, 1.3), sy: rnd(0.7, 1.1), r: rnd(0, 6.28) }); else blocks.push({ x, y: y - 0.8, z, s: rnd(1.2, 3.8), sy: rnd(0.5, 1), r: rnd(0, 6) });
     if (rng() < 0.5) bushes.push({ x: x + rnd(-5, 5), y: y - 0.5, z: z + rnd(-5, 5), s: rnd(0.8, 1.5), sy: rnd(0.6, 1), r: rnd(0, 6) });
   }
-  scatterInstanced(trunkGeometry(3, 0.42, 0.3, 0, 6), MAT_TREE.bark, pines); scatterInstanced(pineGeometry(9), MAT_TREE.pine, pines);
+  if (!plantes('sapin', pines)) { scatterInstanced(trunkGeometry(3, 0.42, 0.3, 0, 6), MAT_TREE.bark, pines); scatterInstanced(pineGeometry(9), MAT_TREE.pine, pines); }
   scatterInstanced(rockGeometry(), chalk, blocks);
   scatterPalms(palms, 41);
-  scatterInstanced(foliageGeometry(14, 2.6, 1.6, 2.6, 1.2, 2.6, 9), MAT_TREE.leaves, bushes);
+  if (!plantes('buisson', bushes)) scatterInstanced(foliageGeometry(14, 2.6, 1.6, 2.6, 1.2, 2.6, 9), MAT_TREE.leaves, bushes);
   scatterInstanced(mergeGeometries([0, 1, 2].map((k) => new THREE.PlaneGeometry(1.4, 0.9).translate(0, 0.42, 0).rotateY((k * Math.PI) / 3))), MAT_TREE.tuft, tufts, { cast: false });
   const umbCols = [0xff4f6a, 0x2fb8ff, 0xffd23a, 0x3ee07a, 0xff8a2a];
   scatterInstanced(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6).translate(0, 1.4, 0), std({ color: 0xeeeeee }), umbrellas, { cast: false });
@@ -4137,9 +4147,35 @@ function buildMaskedFigure(color, { skier = false, seated = false } = {}) {
   mergeStatic(head); mergeStatic(g);
   return g;
 }
+/* ---- modèles Blender : une matière par famille, la couleur et l'ombre des creux sont dans les sommets ---- */
+const _pm = new Map();
+function matPiece(nom, color, paint = null) {
+  if (nom === 'equipe' && paint) return paint;
+  const teint = nom === 'equipe' || nom === 'teinte', key = nom + (teint ? color : '');
+  if (_pm.has(key)) return _pm.get(key);
+  const o = { vertexColors: true, color: teint ? color : 0xffffff };
+  const m = nom === 'lueur' ? new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.6, 2.6, 2.6) })
+    : nom === 'verre' ? new THREE.MeshPhysicalMaterial({ color: 0xbff4ff, roughness: 0.02, transparent: true, opacity: 0.22, clearcoat: 1, envMapIntensity: 1.6, depthWrite: false })
+    : nom === 'equipe' ? new THREE.MeshPhysicalMaterial({ ...o, roughness: 0.3, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06 })
+    : nom === 'chrome' ? new THREE.MeshStandardMaterial({ ...o, roughness: 0.16, metalness: 1, envMapIntensity: 1.25 })
+    : nom === 'lisse' ? new THREE.MeshPhysicalMaterial({ ...o, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 })
+    : new THREE.MeshStandardMaterial({ ...o, roughness: nom === 'teinte' ? 0.78 : 0.7, metalness: 0 });
+  _pm.set(key, m); return m;
+}
+/** pièce « nom » tournée dans le sens du kart (+z = avant) ; ses parties mobiles sont dans userData.parts */
+function piece(nom, color, paint = null, turn = -1) {
+  const { grp, parts } = window.Pieces.build(THREE, PIECES[nom], (m) => matPiece(m, color, paint));
+  grp.traverse((o) => { if (o.isMesh) { o.userData.noMerge = true; if (o.material.transparent) { o.castShadow = false; o.renderOrder = 2; } } });
+  grp.rotation.y = turn * Math.PI / 2; grp.userData.parts = parts; return grp;
+}
 /** Construit le pilote (assis : origine = siège, +z = avant). Retourne { root, head } */
 function buildDriver(ch) {
   const root = new THREE.Group(), head = new THREE.Group(); head.position.set(0, 1.08, 0.02); root.add(head);
+  if (PIECES && PIECES[ch.id]) {
+    const g = piece(ch.id, ch.color), t = g.userData.parts.tete, h = new THREE.Group();
+    root.add(g); t.position.set(0, 0, 0); h.rotation.y = -Math.PI / 2; h.add(t); head.add(h);
+    return { root, head };
+  }
   const col = new THREE.Color(ch.color), dark = col.clone().multiplyScalar(0.55);
   const skin = CM(0xffd2ae, { roughness: 0.6 }), glove = CM(0xf8f8f8, { roughness: 0.5 }), black = CM(0x16161c, { roughness: 0.4 });
   let outfit = CM(col, { roughness: 0.55 }), sleeve = outfit, R = 0.44;
@@ -4267,6 +4303,14 @@ function buildDriver(ch) {
   return { root, head };
 }
 
+// place des roues (x, z, rayon), des échappements (x, y, z, inclinaison) et du siège : les mêmes que dans tools/jeux3d/kart.py
+const _bout = (x, y, z, L, t) => [x, y + Math.sin(t) * L / 2, z - Math.cos(t) * L / 2, t];
+const KART_PLAN = {
+  comete: { av: [0.9, 0.95, 0.36], ar: [0.96, -0.95, 0.45], pot: _bout(0.28, 0.9, -1.35, 0.55, 0.35), siege: [0, 0.66, -0.36] },
+  fleche: { av: [0.82, 1.15, 0.33], ar: [0.92, -1.0, 0.48], pot: _bout(0.22, 0.8, -1.42, 0.5, 0.15), siege: [0, 0.56, -0.4] },
+  buggy: { av: [0.98, 0.95, 0.5], ar: [1.0, -0.9, 0.56], pot: _bout(0.32, 0.95, -1.2, 0.55, 0.6), siege: [0, 0.66, -0.3], y: 0.18 },
+  mastodonte: { av: [1.0, 0.95, 0.42], ar: [1.08, -0.95, 0.56], pot: [0.72, 1.82, -0.95, Math.PI / 2], siege: [0, 0.9, -0.3] },
+};
 /** Kart : retourne { root, body, spinners, frontPivots, exhausts, seat, rearWheels, flames } */
 function buildKart(kt, color) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -4274,6 +4318,17 @@ function buildKart(kt, color) {
     rubber = CM(0x1a1a1e, { roughness: 0.9, map: TEX.tread }), white = PAINT('#f4f6fa'), black = CM(0x101014, { roughness: 0.4 });
   const spinners = [], frontPivots = [], exhausts = [];
   let seat = new V3(0, 0.62, -0.32), rearW = [];
+  const P = PIECES && PIECES[kt.id] ? KART_PLAN[kt.id] : null;
+  if (P) {
+    paint.vertexColors = true; body.position.y = P.y || 0; body.add(piece(kt.id, color, paint));
+    for (const [bout, dir] of [['av', 1], ['ar', -1]]) for (const s of [1, -1]) {
+      const [x, z, r] = P[bout], pivot = new THREE.Group(), spin = new THREE.Group();
+      pivot.position.set(s * x, r, z); root.add(pivot); pivot.add(spin); spin.add(piece(`roue_${bout}_${kt.id}`, color, paint, -s));
+      spinners.push({ g: spin, r }); if (dir > 0) frontPivots.push(pivot); else rearW.push(new V3(s * x, 0, z));
+    }
+    for (const s of [1, -1]) { const [x, y, z, tilt] = P.pot, o = new THREE.Object3D(); o.position.set(s * x, y, z); o.userData.tilt = tilt; body.add(o); exhausts.push(o); }
+    seat = new V3(...P.siege);
+  } else {
   const wheel = (x, z, r, w, front, knobby = false) => {
     const pivot = new THREE.Group(); pivot.position.set(x, r, z); root.add(pivot);
     const spin = new THREE.Group(); pivot.add(spin);
@@ -4346,6 +4401,7 @@ function buildKart(kt, color) {
       wheel(1.0, 0.95, 0.42, 0.4, true); wheel(-1.0, 0.95, 0.42, 0.4, true); wheel(1.08, -0.95, 0.56, 0.58, false); wheel(-1.08, -0.95, 0.56, 0.58, false);
       seat = new V3(0, 0.9, -0.3); break;
     }
+  }
   }
   const flames = exhausts.map((e) => { const f = new THREE.Mesh(FLAME_GEO, FLAME_MAT.clone()); f.visible = false; f.position.copy(e.position); f.rotation.x = -(e.userData.tilt || 0); body.add(f); return f; });
   return { root, body, spinners, frontPivots, exhausts, seat, rearWheels: rearW, flames, paint };

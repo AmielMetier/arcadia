@@ -9,5 +9,15 @@ Affiches des jeux du Hub
    Textes, couleurs et polices : table T de titres.html.
 3. Monter le ?v= de `cover` dans hub/games.js, puis python3 tools/vignettes.py.
 
+Bandes-annonces du Hub (<jeu>/trailer.mp4, 6 secondes, trois plans)
+
+1. Calculer les images (`essai` : deux images par plan, pour contrôler ; reprend où il s'était arrêté) :
+     blender -b --factory-startup -P tools/affiches/film.py -- <dossier> [essai] <jeu> [<jeu>…]
+   m_<jeu> bouge la scène de l'affiche, PLANS donne les deux plans rapprochés. Environ 2 à 5 minutes par jeu (Eevee) ;
+   les jeux de CYCLES (Backrooms, Odyssée) sont bien plus longs.
+2. Monter les vidéos :
+     blender -b --factory-startup -P tools/affiches/film-monter.py -- <dossier> <jeu> [<jeu>…]
+Une scène d'affiche changée demande de refaire sa vidéo. La version du Hub suffit à vider le cache.
+
 Tout vient du dépôt : modèles et textures des jeux (crédits dans leurs dossiers), sprites déjà présents pour Odyssée et Poké Duel.
-Le reste (karts, pantins, tours, plateau, bombe, cerveau…) est modelé dans scenes.py.
+Karts, blindés, fourgon et canard : modèles des jeux (piece de studio.py, faits par tools/jeux3d). Le reste (pantins, tours de Crue, plateau, bombe, cerveau…) est modelé dans scenes.py.

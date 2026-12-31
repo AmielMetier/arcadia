@@ -1,5 +1,16 @@
 # Journal des versions — Arcadia
 
+## 5.200 — 31 décembre 2026
+- **Accueil** — les vidéos des jeux sont toutes refaites : de petites scènes animées en 3D, avec trois plans par jeu, à la place des anciens montages de captures.
+- **Crue** — toute la vallée change de tête : les dix cartes, les tours, les créatures et le village sont modelés en 3D.
+  - Les tours changent d'allure à chaque niveau, les créatures bougent en marchant
+  - Sur téléphone, tous les boutons tiennent enfin dans l'écran
+- **Cyber Kart GP** — nouveaux karts et nouveaux pilotes, bien plus détaillés, du casque aux jantes.
+  - Des forêts, des palmiers et des montagnes refaits au bord des circuits
+- **Bastion Clash** — tous les bâtiments et toutes les unités des deux camps sont refaits, avec de nouveaux arbres, rochers et cristaux sur les cartes.
+- **CRS vs Manifs** — le fourgon-panier, le canon à eau, les voitures, le tracteur, la sono et le canard géant sont remodelés, tout comme les étals, le kiosque et les boucliers.
+- **Accueil** — nouvelles affiches pour Cyber Kart GP, Bastion Clash, CRS vs Manifs, Island Rush et Convoy Storm.
+
 ## 5.199 — 31 décembre 2026
 - **Arcadia Casino** — la grande salle devient un palace : murs de soie verte et boiseries ivoire, moulures dorées, plafonds clairs, lustres de cristal, bouquets de roses, machines laquées ivoire ou bordeaux.
   - Nouveaux meubles : chaises à médaillon, tables aux pieds cannelés, bar à rosaces dorées, tabourets de velours, frontons sur les machines

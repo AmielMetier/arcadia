@@ -1,0 +1,8 @@
+Modèles 3D de Bastion Clash, Cyber Kart GP et CRS vs Manifs, faits par script dans Blender 5
+
+     blender -b --factory-startup -P tools/jeux3d/<bastion|kart|cordon>.py
+écrit <jeu>/models/pieces.bin, lu par shared/pieces.js. Avec « -- <aperçu.png> <modèle>… » : une planche d'aperçu, sans rien écrire dans le jeu. Outils communs dans atelier.py (formes, matières, ombre des creux, écriture).
+
+Un modèle = des morceaux de couleur ; la matière « equipe » prend la couleur du joueur dans le jeu ; part(nom, pivot) sépare une partie
+mobile (tourelle, roue, tête). Après un changement, monter le ?v= de pieces.bin là où le jeu le charge s'il en a un.
+Tout est modelé dans ces scripts : aucune ressource extérieure.

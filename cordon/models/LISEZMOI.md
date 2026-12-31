@@ -15,4 +15,7 @@ textures en WebP, géométrie Draco.
   cobblestone_floor_08 (`quai`), granite_tile_04 (`place`), beige_wall_001 (`enduit`). Ciels : kloofendal_48d_partly_cloudy_puresky (`ciel_jour`),
   venice_sunset (`ciel_soir`), shanghai_bund (`ciel_nuit`).
 
-Le reste (boss, kiosque, étals, préfecture, arc, enseignes, accessoires, icônes, sons, musique) est fait dans le code.
+- `pieces.bin` : fait pour ce jeu dans Blender par `tools/jeux3d/cordon.py` (fourgon, canon à eau, voitures, tracteur, sono, canard, kiosque,
+  colonne, fontaine, étals, bouclier, accessoires).
+
+Le reste (préfecture, arc, enseignes, icônes, sons, musique) est fait dans le code.
