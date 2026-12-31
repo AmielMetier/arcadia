@@ -13,6 +13,7 @@ export function createParoles({ sfx, hud, gens, pos, opts }) {
 
   const at = (id) => gens.people.find((p) => p.id === id);
   const dist = (p) => Math.hypot(p.root.position.x - pos.x, p.root.position.z - pos.z);
+  const mouth = (p) => ({ x: p.root.position.x, y: (p.root.position.y || 0) + 1.5, z: p.root.position.z, face: p.root.rotation.y });
   const rand = (a) => a[Math.floor(Math.random() * a.length)];
 
   function voice(id) {
@@ -42,7 +43,7 @@ export function createParoles({ sfx, hud, gens, pos, opts }) {
     if (mine) sfx.lower(true);
     await new Promise((ok) => {
       if (buf && sfx.ready) {
-        const o = me.clip = sfx.clip(buf, cue[0], cue[1] + 0.05, { out: sfx.voice, vol: mine ? 1.15 : 0.85, x: p.root.position.x, z: p.root.position.z, y: 1.55, near: mine ? 3 : 1.7 });
+        me.p = p; const o = me.clip = sfx.speak(buf, cue[0], cue[1] + 0.05, mouth(p), mine ? { vol: 1.25, close: 2.2 } : { vol: 1.05, close: 1.5 });
         o.end = ok; setTimeout(ok, sec * 1000 + 800); // si l'audio est suspendu en route
       } else setTimeout(ok, sec * 1000);
     });
@@ -95,6 +96,7 @@ export function createParoles({ sfx, hud, gens, pos, opts }) {
   }
 
   return {
+    follow() { for (const o of talking.values()) if (o.clip && !o.clip.done) o.clip.place(mouth(o.p)); }, // à chaque image : la voix suit la personne, et faiblit quand le joueur s'éloigne
     say, talkTo, step, info: (id) => (gx && gx[id]) || null,
     // réaction d'un client à son propre jeu : discrète, seulement si on est à côté
     react(id, won) { const p = at(id); if (p && gx && gx[id] && gx[id].l[won ? 'gagne' : 'perd'] && !talking.size && dist(p) < 6.5) say(id, won ? 'gagne' : 'perd', { mine: false }); },

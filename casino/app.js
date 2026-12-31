@@ -382,12 +382,12 @@ function closeSlots() {
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const playerName = (id) => (H.embedded ? H.playerName(id) : 'Toi');
 function netSend(m) {
-  if (!H.embedded) return;
+  if (!H.embedded || S.role === 'solo') return;
   if (S.role === 'host') H.send('all', { ...m, from: S.myId });
   else H.send('host', m);
 }
 function takeSeat(id) {
-  if (!H.embedded) return;
+  if (!H.embedded || S.role === 'solo') return;
   if (S.role === 'host') { seatFor(S.myId, id); broadcastSeats(); } else H.send('host', { t: 'seat', m: id });
 }
 function seatFor(pid, id) {
@@ -531,8 +531,7 @@ function rlReveal() {
 }
 // mises et gains annoncés au salon (affichés sur le grand écran) ; l'hôte les range lui-même
 function rlTell(m) {
-  if (!H.embedded) { rlNote(S.myId, m); return; }
-  if (S.role === 'host') rlNote(S.myId, m); else H.send('host', m);
+  if (S.role !== 'guest') rlNote(S.myId, m); else H.send('host', m);
 }
 function rlNote(pid, m) {
   if (m.n !== RLR.n) return;
@@ -716,6 +715,7 @@ function redrawBoard() {
 
 function onMsg(from, m) {
   if (!m || typeof m !== 'object') return;
+  if (from === S.myId) return; // le Hub renvoie à l'hôte ses propres messages : les rejouer relançait la donne et les rouleaux en boucle
   if (m.t === 'sp') {
     // un lancer : l'hôte le reçoit d'un invité et le renvoie à tous ; un invité le reçoit de l'hôte
     if (S.role === 'host') {
@@ -864,6 +864,7 @@ function frame(now) {
   if (casino) casino.setBeat(sfx.beat());
   if (casino) casino.step(dt, walking ? moveInput() : null, walking ? S.look : null);
   if (casino) sfx.listen(casino.pos.x, casino.pos.z, casino.pos.yaw);
+  if (paroles) paroles.follow();
   if (casino && walking) { // environ deux pas par seconde, trois en courant
     const d = Math.hypot(casino.pos.x - x0, casino.pos.z - z0);
     const run = d / Math.max(dt, 0.001) > 4.5;

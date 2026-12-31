@@ -46,7 +46,7 @@ addEventListener('message', (e) => {
   else if (d.k === 'ready') { s.ready = true; for (const o of slots) deliver(o, { k: 'roster', players: players(), hostId, ready: info(o).ready, role: info(o).role }); }
   else if (d.k === 'send') {
     stats.msgs++; stats.bytes += JSON.stringify(d.m).length;
-    const to = d.to === 'host' ? [slots.find((o) => o.id === hostId)] : d.to === 'all' ? slots.filter((o) => o !== s) : [slots.find((o) => o.id === d.to)];
+    const to = d.to === 'host' ? [slots.find((o) => o.id === hostId)] : d.to === 'all' ? slots.filter((o) => o !== s || o.id === hostId) : [slots.find((o) => o.id === d.to)];
     for (const o of to) if (o) deliver(o, { k: 'msg', from: s.id, m: d.m });
   }
 });

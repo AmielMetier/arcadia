@@ -1,5 +1,13 @@
 # Journal des versions — Arcadia
 
+## 5.198 — 31 décembre 2026
+- **Arcadia Casino** — au blackjack et au Hold'em, les cartes ne restent plus coincées dans le sabot quand tu joues depuis un salon, et le bruit de jetons en rafale a disparu.
+- **Arcadia Casino** — on voit de nouveau les rouleaux des machines à sous défiler. Ils filent plus vite, avec un flou de vitesse, puis freinent et se calent avec un petit rebond.
+- **Arcadia Casino** — les voix de la grande salle sont plus claires et changent avec la distance.
+  - De près, on entend bien la personne ; en s'éloignant, sa voix faiblit, s'assourdit et résonne dans la salle
+  - Elle vient de la bonne direction, suit la personne qui marche, et baisse quand elle te tourne le dos
+- **Arcadia Casino** — nouvelle lumière dans la grande salle : plafonds dorés, lampes qui brillent, murs rouges mieux éclairés, couleurs plus franches.
+
 ## 5.197 — 30 décembre 2026
 - **Arcadia Casino** — les gens de la salle parlent : 43 personnages, chacun avec son prénom, sa voix et ses phrases.
   - Approche-toi de quelqu'un et appuie sur E pour lui parler : il se tourne vers toi et te répond

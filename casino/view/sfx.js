@@ -25,7 +25,14 @@ export class Sfx {
     const lim = c.createDynamicsCompressor();
     lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.18; lim.connect(c.destination);
     this.fx = DDVolume.gain(c, 'fx'); this.fx.connect(lim);
-    this.voice = c.createGain(); this.voice.connect(this.fx);
+    // les voix ont leur propre chemin : directe (elle faiblit vite) et salle (elle reste), dosées selon la distance (speak)
+    this.voice = DDVolume.gain(c, 'fx'); this.voice.connect(lim);
+    this.hallway = c.createConvolver(); this.hallway.connect(this.voice);
+    { const n = Math.ceil(c.sampleRate * 1.5), b = c.createBuffer(2, n, c.sampleRate), late = Math.ceil(c.sampleRate * 0.018);
+      for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0;
+        for (let i = late; i < n; i++) { const k = (i - late) / (n - late); lp += ((Math.random() * 2 - 1) - lp) * (0.5 - 0.38 * k); d[i] = lp * Math.exp(-6.2 * k); } // moquette et rideaux : les aigus s'éteignent d'abord
+        for (const [t, a] of [[0.011, 0.5], [0.019, 0.36], [0.029, 0.3], [0.041, 0.2]]) d[Math.floor((t + ch * 0.0023) * c.sampleRate)] += a; } // premiers échos : murs et plafond
+      this.hallway.buffer = b; }
     this.side = c.createGain(); this.side.connect(lim); // la musique baisse un peu quand quelqu'un te parle
     this.music = DDVolume.gain(c, 'music'); this.music.connect(this.side);
     this.crowd = c.createGain(); this.crowd.gain.value = this.hall ? 1 : 0; this.crowd.connect(this.music);
@@ -152,6 +159,29 @@ export class Sfx {
   lower(on) { if (this.ctx) this.side.gain.setTargetAtTime(on ? 0.5 : 1, this.ctx.currentTime, 0.25); }
 
   // le brouhaha de la salle : deux lectures qui se recouvrent en fondu, sans claquement au raccord
+  // une voix dans la salle : { x, y, z, face } = la bouche et vers où elle parle. Tout suit la distance à chaque image (place) :
+  // force, aigus mangés par l'air et par le dos tourné, part de la salle, direction (son binaural)
+  speak(buffer, at, dur, from, { vol = 1, close = 1.6 } = {}) {
+    const c = this.ctx, s = c.createBufferSource(), low = c.createBiquadFilter(), dry = c.createGain(), wet = c.createGain(), p = c.createPanner();
+    s.buffer = buffer; low.type = 'lowpass'; low.Q.value = 0.4;
+    p.panningModel = 'HRTF'; p.rolloffFactor = 0; // la direction seulement : la force est calculée ici
+    s.connect(low); low.connect(dry).connect(p).connect(this.voice); low.connect(wet).connect(this.hallway);
+    const o = { s, done: false, end: null };
+    o.place = (m, first) => {
+      const l = this.ear || { x: m.x, z: m.z }, dx = l.x - m.x, dz = l.z - m.z, d = Math.hypot(dx, dz) || 0.01, t = c.currentTime, set = (q, v) => (first ? q.setValueAtTime(v, t) : q.setTargetAtTime(v, t, 0.07));
+      const front = 0.5 + 0.5 * (dx * Math.sin(m.face) + dz * Math.cos(m.face)) / d; // 1 : face à nous, 0 : de dos
+      const far = Math.max(0, 1 - Math.max(0, d - 9) / 5), side = 0.55 + 0.45 * front;
+      set(dry.gain, vol * Math.min(1.1, Math.pow(close / Math.max(d, 0.8), 1.25)) * side * far);
+      set(wet.gain, vol * 0.2 * Math.min(1, 0.35 + d / 6) * Math.min(1, Math.pow(6 / Math.max(d, 1), 0.6)) * far);
+      set(low.frequency, Math.max(1100, 12000 * Math.exp(-Math.max(0, d - 1.5) / 5.5) * (0.4 + 0.6 * front)));
+      if (p.positionX) { set(p.positionX, m.x); set(p.positionY, m.y); set(p.positionZ, m.z); } else p.setPosition(m.x, m.y, m.z);
+    };
+    o.place(from, true);
+    o.stop = (fade = 0.12) => { if (o.done) return; const t = c.currentTime; for (const g of [dry.gain, wet.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(0, t, fade / 4); } o.place = () => {}; s.stop(t + fade + 0.02); };
+    s.onended = () => { o.done = true; this.live.delete(o); for (const n of [s, low, dry, wet, p]) n.disconnect(); o.end && o.end(); };
+    s.start(0, at, dur); this.live.add(o);
+    return o;
+  }
   room(b) {
     const c = this.ctx; if (!c) return;
     const fade = Math.min(2.5, b.duration - TURN);
@@ -210,6 +240,7 @@ export class Sfx {
   }
   // l'oreille du joueur : la part de chaque haut-parleur selon la distance, à gauche ou à droite selon où l'on regarde
   listen(x, z, yaw) {
+    this.ear = { x, z };
     if (!this.ready) return;
     const l = this.ctx.listener, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     if (l.positionX) { l.positionX.value = x; l.positionY.value = 1.6; l.positionZ.value = z; l.forwardX.value = fx; l.forwardY.value = 0; l.forwardZ.value = fz; }

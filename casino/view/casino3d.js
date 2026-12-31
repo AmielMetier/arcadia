@@ -79,6 +79,11 @@ export function drawSymbol(g, key, x, y, size) {
 THREE.ShaderChunk.bumpmap_pars_fragment = THREE.ShaderChunk.bumpmap_pars_fragment.replace(/return normalize\(([^;]*vGrad)\s*\);/, 'vec3 bumped = $1; return dot( bumped, bumped ) > 0.0 ? normalize( bumped ) : surf_norm;');
 THREE.ShaderChunk.opaque_fragment += '\nif ( any( isnan( gl_FragColor.rgb ) ) || any( isinf( gl_FragColor.rgb ) ) ) gl_FragColor.rgb = vec3( 0.0 );\n';
 
+// grande salle : la courbe AgX, plus contrastée et plus saturée (des noirs, de l'or, du rouge) ; le sous-sol garde AgX telle quelle
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
+  color = pow( max( AgXToneMapping( color ), 0.0 ), vec3( 1.22 ) ) * 1.08;
+  return clamp( mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, 1.2 ), 0.0, 1.0 );
+}`);
 export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReact = () => {}, grouped = true, level = 'hall', quality = 0 } = {}) {
   // deux étages, un seul à la fois : la grande salle ('hall') et le sous-sol VIP ('vip'), mêmes jeux sur un autre plan ; au sous-sol, les places portent un « v » devant leur nom
   const VIP = level === 'vip', ID = VIP ? 'v' : '';
@@ -88,7 +93,8 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping; // couleurs d'appareil photo : les lampes blanchissent, rien ne devient fluo
-  renderer.toneMappingExposure = 1.55;
+  renderer.toneMappingExposure = VIP ? 1.55 : 1.8;
+  if (!VIP) renderer.toneMapping = THREE.CustomToneMapping;
   stage.appendChild(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); alive && onLost && onLost(); });
 
@@ -113,9 +119,10 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   // halo lumineux autour de ce qui brille (lustres, LED, néons, écrans), comme sur une photo de casino ; réglable
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.5, 1);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), VIP ? 0.26 : 0.42, VIP ? 0.5 : 0.62, 1);
   composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  const output = new OutputPass(); composer.addPass(output);
+  if (!VIP) output.material.fragmentShader = output.material.fragmentShader.replace('// color space', 'gl_FragColor.rgb = CustomToneMapping( gl_FragColor.rgb );\n// color space');
   let bloomOn = true, lowQ = false;
 
   // ---------- outils
@@ -162,7 +169,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
 
   // ---------- matières
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const bake = createBake(VIP ? LUMIERE_VIP : LUMIERE);
+  const bake = createBake(VIP ? LUMIERE_VIP : LUMIERE, VIP ? {} : { sol: [1.1, 2.1, 0.42], murs: [1.9, 1.15, 0.5], plafond: [1.9, 1.35, 0.25], nuages: [1.7, 1.3, 0.2] });
   // la première image attend la lumière (petites images, vite là), 4 s au plus : on n'entre pas dans une salle à moitié éclairée
   let lit = false;
   Promise.race([Promise.resolve().then(() => Promise.all([bake.loaded, furnished])), new Promise((ok) => setTimeout(ok, 4000))]).then(() => { lit = true; });
@@ -209,14 +216,14 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     [[[-9, -2], [-13, 0.4], [-17.6, -0.2], [-18.9, -2.4], [-18.7, -5.2]], 2], [[[-9.5, -7.2], [-11.2, -7.6], [-12.8, -8.4], [-14.4, -9.7]], 2.2]];
 
   // ---------- lumières : peu nombreuses et sans ombres en direct (les ombres du sol et des murs sont précalculées : bake.js)
-  const hemi = new THREE.HemisphereLight('#ffe6c8', '#3a2018', 0.55); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight('#ffe6c8', '#3a2018', VIP ? 0.55 : 0.8); scene.add(hemi);
   for (const [x, y, z, c, i] of VIP ? [
     [0, 4.6, 1.5, '#fff0dc', 34], [0, 4.6, -9, '#fff0dc', 34], [-13, 4.4, -9, '#ffdcae', 26],
     [-15.4, 3.9, 4.4, '#ffcf9c', 24], [12.6, 4.6, -10, '#ffdcae', 28], [15.4, 4.3, 4.4, '#ffdcae', 14],
   ] : [
     [0, 5.2, 21, '#ffe2bd', 34], [0, 4.4, 10, '#ffdcae', 34], [-12, 4.2, -9, '#ffdcae', 26],
     [-15.5, 4, 9, '#ffcf9c', 24], [13, 4.6, -8, '#ffdcae', 30], [15.4, 4.3, 4.4, '#ffdcae', 24],
-  ]) { const l = new THREE.PointLight(c, i, 24, 1.4); l.position.set(x, y, z); scene.add(l); }
+  ]) { const l = new THREE.PointLight(c, VIP ? i : i * 1.35, 24, 1.4); l.position.set(x, y, z); scene.add(l); }
 
   // ---------- sols et plafonds
   // moquette de casino : fond bordeaux, treillis en ogives et palmettes ton sur ton, laine chinée
@@ -316,6 +323,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     g.fillStyle = gr; g.fillRect(0, 0, w, w);
     g.strokeStyle = 'rgba(30,18,10,.55)'; g.lineWidth = 3; g.strokeRect(46, 46, w - 92, w - 92); g.strokeStyle = 'rgba(255,226,180,.35)'; g.lineWidth = 2; g.strokeRect(49, 49, w - 98, w - 98);
   });
+  const lampMat = basic('#ffe9c8');
   const DOWN = []; // spots encastrés : ce sont eux que la lumière précalculée allume
   const beamMat = std({ map: photo('l17_enduit.jpg', 6, 0.3), color: '#a08a70', roughness: 0.8 });
   function ceiling(x0, x1, z0, z1, h, cell) {
@@ -392,7 +400,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   }
   if (!VIP) ceiling(-10, 10, 16, 26, LOBBY_H, 3.33);
   {
-    const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(0.13, 0.025, 8, 24), M.gold, DOWN.length), lamp = new THREE.InstancedMesh(new THREE.CircleGeometry(0.12, 20), basic('#ffe9c8'), DOWN.length);
+    const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(0.13, 0.025, 8, 24), M.gold, DOWN.length), lamp = new THREE.InstancedMesh(new THREE.CircleGeometry(0.12, 20), lampMat, DOWN.length);
     const o = new THREE.Object3D(); o.rotation.x = Math.PI / 2;
     DOWN.forEach(([x, y, z], i) => { o.position.set(x, y + 0.035, z); o.updateMatrix(); ring.setMatrixAt(i, o.matrix); lamp.setMatrixAt(i, o.matrix); });
     ring.frustumCulled = lamp.frustumCulled = false; scene.add(ring, lamp);
@@ -1187,9 +1195,15 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
       g.save(); g.beginPath(); g.rect(x0 + 3, 0, RC - 6, Hd); g.clip();
       g.fillStyle = '#f3ead8'; g.fillRect(x0, 0, RC, Hd);
       if (a) {
-        const p = Math.min(1, (now - a.t0) / 1000 / REEL_DUR[r]), e = 1 - Math.pow(1 - p, 3);
-        const off = e * (REEL_FILL[r] + 3) * RC, first = Math.floor(off / RC), seq = a.seq[r];
-        for (let k = first; k <= first + 3 && k < seq.length; k++) drawSymbol(g, seq[k], x0 + RC / 2, k * RC - off + RC / 2, RC * 0.86);
+        const p = Math.min(1, (now - a.t0) / 1000 / REEL_DUR[r]), seq = a.seq[r], e = VIP ? 1 - Math.pow(1 - p, 3) : reelAt(p);
+        const off = e * (REEL_FILL[r] + 3) * RC, first = Math.floor(off / RC);
+        // grande salle : à pleine vitesse, chaque symbole s'étire en traînée vers le bas et vers le haut, comme sur un vrai rouleau
+        const blur = VIP ? 0 : Math.min(1, (reelAt(Math.min(1, p + 0.01)) - reelAt(p)) * 100 / 1.5) * (p < 0.86 ? 1 : 0), n = blur > 0.12 ? 7 : 1;
+        for (let k = first; k <= first + 3 && k < seq.length; k++) for (let q = 0; q < n; q++) {
+          g.globalAlpha = 1 / (q + 1); // moyenne des copies décalées
+          drawSymbol(g, seq[k], x0 + RC / 2, k * RC - off + RC / 2 + (n > 1 ? (q / (n - 1) - 0.5) * blur * RC * 0.8 : 0), RC * 0.86);
+        }
+        g.globalAlpha = 1;
         if (first !== a.last[r]) { a.last[r] = first; if (!a.stopped[r] && a.cb.onTick && first % 2 === 0) a.cb.onTick(r); }
         if (p >= 1 && !a.stopped[r]) { a.stopped[r] = true; a.cb.onStop && a.cb.onStop(r); }
       } else for (let row = 0; row < 3; row++) drawSymbol(g, m.grid[r][row], x0 + RC / 2, row * RC + RC / 2, RC * 0.86);
@@ -1216,6 +1230,12 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (alive) for (const m of screens.values()) if (!m.mine && !m.anim) paintScreen(m); });
 
+  // course d'un rouleau (0 à 1) : pleine vitesse, freinage, puis un petit rebond à l'arrêt
+  function reelAt(p) {
+    if (p >= 0.9) return 1 + Math.sin((p - 0.9) * 10 * Math.PI) * 0.006;
+    p /= 0.9; const A = 0.68, v = 2 / (1 + A);
+    return p < A ? p * v : 1 - (1 - p) ** 2 * v / 2 / (1 - A);
+  }
   // lance les rouleaux d'une borne : res = { stops, grid, wins, total } ; cb = { onTick, onStop, onDone }
   function spinMachine(id, res, cb = {}) {
     const m = screens.get(id); if (!m) return;
@@ -1224,7 +1244,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     const seq = res.grid.map((col, i) => {
       const reel = m.machine.reels[i], F = REEL_FILL[i];
       const filler = Array.from({ length: F }, (_, k) => reel[(res.stops[i] + reel.length * 4 - F + k) % reel.length]);
-      return [...m.grid[i], ...filler, ...col];
+      return [...m.grid[i], ...filler, ...col, ...(VIP ? [] : [reel[(res.stops[i] + 3) % reel.length]])]; // un symbole de plus : le rouleau dépasse un peu, puis se cale
     });
     m.anim = { t0: performance.now(), seq, last: [], stopped: [], cb, res };
     m.wins = []; m.banner = '';
@@ -1935,6 +1955,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   if (grouped) {
     scene.updateMatrixWorld(true);
     mergeStatic(scene, bake);
+    if (!VIP) { M.neonGold.color.multiplyScalar(2.4); lampMat.color.multiplyScalar(3); } // gorges et spots brillent vraiment (halo) ; pas pendant le calcul de la lumière, qui a ses propres puissances
   }
 
   // ---------- reflets : la salle éclairée et meublée est photographiée en son centre et sert d'environnement

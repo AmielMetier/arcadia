@@ -376,5 +376,11 @@ ok(CA.CASES.risquee.items.at(-1).value === 2500 && CA.CASES.highroller.items.at(
   ok(joues.length > 20 && !muets.length, `sons : tous ceux que le jeu demande existent ${muets}`);
 }
 
+{ // le Hub renvoie à l'hôte ses propres messages : les rejouer relançait la donne en boucle (cartes coincées dans le sabot, bruit continu)
+  const app = readFileSync(new URL('../casino/app.js', import.meta.url), 'utf8'), body = app.slice(app.indexOf('function onMsg('));
+  const self = body.indexOf('if (from === S.myId) return;'), first = body.indexOf("if (m.t === ");
+  ok(self > 0 && self < first, 'réseau : le jeu ignore ses propres messages avant de les lire');
+}
+
 console.log(fails ? `${fails} échec(s) sur ${n}` : `OK : ${n} vérifications`);
 process.exit(fails ? 1 : 0);
