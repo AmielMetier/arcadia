@@ -66,7 +66,7 @@ export function buildHotelCorridor({ map, group, baked, wallMat, CEIL }) {
     soffit: lam({ color: '#7a6b50' }),
     door: phong({ map: walnutTex, color: '#7a4a2c', specular: '#2b2018', shininess: 50 }),
     panel: phong({ map: walnutTex, color: '#4d2a16', specular: '#21180f', shininess: 40 }),
-    brass: phong({ color: '#b08a42', specular: '#ffe2a0', shininess: 90, emissive: '#2a1c08', emissiveIntensity: 0.35 }),
+    brass: phong({ color: '#b08a42', specular: '#ffe2a0', shininess: 90 }),
     black: new THREE.MeshBasicMaterial({ color: '#060504' }),
     silver: phong({ color: '#a9a69e', specular: '#f0ece0', shininess: 110 }),
     china: lam({ color: '#e4ddcc' }),
@@ -77,7 +77,7 @@ export function buildHotelCorridor({ map, group, baked, wallMat, CEIL }) {
     news: lam({ map: canvasTex(128, 160, drawNewspaper) }),
     stripBack: baked(new THREE.MeshLambertMaterial({ color: '#b8aa86', side: THREE.BackSide })),
     bare: lam({ map: canvasTex(128, 256, drawBarePlaster) }),
-    shard: new THREE.MeshPhongMaterial({ color: '#cfd8d4', emissive: '#1c1d1c', specular: '#ffffff', shininess: 140, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }),
+    shard: phong({ color: '#cfd8d4', specular: '#ffffff', shininess: 140, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }),
     metal: phong({ color: '#4c4a46', specular: '#3a3834', shininess: 40 }),
   };
   const B = makeBatch();

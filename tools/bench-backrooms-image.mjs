@@ -2,6 +2,7 @@
 // Chrome invisible (piloté par son protocole, sans dépendance), se place, fige le monde, rend la même image avec et sans
 // chaque effet et compare les pixels relus dans la carte graphique. « témoin » : deux fois la même image (doit être nul).
 //   node tools/bench-backrooms-image.mjs [--scenes a,b] [--qualite high] [--images dossier] [--sans "nouveau rendu"] [--cout "effet,a+b"]
+// --noir : ce qui brille encore quand tout est coupé, matière par matière (--noir mains : seulement ses bras et ce que l'on tient).
 // CHROME_PATH : un autre Chrome. --images écrit avant, après et la carte des écarts (PNG, taille réelle) de l'effet --sans.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -29,6 +30,12 @@ const SCENES = {
   'mall-hall': { level: 5, lamp: 0, spawn: 1 },
   'hotel-hall': { level: 4, lamp: 0, spawn: 1 },
   'ocean': { level: 6, lamp: 0 },
+  'level0-sombre': { level: 0, floor: 1, lamp: 1, dark: 1, low: 1 },
+  'level1-sombre': { level: 1, lamp: 1, dark: 1, low: 1 },
+  'hotel-sombre': { level: 4, lamp: 1, dark: 1, low: 1 },
+  'tuyauteries-sombre': { level: 3, lamp: 1, dark: 1, low: 1 },
+  'poolrooms-sombre': { level: 2, lamp: 1, dark: 1, low: 1, depth: 0 },
+  'mall-sombre': { level: 5, lamp: 1, dark: 1, low: 1 },
   'hotel': { level: 4, lamp: 0 },
   'mall': { level: 5, lamp: 0 },
 };
@@ -99,6 +106,7 @@ const PLACE = `(async (o) => {
     }
   }
   if (o.arch) best.pitch = 0.42;
+  if (o.low) best.pitch = -0.42; // (on voit ses bras)
   P.floor = fi; P.x = best.x; P.z = best.z; P.yaw = best.yaw; P.pitch = best.pitch;
   P.flashlight = !!o.lamp;
   P.cam = !!o.cam; // (la touche V passe par le moteur, qui ne tourne plus)
@@ -116,6 +124,50 @@ const PLACE = `(async (o) => {
   for (let i = 0; i < 6 && (i < 2 || S.vhs.lines !== S.vhs.maxLines); i++) { await w(550); S.vhs.render(S.scene, S.camera, 10, 0, 1); }
   if (B.scene !== S || Math.hypot(S.camera.position.x - best.x, S.camera.position.z - best.z) > 1.5) throw new Error('caméra mal placée ' + JSON.stringify([B.scene !== S, B.sim !== sim, B.sim.player !== P, S.camera.position.toArray(), best.x, best.z, B.sim.player.x, B.sim.player.z, B.sim.level]));
   return { ...best, lines: S.vhs.lines };
+})`;
+
+// --noir : tout est coupé (courant et lampe), on va regarder chaque matière du niveau à moins d'un mètre, et on lit ce
+// qu'elle met encore à l'écran : tout ce qui n'est pas une vraie source doit être noir. Puis ses bras et ce que l'on
+// tient, dans trois lumières : tout coupé, la lampe seule, et la lumière du lieu
+const NOIR = `(async (o) => {
+  const B = window.__br, S = B.scene, sim = B.sim, P = sim.player, home = { x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, floor: P.floor || 0 };
+  const V3 = S.camera.position.constructor, M4 = S.camera.matrixWorld.constructor;
+  const near = (o3) => { for (let q = o3; q; q = q.parent) if (q === S.camera) return true; return false; };
+  const cut = async (v, lamp) => { sim.blackout = v ? 1e9 : 0; P.flashlight = lamp; await __step(40); };
+  const arms = () => { const suit = [], held = []; S.scene.traverse((m) => { if (!m.isMesh || !m.visible) return; if (near(m)) held.push(...[].concat(m.material)); else if (m.isSkinnedMesh && Math.hypot(m.getWorldPosition(new V3()).x - P.x, m.getWorldPosition(new V3()).z - P.z) < 1.2) suit.push(...[].concat(m.material)); }); return { bras: B.gfx.clarity([...new Set(suit)]), tenu: B.gfx.clarity([...new Set(held)]) }; };
+  const whole = () => { const c = B.gfx.shot(), x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < x.length; i += 4) s += x[i] * 0.3 + x[i + 1] * 0.59 + x[i + 2] * 0.11; return Math.round(s / (x.length / 4) * 10) / 10; };
+  const out = { mains: {} };
+  await cut(0, false); out.mains['lumière du lieu'] = { image: whole(), ...arms() };
+  await cut(1, true); out.mains['coupure, lampe'] = { image: whole(), ...arms() };
+  await cut(1, false); out.mains['coupure'] = { image: whole(), ...arms() };
+  if (o.only) return out;
+  const seen = new Map();
+  S.scene.traverse((m) => { if (!m.isMesh || near(m) || m.isSkinnedMesh || !m.geometry.attributes.position) return; for (const k of [].concat(m.material)) if (k && !k.isShaderMaterial && k.visible) { const l = seen.get(k) || seen.set(k, []).get(k); if (l.length < 3) l.push(m); } });
+  const rows = [];
+  for (const [mat, list] of seen) {
+    let best = null;
+    for (const m of list) {
+      m.updateWorldMatrix(true, false);
+      const g = m.geometry, p = g.attributes.position, ix = g.index, tris = (ix ? ix.count : p.count) / 3;
+      const W = new M4().copy(m.matrixWorld); if (m.isInstancedMesh) { const I = new M4(); if (!m.count) continue; m.getMatrixAt(0, I); W.multiply(I); }
+      for (const f of [0.13, 0.55]) {
+        const t = Math.floor(tris * f) * 3, v = [0, 1, 2].map((i) => new V3().fromBufferAttribute(p, ix ? ix.getX(t + i) : t + i).applyMatrix4(W));
+        const c = v[0].clone().add(v[1]).add(v[2]).multiplyScalar(1 / 3), n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize();
+        if (!isFinite(c.x + n.x) || n.lengthSq() < 0.5) continue;
+        P.x = c.x + n.x * 0.7; P.z = c.z + n.z * 0.7; P.floor = c.y < -1.6 && sim.fm(1) ? 1 : 0;
+        await __step(1);
+        S.camera.position.copy(c).addScaledVector(n, 0.7); S.camera.lookAt(c.x + 0.001, c.y, c.z + 0.001); S.camera.updateMatrixWorld(true);
+        const r = B.gfx.clarity([mat]);
+        if (r.n > 60 && (!best || r.lum > best.lum)) best = { ...r, at: [c.x, c.y, c.z].map((q) => +q.toFixed(1)) };
+      }
+      if (best) break;
+    }
+    if (best && best.lum > 7) rows.push({ mat: mat.type.slice(4, -8) + ' #' + mat.color.getHexString() + (mat.emissive && mat.emissiveIntensity * (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.01 ? ' émet #' + mat.emissive.getHexString() + '×' + (+mat.emissiveIntensity.toFixed(2)) : '') + (mat.userData.baked ? ' cuite' : '') + (mat.blending === 2 ? ' additif' : '') + (mat.name ? ' ' + mat.name : ''), ...best });
+  }
+  out.total = seen.size;
+  out.rows = rows.sort((a, b) => b.lum - a.lum);
+  Object.assign(P, home); P.flashlight = !!o.lamp; sim.blackout = 0; await __step(40);
+  return out;
 })`;
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'br-image-'));
@@ -141,6 +193,7 @@ await new Promise((r) => ws.addEventListener('open', r));
 let id = 0;
 const pend = new Map();
 const errors = [];
+errors.push = (e) => (console.log('ERREUR', String(e).slice(0, 700)), Array.prototype.push.call(errors, e)); // dite tout de suite : une page qui bloque ne finit jamais
 ws.addEventListener('message', (e) => {
   const m = JSON.parse(e.data);
   if (m.id) { pend.get(m.id)(m); pend.delete(m.id); }
@@ -179,6 +232,13 @@ for (const name of list) {
   console.log(`\n== ${name} (${r.at}) · ${r.mats.materials} matières, ${r.mats.lit} cuites, ${r.mats.relief} avec relief, ${r.mats.spec} à reflets, ${r.mats.shadow} portent une ombre · ${JSON.stringify(r.mats.types)}`);
   for (const k in r.proof) console.log(`  ${k.padEnd(20)} écart moyen ${String(r.proof[k].mean).padStart(6)}/255 · ${String(r.proof[k].pct).padStart(5)} % des pixels · max ${r.proof[k].max}`);
   if (arg('cout', '')) for (const n of arg('cout', '').split(',')) { const c = await run(`__br.gfx.cost(${JSON.stringify(n)})`); console.log(`  ${n.padEnd(24)} avec ${c.avec} ms · sans ${c.sans} ms`); }
+  if (arg('noir', null)) {
+    const n = await run(`${NOIR}(${JSON.stringify({ ...o, only: arg('noir') === 'mains' })})`);
+    for (const k in n.mains) console.log(`  ${k.padEnd(18)} image ${n.mains[k].image} · bras ${n.mains[k].bras.lum} (${n.mains[k].bras.rgb}) · objets tenus ${n.mains[k].tenu.lum} (${n.mains[k].tenu.rgb})`);
+    if (n.rows) console.log(`  tout coupé : ${n.rows.length} matières encore claires sur ${n.total}`);
+    const once = new Set(); // (une ligne par matière, même si chaque objet a la sienne)
+    for (const q of n.rows || []) if (!once.has(q.mat) && once.add(q.mat)) console.log(`    clarté ${String(q.lum).padStart(3)} (max ${q.max}, ${q.n} px)  ${q.mat} @${q.at}`);
+  }
   if (js) console.log('  ' + JSON.stringify(await run(js)));
   if (images) {
     save(name, await run('__br.gfx.shot().toDataURL("image/png")'));

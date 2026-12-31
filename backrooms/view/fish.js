@@ -3,6 +3,7 @@
 // Le modèle n'a ni os ni animation (models/poolrooms/fish.glb, « Fish » d'ethem, CC-BY 4.0) : tout est fait ici.
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
 import { modelUrl } from './models.js';
+import { litBy } from './gfx.js';
 
 const LEN = 0.42; // m : la longueur d'un poisson
 const JUMP_T = 0.9; // s : un saut hors de l'eau
@@ -18,9 +19,15 @@ export function createFishView({ map, scene, loader, camera, onSplash, url = nul
   const held = new Map(); // id du joueur → le poisson qui le tient
   const leaps = new Map(); // id du joueur → { t, from } : le bond en cours
   const fwd = new THREE.Vector3();
+  const here = new THREE.Color();
+  const lit = (o, lightColorAt) => {
+    lightColorAt(o.position.x, o.position.z, here);
+    o.traverse((m) => m.isMesh && litBy(m.material, here, 0.8));
+  };
 
   const spawn = () => {
     const o = proto.clone();
+    o.traverse((m) => m.isMesh && (m.material = m.material.clone())); // (la lumière de l'endroit où il est, à lui seul)
     o.visible = false;
     group.add(o);
     return o;
@@ -38,9 +45,8 @@ export function createFishView({ map, scene, loader, camera, onSplash, url = nul
     inner.scale.setScalar(LEN / Math.max(size.x, size.y, size.z));
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
-      // (sans éclairage : la lumière des Poolrooms est cuite dans les murs, un poisson éclairé par les lampes du jeu
-      // sortait tout noir ; une teinte un peu éteinte le fond dans l'air laiteux)
-      o.material = new THREE.MeshBasicMaterial({ map: o.material.map || null, color: o.material.map ? '#aeb8b6' : '#1a1c1c' });
+      // (il bouge : il ne lit pas la carte cuite point par point, il prend la lumière de l'endroit où il est, voir lit)
+      o.material = new THREE.MeshLambertMaterial({ map: o.material.map || null, emissiveMap: o.material.map || null, emissive: '#000000', color: o.material.map ? '#aeb8b6' : '#1a1c1c' });
       o.frustumCulled = false;
     });
     proto = new THREE.Group();
@@ -53,7 +59,8 @@ export function createFishView({ map, scene, loader, camera, onSplash, url = nul
     leap(id, x, z) {
       leaps.set(id, { t: 0, x, z });
     },
-    update(sim, V, time, dt) {
+    // lightColorAt(x, z, couleur) : la lumière à cet endroit (scene.js)
+    update(sim, V, time, dt, lightColorAt) {
       if (!proto) return;
       // 1. les sauts : chaque poisson a sa cadence (7 à 14 s) ; un arc de 1,4 m, le nez en l'air puis vers l'eau
       map.fish.forEach((f, i) => {
@@ -72,6 +79,7 @@ export function createFishView({ map, scene, loader, camera, onSplash, url = nul
         const dz = Math.cos(f.dir);
         it.o.position.set(f.x + dx * (t - 0.5) * 1.4, WATER_Y - 0.12 + Math.sin(Math.PI * t) * 0.8, f.z + dz * (t - 0.5) * 1.4);
         it.o.rotation.set(-Math.cos(Math.PI * t) * 1.1, f.dir, Math.sin(time * 30 + i) * 0.25, 'YXZ');
+        lit(it.o, lightColorAt);
       });
       // 2. celui qui tient un joueur : devant le visage de celui qu'on regarde, sur la poitrine des autres
       for (const Q of sim.players) {
@@ -110,6 +118,7 @@ export function createFishView({ map, scene, loader, camera, onSplash, url = nul
           leaps.delete(Q.id);
           o.position.set(tx, ty, tz);
         }
+        lit(o, lightColorAt);
       }
     },
   };

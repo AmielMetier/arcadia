@@ -28,7 +28,7 @@ export function buildHotel({ map, group, baked, wallMat, CEIL }) {
     wood: lam({ color: '#3b2314' }),
     darkWood: lam({ color: '#24150b' }),
     door: lam({ color: '#4a2c18' }),
-    brass: lam({ color: '#a8823c', emissive: '#2a1c08', emissiveIntensity: 0.4 }),
+    brass: lam({ color: '#a8823c' }),
     sheet: lam({ color: '#d9d0bd' }),
     blanket: lam({ color: '#6b1f1c' }),
     pillow: lam({ color: '#e6dccb' }),
@@ -69,7 +69,7 @@ export function buildHotel({ map, group, baked, wallMat, CEIL }) {
       c.textBaseline = 'middle';
       c.fillText(String(r.num), w / 2, h / 2 + 2);
     });
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.13), baked(new THREE.MeshLambertMaterial({ map: t, emissive: '#6a5230', emissiveMap: t, emissiveIntensity: 0.6 })));
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.13), baked(new THREE.MeshLambertMaterial({ map: t })));
     plate.position.set(map.doorW / 2 + 0.36, 1.55, C / 2 + 0.012);
     g.add(plate);
   }
@@ -328,11 +328,11 @@ export function buildHotel({ map, group, baked, wallMat, CEIL }) {
       c.textAlign = 'center';
       c.fillText(String(b.num), w / 2, 48);
     });
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), baked(new THREE.MeshLambertMaterial({ map: t, emissive: '#5a4020', emissiveMap: t, emissiveIntensity: 0.5 })));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), baked(new THREE.MeshLambertMaterial({ map: t })));
     face.position.set(-b.z, b.y, 0.252);
     mg.add(face);
     // la lettre postée dépasse du casier
-    const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#efe6d2', emissive: '#ffffff', emissiveIntensity: 0.3 }));
+    const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.16), baked(new THREE.MeshLambertMaterial({ color: '#efe6d2' })));
     paper.position.set(-b.z, b.y + 0.17, 0.262);
     paper.visible = false;
     mg.add(paper);
@@ -368,7 +368,7 @@ export function buildHotel({ map, group, baked, wallMat, CEIL }) {
 
   // --- 7. Les lettres sur papier : une feuille pliée, la lettre et le numéro de la chambre ---
   const papers = map.letters.map((L) => {
-    const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.22 });
+    const mat = baked(new THREE.MeshLambertMaterial({ color: '#ffffff' }));
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.18), mat);
     m.rotation.x = -Math.PI / 2;
     m.rotation.z = L.rot;
@@ -410,7 +410,6 @@ export function buildHotel({ map, group, baked, wallMat, CEIL }) {
           p.char = ch;
           if (p.mat.map) p.mat.map.dispose();
           p.mat.map = paperTex(ch, p.L.num);
-          p.mat.emissiveMap = p.mat.map;
           p.mat.needsUpdate = true;
         }
         p.m.visible = !p.L.taken;
@@ -431,7 +430,6 @@ export function buildHotel({ map, group, baked, wallMat, CEIL }) {
             c.textBaseline = 'middle';
             c.fillText(ch, w / 2, h / 2 + 2);
           });
-          s.paper.material.emissiveMap = s.paper.material.map;
           s.paper.material.needsUpdate = true;
         }
       }

@@ -303,7 +303,7 @@ export function buildHotelExit({ map, group, baked, CEIL }) {
   };
   const steel = baked(new THREE.MeshPhongMaterial({ color: '#a7aaab', specular: '#e8ecee', shininess: 70 }), { spec: 0.5, gloss: 60, mask: 0 });
   const darkMetal = baked(new THREE.MeshLambertMaterial({ color: '#3a3836' }));
-  const rubber = new THREE.MeshLambertMaterial({ color: '#0d0d0d' });
+  const rubber = baked(new THREE.MeshLambertMaterial({ color: '#0d0d0d' }));
 
   // --- La porte : l'huisserie d'acier (frame +z local : vers la cage), le battant sur ses gonds ---
   const eg = frame(E.x - E.dx * (C / 2), E.z - E.dz * (C / 2), Math.atan2(E.dx, E.dz));
@@ -356,7 +356,7 @@ export function buildHotelExit({ map, group, baked, CEIL }) {
   hinge.add(glass);
   const [wc, wx] = canvas(128, 336);
   drawWire(wx, 128, 336);
-  const wire = new THREE.Mesh(new THREE.PlaneGeometry(WX1 - WX0, WY1 - WY0), new THREE.MeshBasicMaterial({ map: tex(wc), transparent: true, alphaTest: 0.2, color: '#8d8d84', side: THREE.DoubleSide }));
+  const wire = new THREE.Mesh(new THREE.PlaneGeometry(WX1 - WX0, WY1 - WY0), baked(new THREE.MeshLambertMaterial({ map: tex(wc), transparent: true, alphaTest: 0.2, color: '#8d8d84', side: THREE.DoubleSide })));
   wire.position.copy(glass.position);
   wire.position.z = 0.002;
   hinge.add(wire);
@@ -598,7 +598,7 @@ function drawDial(x, w, h, at) {
 export function buildLifts({ map, group, baked }) {
   const lifts = map.lifts || [];
   if (!lifts.length) return null;
-  const brass = baked(new THREE.MeshLambertMaterial({ color: '#9a7330', emissive: '#2a1a06', emissiveIntensity: 0.35 }));
+  const brass = baked(new THREE.MeshLambertMaterial({ color: '#9a7330' }));
   const voidMat = new THREE.MeshBasicMaterial({ color: '#030303' });
   const box = (w, h, d, mat, x, y, z, parent) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);

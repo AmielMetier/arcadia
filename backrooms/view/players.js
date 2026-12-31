@@ -12,7 +12,6 @@ const HEIGHT = 1.78; // taille d'un explorateur, capuche comprise
 // le reflet des lampes sur la combinaison (couleur spéculaire) ; en vue subjective, sa propre lampe part de la caméra,
 // à quelques centimètres des bras : un reflet bien plus faible
 const SHEEN = 0.16;
-const SHEEN_FP = 0.004;
 
 // Leurs lampes : six joueurs au plus (hub/games.js). three.js compte toutes les lumières de la scène, même éteintes :
 // en ajouter une en cours de partie recompile tous les matériaux éclairés (le jeu se fige une à deux secondes à la
@@ -61,7 +60,7 @@ const loading = gltfLoader().loadAsync(MODEL).then((g) => {
 // biais (anisotrope) : ses propres bras, vus en vue subjective, restent nets
 function suitMaterial(map) {
   if (map) map.anisotropy = 16; // (three.js le ramène au maximum de la carte graphique)
-  const m = new THREE.MeshPhongMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0, side: THREE.DoubleSide, specular: '#ffffff', shininess: 34 });
+  const m = new THREE.MeshPhongMaterial({ map, emissiveMap: map, emissive: '#000000', side: THREE.DoubleSide, specular: '#ffffff', shininess: 34 });
   m.specular.setScalar(SHEEN);
   // vu de tout près (vue subjective), le scan montre ses taches d'ombre orange : le tissu y est ramené à moitié vers un
   // jaune uni, ses plis gardés (0 : la texture telle quelle)
@@ -124,12 +123,12 @@ function suitMaterial(map) {
 // leur lampe : la torche jaune de Poly Haven (small_plastic_torch, CC0), la même que la nôtre
 let torchSrc = null;
 const torchLoading = gltfLoader().loadAsync(new URL('../models/commun/small_plastic_torch.glb', import.meta.url).href).then((g) => {
-  const body = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#4a3a10', emissiveIntensity: 0.6 });
+  const body = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#000000' });
   g.scene.traverse((o) => {
     if (!o.isMesh) return;
     if (/glass/.test(o.material.name || '')) o.userData.glass = true;
     else {
-      body.map = o.material.map;
+      body.map = body.emissiveMap = o.material.map;
       o.material = body;
     }
   });
@@ -167,7 +166,9 @@ function makeTorch(mat) {
   if (torchSrc) {
     const m = torchSrc.clone(true);
     m.traverse((o) => {
-      if (o.isMesh && o.userData.glass) o.material = mat.lens;
+      if (!o.isMesh) return;
+      if (o.userData.glass) o.material = mat.lens;
+      else o.material = mat.torch || (mat.torch = o.material.clone()); // (la sienne : la lumière d'où il est)
     });
     m.rotation.z = -Math.PI / 2;
     g.add(m);
@@ -419,7 +420,7 @@ export function createPlayerAvatars(scene, lamps = LAMPS) {
   const build = (a) => {
     const mat = a.mat || {
       suit: null,
-      dark: new THREE.MeshLambertMaterial({ color: '#141414', emissive: '#303030', emissiveIntensity: 0 }),
+      dark: new THREE.MeshLambertMaterial({ color: '#141414', emissive: '#000000' }),
       lens: new THREE.MeshBasicMaterial({ color: '#2a2620' }),
     };
     a.mat = mat;
@@ -464,7 +465,7 @@ export function createPlayerAvatars(scene, lamps = LAMPS) {
       a.bones.HandR.add(a.mount);
     } else {
       // le modèle n'est pas encore là : une silhouette en combinaison
-      if (!mat.suit) mat.suit = new THREE.MeshLambertMaterial({ color: '#d9a91a', emissive: '#d9a91a', emissiveIntensity: 0 });
+      if (!mat.suit) mat.suit = new THREE.MeshLambertMaterial({ color: '#d9a91a', emissive: '#000000' });
       const capsule = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.9, 4, 10), mat.suit);
       capsule.position.y = 0.85;
       body.add(capsule);
@@ -669,16 +670,18 @@ export function createPlayerAvatars(scene, lamps = LAMPS) {
     const look = wrap(Q.yaw - a.yawB);
     a.g.rotation.set(0, a.yawB, 0);
     a.g.rotateZ(-(Q.tilt || 0) * 0.6);
-    // la combinaison prend la lumière des néons d'où il est (les néons sont cuits dans le décor, pas des lumières)
-    const k = Math.min(1.5, 0.05 + light * 0.95);
-    // en vue subjective, sa propre lampe part de la caméra, à quelques centimètres des bras : elle les brûlerait. Le
-    // corps ne prend alors que la lumière d'où il est, plus une lueur de sa lampe allumée. Vu par les autres, sous une
-    // lampe : le jaune du scan, très clair, est un peu atténué (sinon, à deux mètres d'une lampe, il brillait comme un néon)
-    a.mat.suit.color.setScalar(fp ? 0.04 : 0.62);
-    if (a.mat.suit.specular) a.mat.suit.specular.setScalar(fp ? SHEEN_FP : SHEEN);
+    // la combinaison prend la lumière du lieu, force et couleur, lue dans la carte même des murs (lightColorAt de
+    // scene.js) ; rien d'autre : dans le noir complet, elle est noire. En vue subjective, sa propre lampe part de la
+    // caméra, à quelques centimètres des bras : elle les brûlait, même à 2 %. L'ampoule est devant la main, elle n'éclaire
+    // pas la manche : rien en direct, et ce que le décor en renvoie est déjà dans light. Vu par les autres, le corps, éclairé par le haut, est dans l'ombre sur les côtés
+    // (bkSky) : 1,6 le ramène à la clarté d'un mur ; sous une lampe, le jaune très clair du scan est un peu atténué
+    a.mat.suit.color.setScalar(fp ? 0 : 0.62);
+    if (a.mat.suit.specular) a.mat.suit.specular.setScalar(fp ? 0 : SHEEN);
     if (a.mat.suit.userData.flat) a.mat.suit.userData.flat.value = fp ? 0.55 : 0;
-    a.mat.suit.emissiveIntensity = fp ? k * 0.9 + (Q.flashlight ? 0.3 : 0) : k;
-    a.mat.dark.emissiveIntensity = k;
+    a.mat.suit.emissive.copy(light).multiplyScalar(fp ? 0.9 : 1.6);
+    if (!a.root) a.mat.suit.emissive.multiply(a.mat.suit.color.set('#d9a91a')); // (la silhouette d'attente, sans texture)
+    a.mat.dark.emissive.copy(light).multiplyScalar(0.03);
+    if (a.mat.torch) a.mat.torch.emissive.copy(light).multiplyScalar(0.8);
     if (a.bones) {
       // revenu dans le champ après une absence : pas d'élan pris sur le saut de position
       if (fresh) {
@@ -768,7 +771,7 @@ export function createPlayerAvatars(scene, lamps = LAMPS) {
       a.g.visible = v;
       return was;
     },
-    // Q : le joueur ; y : hauteur des pieds ; light : lumière des néons là où il est ; dt : durée de l'image
+    // Q : le joueur ; y : hauteur des pieds ; light : la lumière du lieu où il est (THREE.Color) ; dt : durée de l'image
     update(Q, show, y, light, dt, time = performance.now() / 1000) {
       if (!show) {
         const a = avatars.get(Q.id);

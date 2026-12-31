@@ -10,6 +10,7 @@
 // penchée, trop rapide, bras en avant qui battent l'air ; et la ruée (M.rushT) : bouche béante, bras tendus, tout le
 // corps qui tremble.
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
+import { litBy } from './gfx.js';
 import { gltfLoader } from '../../shared/vendor/three/gltf-draco.js';
 
 const MODEL = new URL('../models/commun/hazmat.glb', import.meta.url).href;
@@ -364,10 +365,10 @@ export function createBeast(opts = {}) {
   const boneMat = new THREE.MeshLambertMaterial({ color: '#9a8f78' });
   // (la lueur qui l'éclaire dans la pénombre suit la texture de la peau : pas un aplat qui l'efface)
   const skinTex = skinTexture();
-  const skinMat = new THREE.MeshLambertMaterial({ map: skinTex, emissive: '#fff2ec', emissiveMap: skinTex, emissiveIntensity: 0 });
+  const skinMat = new THREE.MeshLambertMaterial({ map: skinTex, emissive: '#000000', emissiveMap: skinTex });
   const photo = opts.photo ? photoFace(opts.photo.url, opts.photo.crop, new THREE.Texture()) : null;
   const faces = photo ? [photo, photo, photo, photo] : [faceTexture(0.25), faceTexture(1), faceTexture(1.7), faceTexture(2.1, true)];
-  const faceMat = new THREE.MeshBasicMaterial({ map: faces[0], transparent: true, alphaTest: photo ? 0.05 : 0.3, color: photo ? '#d8cfc2' : '#cfcac4' });
+  const faceMat = new THREE.MeshLambertMaterial({ map: faces[0], emissiveMap: faces[0], emissive: '#000000', transparent: true, alphaTest: photo ? 0.05 : 0.3, color: photo ? '#d8cfc2' : '#cfcac4' });
   const st = {
     ready: false,
     w: { Idle: 1, Walk: 0, Run: 0 },
@@ -696,7 +697,8 @@ export function createBeast(opts = {}) {
     // le jumpscare : son visage le plus déformé, le corps recollé à son groupe ; rend le visage (pour le placer
     // juste devant l'objectif)
     scareFace() {
-      faceMat.map = faces[3];
+      faceMat.map = faceMat.emissiveMap = faces[3];
+      litBy(faceMat, 1, 1.7); // (l'image du sursaut : elle a sa lumière)
       if (st.face) st.face.visible = true;
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
@@ -724,8 +726,9 @@ export function createBeast(opts = {}) {
       L0.yaw = yaw;
       L0.ok = true;
       const rush = (M.rushT || M.rush || 0) > 0;
-      skinMat.emissiveIntensity = Math.min(0.6, light * 0.25);
-      faceMat.map = rush ? faces[2] : chase || M.mode === 'grab' ? faces[1] : faces[0];
+      litBy(skinMat, light, 0.42);
+      litBy(faceMat, light, 1);
+      faceMat.map = faceMat.emissiveMap = rush ? faces[2] : chase || M.mode === 'grab' ? faces[1] : faces[0];
       // Level 0 : une tête noire, sans visage ; la bouche n'apparaît que quand elle se rue ou qu'elle saisit
       if (wiry && st.face) st.face.visible = !!photo || rush || M.mode === 'grab';
 

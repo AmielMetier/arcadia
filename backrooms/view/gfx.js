@@ -4,6 +4,35 @@ import * as THREE from '../../shared/vendor/three/three.module.min.js';
 import { mirrorU } from './mirror.js';
 
 // les vues de diagnostic (uDbg) : dans l'ordre de la touche F10
+// La lumière d'un lieu (THREE.Color, lue par lightColorAt de scene.js, ou un gris de 0 à 1) sur une matière animée, qui ne
+// peut pas lire la carte cuite point par point : k, la part qu'elle en prend. Rien d'autre : dans le noir, elle est noire
+export function litBy(m, light, k) {
+  if (light && light.isColor) m.emissive.copy(light);
+  else m.emissive.setScalar((light || 0) * 0.6);
+  m.emissive.multiply(m.color).multiplyScalar(k);
+  m.emissiveIntensity = 1;
+}
+
+// Le feuillage d'une plante en pot se fait de l'ombre : ses feuilles du bas et du cœur, sous les autres, reçoivent moins de
+// lumière (une couleur par sommet, calculée une fois). leaves faux : le pot, tout clair (la matière lit la même couleur)
+export function leafShade(geo, leaves) {
+  if (geo.getAttribute('color')) return;
+  const p = geo.getAttribute('position');
+  geo.computeBoundingBox();
+  const { min, max } = geo.boundingBox;
+  const cx = (min.x + max.x) / 2;
+  const cz = (min.z + max.z) / 2;
+  const R = Math.max(max.x - min.x, max.z - min.z) / 2 || 1;
+  const col = new Float32Array(p.count * 3).fill(1);
+  if (leaves)
+    for (let i = 0; i < p.count; i++) {
+      const out = Math.min(1, Math.hypot(p.getX(i) - cx, p.getZ(i) - cz) / R);
+      const up = (p.getY(i) - min.y) / (max.y - min.y || 1);
+      col.fill(0.32 + 0.68 * THREE.MathUtils.smoothstep(out * 0.5 + up * 0.6, 0.1, 0.85), i * 3, i * 3 + 3);
+    }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+
 export const VIEWS = ['image', 'normales', 'ombres de contact', 'brillance', 'lumière cuite', 'matières', 'miroir à 100 %'];
 
 export const gfxU = {
@@ -11,6 +40,7 @@ export const gfxU = {
   uGfx: { value: 1 }, // le relief des matières et leur brillance variable (0 : le rendu d'avant, au calcul près)
   uPar: { value: 1 }, // la parallaxe des joints
   uPud: { value: 1 }, // les flaques
+  uWalls: { value: 1 }, // les lampes du jeu arrêtées par les murs
   uFin: { value: 1 }, // la finition : reflets selon la rugosité, rebond de la lumière, usure sans répétition
   uDetail: { value: null }, // la texture de détail (detailTex)
   ...mirrorU,
@@ -119,6 +149,7 @@ export const GFX_PARS = `
 uniform float uGfx;
 uniform float uPud;
 uniform float uFin;
+uniform float uWalls;
 #ifdef BK_REL
 uniform sampler2D uDetail;
 uniform vec4 uRel;
@@ -299,6 +330,7 @@ export function createGfx(S) {
     'horizon': { on: () => !!S.scene.userData.fog0, cut: () => { const f = S.scene.fog.color; const v = f.clone(); if (S.scene.userData.fog0) f.copy(S.scene.userData.fog0); return () => f.copy(v); } },
     // la finition des matières et des lampes : reflets, rebond, halo, hautes lumières, arêtes, taches
     'finition': { on: () => gfxU.uFin.value > 0, cut: () => all(() => swap(gfxU.uFin, 0), () => swap(U.uFin, 0), () => swap(A.uEdge, 0)) },
+    'murs': { on: () => gfxU.uWalls.value > 0, cut: () => swap(gfxU.uWalls, 0) }, // les lampes des autres, arrêtées par les murs
     'gain de nuit': { on: () => U.uNight.value > 0, cut: () => swap(U.uNightGain, 0) },
     // tout ce que cette refonte ajoute, d'un coup : l'image d'avant
     'refonte': { on: () => gfxU.uGfx.value > 0, cut: () => all(FX['relief des matières'].cut, FX.occlusion.cut, FX['poussière éclairée'].cut, FX.grains.cut, FX.flaques.cut, FX.horizon.cut, FX['gain de nuit'].cut, () => (S.water ? () => {} : FX.miroir.cut()), FX['étalonnage'].cut) },

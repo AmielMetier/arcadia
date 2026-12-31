@@ -1242,7 +1242,7 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
 
   // --- 6b. Les disjoncteurs : armoire électrique grise, gaine vers le plafond, levier (en bas : déclenché), voyant ---
   const breakerViews = [];
-  const ledOff = new THREE.Color('#2a0806');
+  const ledOff = new THREE.Color('#0d0302');
   for (const b of map.breakers || []) {
     const bg = new THREE.Group();
     bg.position.set((b.gx + 0.5) * C + b.dx * (C / 2), 0, (b.gz + 0.5) * C + b.dz * (C / 2));
@@ -1500,7 +1500,7 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
           const n = Math.floor(u);
           const tt = (u - n) * d.period; // secondes depuis le décrochage
           const fallT = Math.sqrt((2 * d.y) / 9.81);
-          const lit = Math.min(1.2, 0.25 + lightAt(d.x, d.z) * 0.8);
+          const lit = Math.min(1.2, 0.02 + lightAt(d.x, d.z) * 0.8);
           drop.visible = d2 < 400 && tt < fallT;
           if (drop.visible) drop.position.set(d.x, d.y - 4.905 * tt * tt, d.z);
           drop.material.color.setRGB(0.81 * lit, 0.84 * lit, 0.82 * lit);

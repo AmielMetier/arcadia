@@ -492,7 +492,7 @@ float gN(vec2 p) {
     add(geometry(glass[0], glass[1]), glassMat);
     // les fermes en acier (profil en I), peintes en vert de gris : vues à contre-jour, sombres ; la panne faîtière en
     // haut, et un chéneau le long de chaque égout (il cache la jointure du verre et du mur)
-    const beamMat = new THREE.MeshLambertMaterial({ color: '#56625f', emissive: '#56625f', emissiveIntensity: 0.55 });
+    const beamMat = baked(new THREE.MeshLambertMaterial({ color: '#56625f' }));
     const iBeam = (len, h = 0.22, w = 0.16) => {
       const parts = [new THREE.BoxGeometry(0.025, h, len), new THREE.BoxGeometry(w, 0.022, len).translate(0, h / 2 - 0.011, 0), new THREE.BoxGeometry(w, 0.022, len).translate(0, -h / 2 + 0.011, 0)];
       const pos = [];
@@ -562,8 +562,8 @@ float gN(vec2 p) {
   }
 
   // --- 5. Hublots ronds sur les longs murs des halles sous verrière ---
-  const portMat = new THREE.MeshBasicMaterial({ color: '#8fb7b8' }); // le verre des hublots, un peu sombre
-  const chrome = baked(new THREE.MeshLambertMaterial({ color: '#dfe5e8', emissive: '#596066', emissiveIntensity: 0.4 }));
+  const portMat = baked(new THREE.MeshLambertMaterial({ color: '#8fb7b8' })); // le verre des hublots, un peu sombre
+  const chrome = baked(new THREE.MeshLambertMaterial({ color: '#dfe5e8' }));
   const portGeo = new THREE.CircleGeometry(0.34, 24);
   const ringGeo = new THREE.TorusGeometry(0.36, 0.04, 6, 24);
   for (const r of map.rooms) {
@@ -858,7 +858,7 @@ void main() {
     const pipe = new THREE.Mesh(new THREE.TubeGeometry(feed, 40, 0.038, 10, false), steel);
     const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 16).rotateX(Math.PI / 2), steel);
     rose.position.set(-0.32, 2.95, 0.012);
-    const valve = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 16), new THREE.MeshLambertMaterial({ color: '#2f5fae' }));
+    const valve = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 16), baked(new THREE.MeshLambertMaterial({ color: '#2f5fae' })));
     valve.position.set(-0.32, 2.3, 0.22);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 6).rotateX(Math.PI / 2), steel);
     stem.position.set(-0.32, 2.3, 0.17);
@@ -878,8 +878,7 @@ void main() {
     const grip = new THREE.Mesh(new THREE.TubeGeometry(bar, 60, 0.021, 8, false), steel);
     const roses = mergeGeometries([-0.6, 0.6].map((x) => new THREE.CylinderGeometry(0.05, 0.05, 0.02, 14).rotateX(Math.PI / 2).translate(x, BY, 0.01)));
     // la plaque, au-dessus
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.345), baked(new THREE.MeshLambertMaterial({ map: signCanvas(sl), emissive: '#ffffff', emissiveIntensity: 0.06 })));
-    sign.material.emissiveMap = sign.material.map;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.345), baked(new THREE.MeshLambertMaterial({ map: signCanvas(sl) })));
     sign.position.set(0.3, 2.42, 0.012);
     // le tapis, devant
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.0).rotateX(-Math.PI / 2), baked(new THREE.MeshLambertMaterial({ map: matCanvas(sl.hex), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));

@@ -5,6 +5,7 @@
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
 import { gltfLoader } from '../../shared/vendor/three/gltf-draco.js';
 import { modelUrl } from './models.js';
+import { leafShade } from './gfx.js';
 
 const loader = gltfLoader();
 const cache = new Map();
@@ -105,6 +106,10 @@ export function createKitInstancer({ group, convert, reach }) {
             const at = whole ? new THREE.Matrix4().makeTranslation(pieces.get(pn).at) : null;
             for (const part of pieces.get(pn)) {
               const { mat, glass } = convert(part.mat, kit, pn, variant);
+              if (/plant/.test(kit)) {
+                leafShade(part.geo, /leaves|_plant$/.test(pn));
+                mat.vertexColors = true;
+              }
               const mesh = new THREE.InstancedMesh(part.geo, mat, items.length);
               mesh.name = kit;
               mesh.frustumCulled = false;

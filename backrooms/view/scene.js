@@ -16,7 +16,7 @@ import { createBackroomsTextures } from './textures.js';
 import { createVhsFilter } from './vhs.js';
 import { autoRes, RES_MIN, AUTO_MIN } from './autores.js';
 import { runBlur } from './runblur.js';
-import { createGfx, gfxU, DBG_GLSL, GFX_PARS, REL_GLSL, PRESETS, LOOKS, detailTex, gfxKey, gfxPatch, gfxShader } from './gfx.js';
+import { leafShade, createGfx, gfxU, DBG_GLSL, GFX_PARS, REL_GLSL, PRESETS, LOOKS, detailTex, gfxKey, gfxPatch, gfxShader } from './gfx.js';
 import { mirrorU, renderMirror } from './mirror.js';
 import { createAir } from './air.js';
 import { createMotes } from './motes.js';
@@ -52,6 +52,10 @@ THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replac
 	float bkRing = 0.07 * exp( -pow( ( bkA - 0.6 ) / 0.07, 2.0 ) );
 	return ( exp( -2.2 * bkA * bkA ) + bkRing ) * smoothstep( 1.0, 0.7, bkA );`,
 );
+// les lampes du jeu arrêtées par les murs : bkLV dit, lampe par lampe, ce qui en arrive (voir la boucle des feux, dans baked)
+const LIGHTS_WALLED = THREE.ShaderChunk.lights_fragment_begin
+  .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', '$& directLight.color *= bkLV[ UNROLLED_LOOP_INDEX ];')
+  .replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', '$& directLight.color *= bkLV[ NUM_POINT_LIGHTS + UNROLLED_LOOP_INDEX ];');
 import { vault } from './vault.js';
 const VIP = { get img() { return vault.entite || ''; } }; // photo chiffrée dans data/ (vault.js)
 // L'entité du Level 1 : une vidéo détourée, découpée en planche d'images (12 par seconde, 16 par rangée) jouée en boucle
@@ -412,7 +416,7 @@ export function createBackroomsScene(container, floors, lamps) {
   const textures = createBackroomsTextures(PIPES ? 0 : map0.level || 0);
   const tx2 = PIPES ? createPipesTextures() : null;
   const mallTx = MALL ? createMallTextures() : null; // les sols, enduits et moquettes du mall (les deux étages)
-  const AMB = OCEAN ? 0.7 : MALL ? 0.03 : L2 ? 0.045 : L3 ? 0.06 : 0.012; // l'hôtel : une pénombre chaude, mais on y voit (entre deux appliques, plus sombre)
+  const AMB = OCEAN ? 0.7 : 0; // dehors seulement : dedans, la pénombre vient du rebond, lieu par lieu (voir spreadLight)
   const ambient = new THREE.AmbientLight(OCEAN ? '#b4c0cf' : MALL ? '#ffe3bd' : L3 ? '#ffcf96' : L2 ? '#eaf7f6' : L1 ? '#c9d8ff' : PIPES ? '#ffd9a8' : '#fff3c4', AMB);
   scene.add(ambient);
   const dummy = new THREE.Object3D();
@@ -426,8 +430,8 @@ export function createBackroomsScene(container, floors, lamps) {
       const root = g.scene;
       const box = new THREE.Box3().setFromObject(root);
       const k = 0.1 / Math.max(0.001, box.max.y - box.min.y);
-      const brassM = new THREE.MeshPhongMaterial({ color: '#a8833a', specular: '#6b5a33', shininess: 60, emissive: '#2e2208', emissiveIntensity: 0.5 });
-      const steelM = new THREE.MeshPhongMaterial({ color: '#8d9094', specular: '#777', shininess: 80, emissive: '#1c1d1e', emissiveIntensity: 0.5 });
+      const brassM = new THREE.MeshPhongMaterial({ color: '#a8833a', specular: '#6b5a33', shininess: 60 });
+      const steelM = new THREE.MeshPhongMaterial({ color: '#8d9094', specular: '#777', shininess: 80 });
       root.traverse((o) => {
         if (o.isMesh) o.material = /grey/i.test(o.material.name || '') ? brassM : steelM;
       });
@@ -516,7 +520,7 @@ export function createBackroomsScene(container, floors, lamps) {
     let off = Math.atan2(-dx, -dz) - P.yaw;
     off = Math.atan2(Math.sin(off), Math.cos(off));
     const inBeam = P.flashlight && (P.floor || 0) === fi && d < 16 && Math.abs(off) < 0.3;
-    sp.material.opacity = inBeam ? 0.55 + 0.35 * Math.sin(time * 9 + x) * Math.sin(time * 3.7 + z) : 0.06;
+    sp.material.opacity = inBeam ? 0.55 + 0.35 * Math.sin(time * 9 + x) * Math.sin(time * 3.7 + z) : 0;
   };
 
   // le panneau lumineux de l'escalier, au-dessus des portes de la cage : vert, un pictogramme de marches et STAIRS
@@ -956,7 +960,40 @@ float occVis(vec3 p, vec3 lp) {
       return l.bakeFpU;
     };
     let flickers = [];
+    // Le rebond : la lumière d'un lieu passe chez ses voisins par les ouvertures et s'y perd (moitié moins tous les 3 m
+    // de chemin, jamais à travers un mur ni une cloison). near dit, texel par texel, ce qu'il en reste : 1 sous une
+    // lampe, presque 0 au fond d'un couloir sans lampe. La pénombre d'un niveau (AMB0) le suit, au lieu d'être la même partout
+    const AMB0 = OCEAN ? 0.5 : L2 || PIPES ? 0.03 : L3 ? 0.055 : MALL ? 0.024 : AMBIENT;
+    const near = new Float32Array(BW * BH).fill(1);
+    let nearOld = !OCEAN && AMB0 > 0.01; // à refaire (les lampes du niveau ont changé)
+    const spreadLight = () => {
+      nearOld = false;
+      near.set(base);
+      for (let i = 0; i < near.length; i++) near[i] += baseB[i] + (MALL ? baseU[i] + baseUB[i] : 0);
+      for (const f of flickers) addPrint(near, f.fp, 1);
+      const shut = new Uint8Array(BW * BH);
+      for (let tz = 0; tz < BH; tz++) for (let tx = 0; tx < BW; tx++) shut[tz * BW + tx] = isWall(Math.floor(((tx + 0.5) * TX) / CELL_SIZE), Math.floor(((tz + 0.5) * TX) / CELL_SIZE)) ? 1 : 0;
+      for (let i = 0; i < near.length; i++) near[i] = Math.min(1, near[i] / 0.35);
+      const d = Math.pow(0.5, TX / 3);
+      const thin = EDGE || SEGS; // (l'alpha de la carte dit quels bords une cloison barre)
+      const pull = (i, j, bit) => {
+        if (!shut[j] && near[j] * d > near[i] && !(thin && (bakeData[i * 4 + 3] >> 2) & bit)) near[i] = near[j] * d;
+      };
+      for (let k = 0; k < 4; k++) {
+        for (let tz = 0; tz < BH; tz++) for (let tx = 0; tx < BW; tx++) {
+          const i = tz * BW + tx;
+          if (tx) pull(i, i - 1, 1);
+          if (tz) pull(i, i - BW, 4);
+        }
+        for (let tz = BH - 1; tz >= 0; tz--) for (let tx = BW - 1; tx >= 0; tx--) {
+          const i = tz * BW + tx;
+          if (tx < BW - 1) pull(i, i + 1, 2);
+          if (tz < BH - 1) pull(i, i + BW, 8);
+        }
+      }
+    };
     const sumLights = () => {
+      nearOld = !OCEAN && AMB0 > 0.01;
       base.fill(0);
       baseB.fill(0);
       for (const l of map.lights) if (l.state === 'on') addPrint(chan(l) ? baseB : base, fpOf(l), 1);
@@ -1124,6 +1161,7 @@ float occVis(vec3 p, vec3 lp) {
     const redU = { uRedT: { value: 0 } }; // l'horloge des halos : grésillement, volutes, poussière
     const nookLamps = []; // Level 0 : les lampadaires des recoins calmes (second canal, teinte chaude), { fp, k }
     const writeBake = () => {
+      if (nearOld) spreadLight();
       if (alarm) {
         live.fill(0);
         liveB.fill(0);
@@ -1139,7 +1177,7 @@ float occVis(vec3 p, vec3 lp) {
         for (const v of nookLamps) if (v.k > 0.01) addPrint(liveB, v.fp, v.k);
       }
       for (let i = 0; i < BW * BH; i++) {
-        const v = Math.min(1, (OCEAN ? 0.5 : L2 || PIPES ? 0.03 : L3 ? 0.055 : MALL ? 0.024 : AMBIENT) * (power ? 1 : 0.25) + live[i] * 0.3 * power); // stocké à moitié : jusqu'à 2 de lumière
+        const v = Math.min(1, AMB0 * (0.25 + 0.75 * near[i]) * (power ? 1 : 0.1) + live[i] * 0.3 * power); // stocké à moitié : jusqu'à 2 de lumière
         bakeData[i * 4] = Math.round(v * 255);
         if (PIPES || MALL || alarm || nookLamps.length) bakeData[i * 4 + 2] = Math.round(Math.min(1, liveB[i] * 0.3 * power) * 255);
       }
@@ -1154,7 +1192,7 @@ float occVis(vec3 p, vec3 lp) {
         liveUB.set(baseUB);
         if (!alarm && !casc) for (const f of flickers) if (f.k > 0 && f.fpU) addPrint(f.ch ? liveUB : liveU, f.fpU, f.k);
         for (let i = 0; i < BW * BH; i++) {
-          bake2Data[i * 4] = Math.round(Math.min(1, 0.018 * (power ? 1 : 0.25) + liveU[i] * 0.3 * power) * 255);
+          bake2Data[i * 4] = Math.round(Math.min(1, 0.018 * (0.25 + 0.75 * near[i]) * (power ? 1 : 0.1) + liveU[i] * 0.3 * power) * 255);
           bake2Data[i * 4 + 1] = Math.round(Math.min(1, baseUG[i] * 0.3 * power) * 255);
           bake2Data[i * 4 + 2] = Math.round(Math.min(1, liveUB[i] * 0.3 * power) * 255);
         }
@@ -1464,6 +1502,9 @@ ${OCC_GLSL}
 varying vec3 vBakeP;
 varying vec3 vBakeN;
 ` + GFX_PARS + `
+#ifdef BK_DYN
+float bkLV[NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS + 1];
+#endif
 float bkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bkNoise(vec2 p) {
   vec2 i = floor(p);
@@ -1505,7 +1546,7 @@ float bkCaust(vec2 uv, float t) {
   return pow(abs(c), 8.0);
 }
 ` +
-          sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          sh.fragmentShader.replace('#include <lights_fragment_begin>', DYN ? LIGHTS_WALLED : '#include <lights_fragment_begin>').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           // les néons sont au plafond : un mur s'assombrit vers le bas, et plus encore au ras du sol et sous le plafond ;
           // le sol et le plafond s'assombrissent au pied des murs
           vec2 bkUv = vBakeP.xz * uBakeScale;
@@ -2053,11 +2094,34 @@ float bkCaust(vec2 uv, float t) {
           #ifdef BK_DYN
           {
             vec3 dAcc = vec3(0.0);
-            for (int i = 0; i < ${NDYN}; i++) {
-              vec3 dl;
-              float a = bkDyn(i, vBakeP, dl) * max(dot(bkNW, dl), 0.0);
+            // les feux, puis les vraies lampes (d'un coéquipier, d'une cabine, de la sortie) : les murs arrêtent les unes comme
+            // les autres. Une seule boucle pour tout : recopié lampe par lampe, ce test doublait le temps de compilation
+            for (int i = 0; i < ${NDYN} + NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS; i++) {
+              float a = 0.0;
+              vec3 from = vec3(0.0);
+              if (i < ${NDYN}) {
+                vec3 dl;
+                a = bkDyn(i, vBakeP, dl) * max(dot(bkNW, dl), 0.0);
+                from = uDynP[i].xyz;
+              } else {
+                int n = i - ${NDYN};
+                bkLV[n] = 1.0;
+                vec3 lv = vec3(0.0);
+                #if NUM_POINT_LIGHTS > 0
+                if (n < NUM_POINT_LIGHTS && pointLights[n].color.r > 0.0 && distance(pointLights[n].position, -vViewPosition) < pointLights[n].distance) lv = pointLights[n].position;
+                #endif
+                #if NUM_SPOT_LIGHTS > 0
+                if (n >= NUM_POINT_LIGHTS && spotLights[n - NUM_POINT_LIGHTS].color.r > 0.0 && distance(spotLights[n - NUM_POINT_LIGHTS].position, -vViewPosition) < spotLights[n - NUM_POINT_LIGHTS].distance) lv = spotLights[n - NUM_POINT_LIGHTS].position;
+                #endif
+                // (la sienne part de l'œil : ce qu'elle ne touche pas ne se voit pas)
+                if (uWalls > 0.5 && dot(lv, lv) > 0.25) a = 1.0;
+                from = cameraPosition + lv * mat3(viewMatrix);
+              }
+              if (a < 0.0005) continue;
               // (le point, décollé de sa surface de quelques centimètres : un mur ne se fait pas d'ombre à lui-même)
-              if (a > 0.0005) dAcc += uDynC[i] * a * occVis(vec3(vBakeP.x + vBakeN.x * 0.06, vBakeP.y - uBakeY, vBakeP.z + vBakeN.z * 0.06), vec3(uDynP[i].x, uDynP[i].y - uBakeY, uDynP[i].z));
+              float vis = occVis(vec3(vBakeP.x + vBakeN.x * 0.06, vBakeP.y - uBakeY, vBakeP.z + vBakeN.z * 0.06), vec3(from.x, from.y - uBakeY, from.z));
+              if (i < ${NDYN}) dAcc += uDynC[i] * a * vis;
+              else bkLV[i - ${NDYN}] = vis;
             }
             // (une teinte de texture est plus pure qu'une vraie peinture : un damas rouge renvoie quand même un peu du vert
             // d'un boîtier EXIT. Pour les feux de couleur seulement, la surface est prise un peu moins saturée)
@@ -2760,11 +2824,40 @@ float bkCaust(vec2 uv, float t) {
         });
         // chaque exemplaire dans une sphère ; près d'un trou ou de la cage d'escalier, il peut se voir de l'autre étage
         const kindV = cullKind(box, place);
+        const foot = new THREE.Box3(); // ce qui touche le sol : le pied du pot, pas l'envergure des feuilles
+        const v = new THREE.Vector3();
         root.traverse((o) => {
           if (!o.isMesh) return;
           const src = Array.isArray(o.material) ? o.material[0] : o.material;
-          cullSet(o, propMat(src), place, kindV);
+          const mat = propMat(src);
+          if (/plant/.test(kind.m)) {
+            leafShade(o.geometry, /leaves|_plant$/.test(o.name + src.name));
+            mat.vertexColors = true;
+          }
+          const at = o.geometry.getAttribute('position');
+          for (let i = 0; i < at.count; i += 3) if (v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).y < box.min.y + size.y * 0.1) foot.expandByPoint(v);
+          cullSet(o, mat, place, kindV);
         });
+        // l'ombre de contact, à la hauteur où l'objet est posé (le sol, une banquette) : sans elle, il flotte
+        const stand = list.filter((p) => !p.tipped);
+        if (stand.length && !foot.isEmpty()) {
+          const blob = contactBlob(1, 1, 0.7);
+          const under = new THREE.InstancedMesh(blob.geometry, blob.material, stand.length);
+          foot.getSize(v).multiplyScalar(k);
+          const wide = Math.min(0.3, 0.12 + 0.15 * Math.min(v.x, v.z)); // elle déborde du pied
+          stand.forEach((p, i) => {
+            dummy.position.set(p.x, (p.y || 0) + 0.01, p.z);
+            dummy.rotation.set(0, p.rot, 0);
+            dummy.scale.set(v.x + wide * 2, 1, v.z + wide * 2);
+            dummy.updateMatrix();
+            under.setMatrixAt(i, dummy.matrix);
+          });
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          under.frustumCulled = false;
+          under.renderOrder = 1;
+          group.add(under);
+        }
       };
       if (kind.proc) {
         const made = L2_PROC[kind.m] ? L2_PROC[kind.m]() : kind.m === 'cone' ? makeCone() : makeWorklight();
@@ -3028,7 +3121,7 @@ float bkCaust(vec2 uv, float t) {
         list.forEach((q, i) => prints.push({ ...q, k: 0.25 + 0.75 * (i / Math.max(1, list.length - 1)) }));
       }
       if (prints.length) {
-        const pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.28), new THREE.MeshBasicMaterial({ map: footTex, color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), prints.length);
+        const pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.28), baked(new THREE.MeshLambertMaterial({ map: footTex, color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), prints.length);
         const wetC = new THREE.Color('#1e1708');
         const dryC = new THREE.Color('#6d5d2c');
         const m4 = new THREE.Matrix4();
@@ -3091,10 +3184,11 @@ float bkCaust(vec2 uv, float t) {
       };
       const pudTex = [blot(false), blot(false), blot(false)];
       const stainTex = [blot(true), blot(true), blot(true)];
-      const puddleMats = pudTex.map((map) => new THREE.MeshBasicMaterial({ map, color: '#1a1406', transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
-      const stainMats = stainTex.map((map) => new THREE.MeshBasicMaterial({ map, color: '#5a4720', transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
-      const dropMat = new THREE.MeshBasicMaterial({ color: '#d8d2b8', transparent: true, opacity: 0.8 });
-      const ringMat = new THREE.MeshBasicMaterial({ color: '#c9c0a0', transparent: true, opacity: 0.0, depthWrite: false });
+      // (éclairées comme la moquette et le plafond : dans le noir, on ne les voit pas)
+      const puddleMats = pudTex.map((map) => baked(new THREE.MeshLambertMaterial({ map, color: '#1a1406', transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })));
+      const stainMats = stainTex.map((map) => baked(new THREE.MeshLambertMaterial({ map, color: '#5a4720', transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })));
+      const dropMat = baked(new THREE.MeshLambertMaterial({ color: '#d8d2b8', transparent: true, opacity: 0.8 }));
+      const ringMat = () => baked(new THREE.MeshLambertMaterial({ color: '#c9c0a0', transparent: true, opacity: 0.0, depthWrite: false }));
       const dropGeo = new THREE.SphereGeometry(0.012, 6, 5);
       const ringGeo = new THREE.RingGeometry(0.85, 1, 24);
       for (let i = 0, tries = 0; i < 5 && tries < 200; tries++) {
@@ -3116,7 +3210,7 @@ float bkCaust(vec2 uv, float t) {
         st.position.set(x, CEIL - 0.012, z);
         const drop = new THREE.Mesh(dropGeo, dropMat);
         drop.scale.set(1, 1.8, 1);
-        const ring = new THREE.Mesh(ringGeo, ringMat.clone());
+        const ring = new THREE.Mesh(ringGeo, ringMat());
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(x, 0.01, z);
         group.add(pud, st, drop, ring);
@@ -3127,16 +3221,16 @@ float bkCaust(vec2 uv, float t) {
 
     // 6. Les cassettes VHS de cet étage : couchées sur la moquette, comme les piles et les bouteilles (F pour les
     // prendre). Pas de lumière à elles : la jaquette se devine à peine dans le noir, et la lampe y fait briller un
-    // reflet sur le boîtier. Celle du renfoncement reste debout dans son trou, éclairée par sa petite lueur
+    // reflet sur le boîtier. Celle du renfoncement reste debout dans son trou, éclairée par ce qui entre de la pièce
     const cassetteGeo = new THREE.BoxGeometry(0.38, 0.22, 0.06);
     const flatGeo = new THREE.BoxGeometry(0.38, 0.22, 0.06).rotateX(-Math.PI / 2).translate(0, 0.031, 0);
-    const cassetteMat = new THREE.MeshLambertMaterial({ map: textures.vhs, emissive: '#ffe2b8', emissiveMap: textures.vhs, emissiveIntensity: 0.42 });
-    const flatMat = baked(new THREE.MeshLambertMaterial({ map: textures.vhs, emissive: '#ffe2b8', emissiveMap: textures.vhs, emissiveIntensity: 0.12 }));
+    const cassetteMat = new THREE.MeshLambertMaterial({ map: textures.vhs, emissive: '#000000', emissiveMap: textures.vhs });
+    const flatMat = baked(new THREE.MeshLambertMaterial({ map: textures.vhs }));
     const cassetteMeshes = [];
     // (Level 17 : des boîtes de film rondes, en métal, étiquetées ; même reflet dans le faisceau de la lampe)
-    const reelMat = MALL ? baked(new THREE.MeshPhongMaterial({ color: '#8b8f92', specular: '#d8dadc', shininess: 70, emissive: '#55585a', emissiveIntensity: 0.3 }), { spec: 0.6, gloss: 110, mask: 0 }) : null;
+    const reelMat = MALL ? baked(new THREE.MeshPhongMaterial({ color: '#8b8f92', specular: '#d8dadc', shininess: 70 }), { spec: 0.6, gloss: 110, mask: 0 }) : null;
     const reelLabels = new Map();
-    const reelLabel = (tex) => reelLabels.get(tex) || reelLabels.set(tex, baked(new THREE.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.16 }))).get(tex);
+    const reelLabel = (tex) => reelLabels.get(tex) || reelLabels.set(tex, baked(new THREE.MeshLambertMaterial({ map: tex }))).get(tex);
     for (const cas of map.cassettes || []) {
       const cg = new THREE.Group();
       if (cas.can) {
@@ -3155,7 +3249,11 @@ float bkCaust(vec2 uv, float t) {
         cg.rotation.y = ((cas.gx * 7 + cas.gz * 13 + cas.id * 5) % 12) * 0.52;
       } else if (cas.high) {
         cg.add(new THREE.Mesh(cassetteGeo, cassetteMat));
-        cg.add(new THREE.PointLight('#f5a524', 1.1, 3.5, 1.8));
+        const glint = new THREE.Sprite(glintMat());
+        glint.scale.setScalar(0.2);
+        glint.position.set(0.1, 0.05, 0.05);
+        cg.add(glint);
+        cg.userData.glint = glint;
         cg.position.set(cas.x, NICHE_Y, cas.z);
       } else {
         cg.add(new THREE.Mesh(flatGeo, flatMat));
@@ -3243,6 +3341,7 @@ float bkCaust(vec2 uv, float t) {
     };
     // la case de mur du trou : ses quatre faces au papier peint (celle de la pièce percée d'un trou carré, son papier
     // peint calé comme sur les murs voisins), et l'intérieur du trou, sombre, que seule la lueur de la cassette éclaire
+    let nicheMat = null;
     const nicheWallMesh = (N) => {
       const C = CELL_SIZE;
       const cx = (N.gx + N.dx + 0.5) * C;
@@ -3298,8 +3397,10 @@ float bkCaust(vec2 uv, float t) {
       };
       const g = new THREE.Group();
       g.add(new THREE.Mesh(geoOf(out), wallMat));
-      // l'intérieur : du plâtre brut, poussiéreux (pas de lumière cuite : les néons n'y entrent pas)
-      g.add(new THREE.Mesh(geoOf(inn), new THREE.MeshLambertMaterial({ color: '#7a6f58' })));
+      // l'intérieur : du plâtre brut, poussiéreux ; il est dans le mur, où la carte n'a pas de lumière : il prend une part
+      // de celle de la pièce, juste devant (voir update)
+      nicheMat = new THREE.MeshLambertMaterial({ color: '#7a6f58' });
+      g.add(new THREE.Mesh(geoOf(inn), nicheMat));
       return g;
     };
     if (N) {
@@ -3333,7 +3434,7 @@ float bkCaust(vec2 uv, float t) {
       return g;
     };
     const cellMat = baked(new THREE.MeshLambertMaterial({ color: '#1d1d1d' }));
-    const capCopper = baked(new THREE.MeshLambertMaterial({ color: '#c98a2b', emissive: '#5a3a08', emissiveIntensity: 0.3 }));
+    const capCopper = baked(new THREE.MeshLambertMaterial({ color: '#c98a2b' }));
     // les piles au sol : deux piles AA couchées, quatre fois plus grandes que nature pour qu'on les repère sur la
     // moquette ; deux cylindres noirs à bout cuivré en attendant le modèle
     const BATT_K = 4;
@@ -3398,7 +3499,7 @@ float bkCaust(vec2 uv, float t) {
       keyGroup = new THREE.Group();
       const card = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.36), baked(new THREE.MeshLambertMaterial({ color: '#8a6a3e' })));
       card.position.y = 0.17;
-      const kb = new THREE.MeshLambertMaterial({ color: '#c9a03a', emissive: '#4a3508', emissiveIntensity: 0.5 });
+      const kb = baked(new THREE.MeshLambertMaterial({ color: '#c9a03a' }));
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 16), kb);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(-0.05, 0.345, 0);
@@ -3406,7 +3507,7 @@ float bkCaust(vec2 uv, float t) {
       shaft.position.set(0.035, 0.345, 0);
       const bit = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.008, 0.03), kb);
       bit.position.set(0.08, 0.345, 0.012);
-      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.035), new THREE.MeshLambertMaterial({ color: '#b3261e', emissive: '#300', emissiveIntensity: 0.4 }));
+      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.035), baked(new THREE.MeshLambertMaterial({ color: '#b3261e' })));
       tag.position.set(-0.11, 0.343, 0.02);
       tag.rotation.y = 0.4;
       keyGlint = new THREE.Sprite(glintMat());
@@ -3550,7 +3651,7 @@ float bkCaust(vec2 uv, float t) {
         textures.metalReady.then(() => (fireTex.needsUpdate = true));
         const steel = baked(new THREE.MeshLambertMaterial({ map: fireTex }));
         const dark = baked(new THREE.MeshLambertMaterial({ color: '#2b2c28' }));
-        const brass = new THREE.MeshLambertMaterial({ color: '#b8902e', emissive: '#3a2a08', emissiveIntensity: 0.4 });
+        const brass = baked(new THREE.MeshLambertMaterial({ color: '#b8902e' }));
         // le battant, percé d'un hublot (au milieu, pour que les deux faces tombent au même endroit) : ses deux grandes
         // faces sont découpées par un masque, ses chants restent pleins
         const GW = 0.3; // largeur et hauteur du hublot
@@ -3623,7 +3724,7 @@ float bkCaust(vec2 uv, float t) {
         handle.position.set(w - 0.12, 1.0, zs * 0.05);
         // la chaîne en X sur la poignée et le chambranle, et le cadenas qui pend
         const lock = new THREE.Group();
-        const chainMat = new THREE.MeshLambertMaterial({ color: '#8d8a80', emissive: '#1a1a18' });
+        const chainMat = baked(new THREE.MeshLambertMaterial({ color: '#8d8a80' }));
         for (const a of [0.5, -0.5]) {
           const ch = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.025), chainMat);
           ch.position.set(w - 0.02, 1.0, zs * 0.075);
@@ -3639,6 +3740,7 @@ float bkCaust(vec2 uv, float t) {
         padlockModel.then((src) => {
           if (!src) return;
           const pl = src.clone();
+          pl.traverse((o) => o.isMesh && (o.material = baked(o.material.clone()))); // la lumière de cet étage
           pl.position.set(w - 0.02, 0.855, zs * 0.088);
           pl.rotation.y = zs > 0 ? 0 : Math.PI;
           body.visible = false;
@@ -3880,9 +3982,9 @@ float bkCaust(vec2 uv, float t) {
 
     // 10. Fusibles (Level 1) : un gros fusible céramique aux bouts de cuivre, lueur ambrée
     const fuseMeshes = [];
-    const fuseBody = new THREE.MeshLambertMaterial({ color: '#efe9dc', emissive: '#4a3a20', emissiveIntensity: 0.22 });
-    const fuseCap = new THREE.MeshLambertMaterial({ color: '#c98a2b', emissive: '#7a4a10', emissiveIntensity: 0.32 });
-    const valveMat = new THREE.MeshLambertMaterial({ color: '#c0261d', emissive: '#4a0c08', emissiveIntensity: 0.3 });
+    const fuseBody = baked(new THREE.MeshLambertMaterial({ color: '#efe9dc' }));
+    const fuseCap = baked(new THREE.MeshLambertMaterial({ color: '#c98a2b' }));
+    const valveMat = baked(new THREE.MeshLambertMaterial({ color: '#c0261d' }));
     for (const f of map.fuses || []) {
       if (L2) {
         // un volant de vanne rouge : la jante, quatre rayons, le moyeu
@@ -3908,7 +4010,12 @@ float bkCaust(vec2 uv, float t) {
       c1.position.x = 0.15;
       const c2 = c1.clone();
       c2.position.x = -0.15;
-      g.add(body, c1, c2, new THREE.PointLight('#ffb347', 1.1, 3.2, 1.8));
+      // (pas de lumière à lui : comme les cassettes, il brille quand la lampe passe dessus)
+      const glint = new THREE.Sprite(glintMat());
+      glint.scale.setScalar(0.26);
+      glint.position.set(0.15, 0.06, 0.05);
+      g.userData.glint = glint;
+      g.add(body, c1, c2, glint);
       g.position.set(f.x, 0.9, f.z);
       group.add(g);
       fuseMeshes.push({ f, g });
@@ -3947,7 +4054,7 @@ float bkCaust(vec2 uv, float t) {
         uHaze: { value: L2 ? 0.01 : 0.006 }, // la poussière en suspension dans tout l'entrepôt : ce qu'elle renvoie de la lumière des feux
         uHazeLamp: { value: L2 ? 0.0025 : 0.0035 }, // et du faisceau de la lampe torche
         uTop: { value: L2 ? 1.5 : 1.0 }, // au-dessus, plus rien
-        uBase: { value: L2 ? new THREE.Vector3(0.05, 0.06, 0.06) : new THREE.Vector3(0.01, 0.012, 0.015) }, // la lumière là où aucune lampe n'éclaire
+        uBase: { value: L2 ? new THREE.Vector3(0.05, 0.06, 0.06) : new THREE.Vector3(0.01, 0.012, 0.015) }, // ce qu'elle renvoie en plus près d'une lampe (rien là où il n'y a pas de lumière)
         uPoolMap: { value: poolTex },
         uPoolK: { value: L2 ? 1 : 0 }, // la part de la vapeur qui ne tient qu'au-dessus de l'eau
       };
@@ -4116,8 +4223,8 @@ void main() {
     if (dens < 0.002) continue;
     vec4 bk = texture2D(uBake, q * uBakeScale);
     float L = bk.r * 3.3;
-    // la lumière des réglettes qui tombe là (et celle des feux colorés), un fond très sombre ailleurs
-    vec3 light = uBase + (uBakeTint * L * 0.34 + uBakeTint2 * bk.b * 1.6) * uGlow;
+    // la lumière des réglettes qui tombe là (et celle des feux colorés), rien ailleurs
+    vec3 light = uBase * min(1.0, bk.r * 6.0) + (uBakeTint * L * 0.34 + uBakeTint2 * bk.b * 1.6) * uGlow;
     // la lampe torche : un cône doux, plus vif près de la lampe
     vec3 lv = p - uLampPos;
     float ld = length(lv);
@@ -4463,7 +4570,7 @@ void main() {
         panel.position.set(DW / 2 + FW + 0.3, 1.3, -0.04);
         exitGroup.add(panel);
         for (let i = 0; i < FUSES; i++) {
-          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.03), new THREE.MeshBasicMaterial({ color: '#331010' }));
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.03), new THREE.MeshBasicMaterial({ color: '#0e0404' }));
           lamp.position.set(DW / 2 + FW + 0.3, 1.45 - i * 0.15, -0.09);
           exitGroup.add(lamp);
           fuseLamps.push(lamp);
@@ -4521,7 +4628,7 @@ void main() {
       writeBake();
       for (const sv of shaftViews) {
         sv.u.uShaftK.value = v && !alarm ? 1 : 0.04;
-        sv.glassMat.color.copy(v && !alarm ? sv.glassOn : new THREE.Color(alarm ? '#4a0805' : '#3a3528'));
+        sv.glassMat.color.copy(v && !alarm ? sv.glassOn : new THREE.Color(alarm ? '#4a0805' : '#0c0b08'));
       }
     };
 
@@ -4690,19 +4797,47 @@ void main() {
       }
     };
 
-    // la couleur de la lumière reçue en un point (comme le shader la calcule pour les murs) : la lumière blanche des
-    // néons et le second canal (les feux rouges de la fin, les tubes froids du Level 2), chacun dans sa teinte ; floor :
-    // un plancher de lumière blanche (la cage d'escalier et ses appliques)
-    const lightTmp = new THREE.Color();
+    // la couleur de la lumière reçue en un point, lue dans la carte même que lisent les murs (mêmes texels, même fondu,
+    // mêmes cloisons), plus les feux de couleur qu'on voit d'ici : les bras, ce que l'on tient, les coéquipiers et les
+    // entités prennent ainsi exactement la lumière du mur d'à côté. floor : un plancher (la cage d'escalier et ses appliques)
     const lightColorAt = (x, z, out, floor = 0) => {
-      const tx = Math.floor(x / TX);
-      const tz = Math.floor(z / TX);
-      const ok = power && tx >= 0 && tz >= 0 && tx < BW && tz < BH;
-      const w = Math.max(floor, ok ? live[tz * BW + tx] : 0);
-      const b = ok ? liveB[tz * BW + tx] : 0;
-      out.copy(bakeUniforms.uBakeTint.value).multiplyScalar(0.07 + w * 1.1);
-      return out.add(lightTmp.copy(bakeUniforms.uBakeTint2.value).multiplyScalar(b * 1.1));
+      const u = THREE.MathUtils.clamp(x / TX - 0.5, 0, BW - 1.001);
+      const v = THREE.MathUtils.clamp(z / TX - 0.5, 0, BH - 1.001);
+      const u0 = Math.floor(u);
+      const v0 = Math.floor(v);
+      const here = Math.min(BH - 1, Math.floor(v + 0.5)) * BW + Math.min(BW - 1, Math.floor(u + 0.5));
+      const bars = EDGE || SEGS ? (bakeData[here * 4 + 3] >> 2) & 15 : 0;
+      let r = 0;
+      let b = 0;
+      let sum = 0;
+      for (let k = 0; k < 4; k++) {
+        const tx = u0 + (k & 1);
+        const tz = v0 + (k >> 1);
+        const i = tz * BW + tx;
+        const dx = tx - (here % BW);
+        const dz = tz - Math.floor(here / BW);
+        if ((dx < 0 && bars & 1) || (dx > 0 && bars & 2) || (dz < 0 && bars & 4) || (dz > 0 && bars & 8)) continue; // de l'autre côté d'une cloison
+        const w = (k & 1 ? u - u0 : 1 - u + u0) * (k >> 1 ? v - v0 : 1 - v + v0);
+        r += bakeData[i * 4] * w;
+        b += bakeData[i * 4 + 2] * w;
+        sum += w;
+      }
+      const n = 2 / (255 * Math.max(0.001, sum));
+      out.copy(bakeUniforms.uBakeTint.value).multiplyScalar(Math.max(r * n, floor * 0.6));
+      out.add(lightTmp.copy(bakeUniforms.uBakeTint2.value).multiplyScalar(b * n));
+      for (const L of dynList) {
+        const dx = L.x - x;
+        const dy = L.y - 1.2;
+        const dz = L.z - z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d >= L.rad || (L.box && (x < L.box[0] || z < L.box[1] || x > L.box[2] || z > L.box[3]))) continue;
+        let a = (1 - d / L.rad) ** 2 / (1 + d * d * 0.18);
+        if (L.nx || L.ny || L.nz) a *= THREE.MathUtils.smoothstep(-(dx * L.nx + dy * L.ny + dz * L.nz) / Math.max(d, 0.01), L.w - 0.3, L.w + 0.3);
+        if (a > 0.004 && hasLineOfSight(map, x, z, L.x, L.z)) out.add(lightTmp.setRGB(L.r, L.g, L.b).multiplyScalar(a * 0.5));
+      }
+      return out;
     };
+    const lightTmp = new THREE.Color();
 
     // Les objets de cet étage que l'image peut montrer : dans le champ de la caméra (la vraie, après ses secousses), en
     // deçà de son plan lointain, et à cet étage (ou près d'un trou ou de la cage par où on voit l'autre) ; plus, s'il y
@@ -4955,7 +5090,11 @@ void main() {
           if (here && cm.cas.high) {
             // dans le renfoncement : elle ne tourne pas, elle regarde la pièce
             cm.group.rotation.y = Math.atan2(-N.dx, -N.dz);
-          } else if (here && cm.group.userData.glint) glintIn(cm.group.userData.glint, cm.cas.x, cm.cas.z, P, fi, time);
+            lightColorAt(cm.cas.x - N.dx * CELL_SIZE * 0.6, cm.cas.z - N.dz * CELL_SIZE * 0.6, cassetteMat.emissive);
+            if (nicheMat) nicheMat.emissive.copy(cassetteMat.emissive).multiply(nicheMat.color).multiplyScalar(0.3);
+            cassetteMat.emissive.multiplyScalar(0.55);
+          }
+          if (here && cm.group.userData.glint) glintIn(cm.group.userData.glint, cm.cas.x, cm.cas.z, P, fi, time);
         }
         // objets au sol (ceux qu'un échange a posés apparaissent)
         const items = map.items || [];
@@ -5002,12 +5141,13 @@ void main() {
           for (const { d, sgn } of arrivalLift.doors) d.position.x = sgn * (0.3 + arrivalLift.open * 0.6);
           arrivalLift.btnMat.color.setHex(sim.arriveT > 0 ? 0xffb43a : 0xd8d4c4);
         }
-        fuseLamps.forEach((l, i) => l.material.color.setHex(sim.powered ? 0x22c55e : i < sim.fuses ? 0xffb020 : 0x331010));
+        fuseLamps.forEach((l, i) => l.material.color.setHex(sim.powered ? 0x22c55e : i < sim.fuses ? 0xffb020 : 0x0e0404));
         for (const fm of fuseMeshes) {
           showGroup(fm.g, !fm.f.taken);
           if (!fm.f.taken) {
             fm.g.rotation.y = time * 1.4;
             fm.g.position.y = 0.9 + Math.sin(time * 2.2 + fm.f.id) * 0.07;
+            if (fm.g.userData.glint) glintIn(fm.g.userData.glint, fm.f.x, fm.f.z, P, fi, time);
           }
         }
         // brume en volume (Level 1) : ses volutes dérivent ; nappes de vapeur (Poolrooms) : elles suivent la caméra
@@ -5674,7 +5814,11 @@ void main() {
   let scareFx = null; // Level 5 : le screamer en cours
   camera.add(held);
   const heldMats = [];
-  const heldCol = new THREE.Color(); // la lumière qui tombe sur ce que l'on tient
+  const hereCol = new THREE.Color(); // la lumière du lieu où l'on est
+  const heldCol = new THREE.Color(); // la même, plus ce que sa lampe renvoie : ses mains et ce que l'on tient
+  const themCol = new THREE.Color(); // celle du lieu d'un autre (coéquipier, entité)
+  const lampTmp = new THREE.Color();
+  let lampFar = 4; // jusqu'où porte le faisceau (m)
   const hmat = (opts) => {
     const m = new THREE.MeshBasicMaterial(opts);
     m.userData.base = m.color.clone();
@@ -6217,7 +6361,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       const P = plunge ? plunge.P : entry ? sim.player : sim.viewPlayer(sim.spectate || 0);
       viewFloor = P.floor || 0;
       for (const fv of floorViews) fv.update(sim, P, time, dt);
-      if (fishView) fishView.update(sim, P, time, dt);
+      if (fishView) fishView.update(sim, P, time, dt, floorViews[0].lightColorAt);
       if (oceanView) oceanView.update(sim, time, dt, camera);
 
       // 1. Caméra : balancement lent de la marche, plus marqué en courant ; une chute la fait plonger d'un étage
@@ -6393,13 +6537,27 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       {
         const hv = floorViews[P.floor || 0];
         const stairs = stairAt(sim.stairs, P.x, P.z) && !(sim.blackout > 0) ? 0.55 : 0;
-        if (hv) hv.lightColorAt(P.x, P.z, heldCol, stairs);
-        else heldCol.setScalar(0.5);
-        const spill = lampOn ? 0.12 * Math.min(1, failK) * (sim.level === 0 && sim.open ? FAIL_LOW : 1) : 0;
-        heldCol.r = Math.min(1.05, heldCol.r + spill);
-        heldCol.g = Math.min(1.05, heldCol.g + spill * 0.95);
-        heldCol.b = Math.min(1.05, heldCol.b + spill * 0.85);
-        for (const m of heldMats) m.color.copy(m.userData.base).multiply(heldCol);
+        if (hv) hv.lightColorAt(P.x, P.z, hereCol, stairs);
+        else hereCol.setScalar(0.5);
+        heldCol.copy(hereCol);
+        // la lampe éclaire devant soi, pas ses mains : elles n'en reçoivent que ce que le mur ou le sol visé leur renvoie,
+        // beaucoup de près, presque rien quand le faisceau se perd au loin
+        if (lampOn) {
+          const pm = sim.fm(P.floor || 0);
+          const cp = Math.cos(camera.rotation.x);
+          let free = 0.3;
+          let far = 8;
+          for (let k = 0; k < 5; k++) {
+            const m = (free + far) / 2;
+            if (hasLineOfSight(pm, P.x, P.z, P.x - Math.sin(P.yaw) * m * cp, P.z - Math.cos(P.yaw) * m * cp)) free = m;
+            else far = m;
+          }
+          const down = -Math.sin(camera.rotation.x);
+          if (down > 0.1) far = Math.min(far, 1.5 / down);
+          lampFar += (far - lampFar) * Math.min(1, dt * 8);
+          heldCol.add(lampTmp.copy(flashLight.color).multiplyScalar(Math.min(0.14, 0.3 / (lampFar * lampFar)) * (flashLight.intensity / 17)));
+        }
+        for (const m of heldMats) m.color.copy(m.userData.base).multiply(heldCol).multiplyScalar(0.8); // (0,8 : comme un mur à cette hauteur)
       }
       lensMat.color.setHex(lampOn && failK > 0.2 ? 0xfff6d8 : 0x2c2b26);
       // ils suivent le pas, un peu en retard sur la tête
@@ -6412,7 +6570,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       if (goatHerd && sim.goats) {
         monsterGroup.visible = false;
         const gv = floorViews[0];
-        goatHerd.update(sim, P, camera, gv ? gv.lightAt : () => 0.3, lampOn, dt, time);
+        goatHerd.update(sim, P, camera, gv ? gv.lightColorAt : (x, z, out) => out.setScalar(0.2), lampOn, dt, time);
       } else if (sim.hasMonster && MALL && beast) {
         // Level 17 : la poupée. On ne la voit jamais bouger : tant que celui que suit la caméra l'a dans son cadre, elle
         // reste où il l'a vue et dans la pose qu'elle avait (chez un invité, sa position arrive avec un temps de retard) ;
@@ -6471,7 +6629,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
             const mp = sim.map;
             beast.duck([mp.guardDoor, ...(mp.safes || [])].some((d) => d && Math.hypot(d.x - M.x, d.z - M.z) < 1.5));
           }
-          const foot = M.mimic == null ? beast.update(M, chase, mv ? mv.lightAt(M.x, M.z) : 0.3, dt, time, camera.position) : null;
+          const foot = M.mimic == null ? beast.update(M, chase, mv ? mv.lightColorAt(M.x, M.z, themCol) : themCol.setScalar(0.2), dt, time, camera.position) : null;
           if (foot && api.onMonsterStep) api.onMonsterStep(foot);
         } else {
           monsterGroup.position.set(M.x + (Math.random() - 0.5) * j, my + (chase ? Math.abs(Math.sin(time * 9)) * 0.08 : Math.sin(time * 2) * 0.03), M.z + (Math.random() - 0.5) * j);
@@ -6546,7 +6704,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         mm.z = Mw.z;
         const D = { ...Mq, id: 'mimic', status: 'alive', x: Mw.x, z: Mw.z, yaw: (Mw.yaw || 0) + Math.PI, pitch: 0, floor: Mw.floor || 0, flashlight: false, cam: false, moving: Math.max(Mw.v || 0, mm.v) > 0.25, running: Math.max(Mw.v || 0, mm.v) > 3, crouch: false, hidden: -1, jy: 0, tilt: 0, onLadder: false };
         const mv2 = floorViews[D.floor];
-        avatars.update(D, true, Mw.y ?? feetY(sim.stairs, D.x, D.z, D.floor), mv2 ? mv2.lightAt(D.x, D.z) : 0.3, dt, time);
+        avatars.update(D, true, Mw.y ?? feetY(sim.stairs, D.x, D.z, D.floor), mv2 ? mv2.lightColorAt(D.x, D.z, themCol) : themCol.setScalar(0.2), dt, time);
       } else if (avatars.has('mimic')) avatars.update({ id: 'mimic' }, false);
       for (const Q of sim.players) {
         if (Q === P) continue; // soi-même : plus bas (vue subjective)
@@ -6566,7 +6724,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         const qv = floorViews[Q.floor || 0];
         const qm = sim.fm(Q.floor || 0);
         const y = feetY(sim.stairs, D.x, D.z, D.floor) + (D.onLadder ? 1.0 : 0) + (D.jy || 0) - (qm.depthAt ? qm.depthAt(D.x, D.z) : 0);
-        avatars.update(D, show, y, qv ? qv.lightAt(D.x, D.z) : 0.3, dt, time);
+        avatars.update(D, show, y, qv ? qv.lightColorAt(D.x, D.z, themCol, stairAt(sim.stairs, D.x, D.z) && !(sim.blackout > 0) ? 0.55 : 0) : themCol.setScalar(0.2), dt, time);
       }
       // … et ceux qui ont quitté la partie : la boucle ne les voit plus, ils resteraient figés là, lampe allumée
       avatars.hideGone(sim.players);
@@ -6594,7 +6752,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
           const pm = sim.fm(P.floor || 0);
           const fy = feetY(sim.stairs, P.x, P.z, P.floor || 0) + (P.jy || 0) - (pm.depthAt ? pm.depthAt(P.x, P.z) : 0);
           const leftItem = left === 'bottle' ? heldBottle : heldBattery;
-          got = avatars.firstPerson(P, fy, lightNow, dt, time, camera, fpQ, {
+          got = avatars.firstPerson(P, fy, heldCol, dt, time, camera, fpQ, {
             R: heldLamp.visible ? fpGrip(heldLamp, 'lamp', fpWant.R) : null,
             L: left ? fpGrip(leftItem, left, fpWant.L) : null,
           });
@@ -6730,7 +6888,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       const eyeQ = camQ && { x: S.x, y: ey, z: S.z };
       cullFor(inset.due(shotQ) ? { x: S.x, y: ey, z: S.z, fr: inset.frustum(shotQ, eyeQ, fov, insetFr) } : null);
       // au poste : on se voit soi-même, assis, sur la caméra qui filme le poste
-      if (cctvCam) avatars.update(P, true, feetY(sim.stairs, P.x, P.z, P.floor || 0), lightNow, dt, time);
+      if (cctvCam) avatars.update(P, true, feetY(sim.stairs, P.x, P.z, P.floor || 0), hereCol, dt, time);
       cctvNow = !!cctvCam;
       motes.update(dt, time, vhs.lines, cctvCam ? 0 : q.motes, camera, (floorViews[P.floor || 0] || floorViews[0]).bake, (floorViews[P.floor || 0] || floorViews[0]).floorY, CEIL, air.u);
       motes.points.material.uniforms.uK.value = look.motes;
@@ -6748,6 +6906,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         let heldWas = true;
         let lampWas = 0;
         let spillWas = 0;
+        let mirWas = 0;
         const py = feetY(sim.stairs, P.x, P.z, P.floor || 0) + (P.onLadder ? 1.0 : 0) + (P.jy || 0) - (pm.depthAt ? pm.depthAt(P.x, P.z) : 0);
         inset.render(shotQ, eyeQ, fov, scene, avatars, time, dt, {
           show() {
@@ -6758,14 +6917,17 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
             // de cette image-ci, déjà calculées plus haut (pile faible, coupure par sa présence, infrarouge)
             lampWas = flashLight.intensity;
             spillWas = flashSpill.intensity;
+            mirWas = mirrorU.uReflOn.value; // (le miroir du sol est celui de notre vue, pas de la sienne)
+            mirrorU.uReflOn.value = 0;
             flashLight.intensity = 0;
             flashSpill.intensity = 0;
-            avatars.update(P, true, py, lightNow, 0, time);
+            avatars.update(P, true, py, hereCol, 0, time);
           },
           hide() {
             held.visible = heldWas;
             flashLight.intensity = lampWas;
             flashSpill.intensity = spillWas;
+            mirrorU.uReflOn.value = mirWas;
             avatars.update(P, false); // caché, et sa lampe éteinte (setShown ne cache que le corps)
           },
         });

@@ -118,6 +118,27 @@ export function createGfxDebug(getScene, getSim, quality) {
       return { before: toCanvas(before), after: toCanvas(after), heat: heat(after, before), aa: gap(after, draw(S)), ab: gap(after, before) };
     },
     shot: () => toCanvas(draw(getScene())),
+    // ce que des matières mettent vraiment à l'écran : on les cache, on compare, et on lit leur clarté (sur 255) là où
+    // l'image a changé (n : le nombre de pixels)
+    clarity(list) {
+      const S = getScene();
+      const on = draw(S);
+      const was = list.map((m) => m.visible);
+      list.forEach((m) => (m.visible = false));
+      const off = draw(S);
+      list.forEach((m, i) => (m.visible = was[i]));
+      const c = [0, 0, 0];
+      let n = 0;
+      let max = 0;
+      for (let i = 0; i < on.px.length; i += 4) {
+        if (Math.max(Math.abs(on.px[i] - off.px[i]), Math.abs(on.px[i + 1] - off.px[i + 1]), Math.abs(on.px[i + 2] - off.px[i + 2])) < 3) continue;
+        n++;
+        for (let k = 0; k < 3; k++) c[k] += on.px[i + k];
+        max = Math.max(max, on.px[i] * 0.3 + on.px[i + 1] * 0.59 + on.px[i + 2] * 0.11);
+      }
+      const rgb = c.map((v) => Math.round(v / Math.max(1, n)));
+      return { n, lum: Math.round(rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11), max: Math.round(max), rgb };
+    },
     materials: () => mats(getScene()),
     view(v) {
       view = v;
