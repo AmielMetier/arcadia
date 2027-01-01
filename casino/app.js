@@ -7,6 +7,7 @@ import { randInt, seeded } from './engine/rng.js';
 import * as MI from './engine/games/mine.js';
 import { mountMine } from './view/mine-ui.js';
 import { createCasino } from './view/casino3d.js';
+import { LIEU, setLife, PRESETS, cleanGfx, valuesOf, marble } from './view/vie-lieu.js';
 import { mountSlots } from './view/slots-ui.js';
 import { mountRoulette } from './view/roulette-ui.js';
 import * as RL from './engine/games/roulette.js';
@@ -37,6 +38,8 @@ const PALETTE = ['#ffd34d', '#ff3fa4', '#33e6ff', '#5dff9a', '#ff8a3d', '#b98bff
 
 const QUALITY = ['haute', 'moyenne', 'basse'];
 const stored = (k) => { try { return localStorage.getItem(k) !== '0'; } catch (e) { return true; } }; // réglage allumé par défaut
+const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const write = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { /* non retenu */ } };
 const S = {
   role: 'solo', myId: 0, level: 'hall', // étage : la grande salle, ou 'vip'
   mode: 'walk', alive: true, sort: 'net',
@@ -45,7 +48,9 @@ const S = {
   q: (() => { try { return Math.max(0, QUALITY.indexOf(localStorage.getItem('casino_qualite'))); } catch (e) { return 0; } })(), // 0 haute, 1 moyenne, 2 basse (3 : allègement automatique)
   qSet: (() => { try { return QUALITY.includes(localStorage.getItem('casino_qualite')); } catch (e) { return false; } })(), // choisie par le joueur : elle ne change plus toute seule
   voice: stored('casino_voix'), subs: stored('casino_soustitres'),
-  bloom: (() => { try { return localStorage.getItem('casino_bloom') !== '0'; } catch (e) { return true; } })(),
+  bloom: stored('casino_bloom'), // ancien réglage du halo, respecté tant qu'on ne touche pas aux graphismes
+  gfx: (() => { const g = read('casino_gfx'); return g && cleanGfx(g); })(), // réglages un par un (« Perso ») ; null : une qualité toute faite
+  life: read('casino_vie') || {}, // caméra et sons du lieu, de 0 à 1,5
   rows: new Map(), board: [], sendT: 0, dirty: true, seats: new Map(),
   keys: new Set(), look: { dx: 0, dy: 0 }, touch: { move: null, look: null }, near: null,
 };
@@ -68,6 +73,8 @@ const claimed = E.claimDaily(S.wallet);
 save();
 S.disp = S.wallet.capital;
 let casino = null;
+const gfxNow = () => S.gfx || (S.bloom ? PRESETS[S.q] : { ...PRESETS[S.q], halo: 'coupe' });
+setLife(S.life);
 // force d'un son du salon VIP selon la distance : 1 à moins de 2 m, plus rien au-delà de 12 m (dans la grande salle, les sons sont placés dans l'espace)
 const hear = (x, z) => Math.max(0, Math.min(1, 1 - (Math.hypot(casino.pos.x - x, casino.pos.z - z) - 2.7) / 10)) ** 2;
 const BAR_LINES = ['🍸 Le barman te sert un cocktail sans alcool, offert par la maison.', '☕ Un café serré pour garder la tête froide.', '🥤 Un diabolo menthe, et la tête reste claire.', '🍋 Une citronnade bien fraîche : sans alcool, ici on joue lucide.']; // au salon VIP
@@ -75,7 +82,7 @@ let paroles = null; // les gens de la grande salle parlent
 const say = (id, key, o) => paroles && paroles.say(id, key, o);
 function build(level) {
   const hall = level === 'hall';
-  const c = createCasino($('#stage'), { level, quality: S.q, onLost: () => hud.toast('Affichage 3D interrompu : recharge la page', 8), onTick: () => sfx.play('peg', hall ? { x: 0, z: 2 } : {}),
+  const c = createCasino($('#stage'), { level, gfx: valuesOf(gfxNow()), onFoot: (ground, run) => sfx.footstep(ground, run), onLost: () => hud.toast('Affichage 3D interrompu : recharge la page', 8), onTick: () => sfx.play('peg', hall ? { x: 0, z: 2 } : {}),
     onSound: (n, x, z, vol = 1) => sfx.play(n, hall ? { x, z, vol, game: true } : { vol: hear(x, z) }), onReact: (id, won) => paroles && paroles.react(id, won) });
   sfx.floor(level);
   if (paroles) paroles.dispose();
@@ -84,19 +91,33 @@ function build(level) {
 }
 try { casino = build(S.level); }
 catch (e) { console.error(e); hud.toast('Ton navigateur n\'affiche pas la 3D.', 10); }
-casino && casino.setBloom(S.bloom); if (casino && S.q) casino.setQuality(S.q);
 
 const keep = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* non retenu */ } };
+// un effet de l'image à la fois : en toucher un passe en « Perso », les autres gardant ce qu'ils montraient
+const gfxItem = (k, label, options) => ({ label, options, get: () => gfxNow()[k], set: (v) => { if (gfxNow()[k] !== v) useGfx({ ...gfxNow(), [k]: v }); } });
+// caméra et sons du lieu (view/vie-lieu.js) : de 0 (coupé) à 150 %
+const lifeItem = (k, label) => ({ label, get: () => S.life[k] ?? 1, set: (v) => { S.life = { ...S.life, [k]: +v }; write('casino_vie', S.life); setLife(S.life); sfx.setLevels(); },
+  range: [0, 1.5, 0.1], format: (v) => (+v === 0 ? 'coupé' : `${Math.round(v * 100)} %`) });
 const SETTINGS = {
-  accent: '#ffd34d',
+  accent: '#ffd34d', tabs: true,
   hint: 'Touche <kbd>M</kbd> : couper ou remettre le son.',
   test: () => { sfx.unlock(); sfx.play('win'); },
   sections: [{ title: 'Jeu', items: [
     { label: 'Voix des gens', get: () => S.voice, set: (v) => { S.voice = v; keep('casino_voix', v); } },
     { label: 'Sous-titres', get: () => S.subs, set: (v) => { S.subs = v; keep('casino_soustitres', v); } },
     { label: 'Commandes', get: () => (S.kb ? 'kb' : 'mouse'), set: (v) => setKb(v === 'kb'), options: [['mouse', 'Souris'], ['kb', 'Sans souris']] },
-    { label: 'Qualité de l\'image', get: () => QUALITY[Math.min(2, S.q)], set: setQuality, options: [['basse', 'Basse'], ['moyenne', 'Moyenne'], ['haute', 'Haute']] },
-    { label: 'Halo lumineux (en qualité haute)', get: () => S.bloom, set: (v) => { S.bloom = v; try { localStorage.setItem('casino_bloom', v ? '1' : '0'); } catch (e) { /* non retenu */ } casino && casino.setBloom(v); } },
+  ] }, { title: 'Graphismes', items: [
+    { label: 'Qualité', get: () => (S.gfx ? 'perso' : QUALITY[Math.min(2, S.q)]), set: (v) => (v === 'perso' ? useGfx(gfxNow()) : setQuality(v)), options: [['basse', 'Basse'], ['moyenne', 'Moyenne'], ['haute', 'Haute'], ['perso', 'Perso']] },
+    gfxItem('def', 'Finesse de l\'image', [['basse', 'Basse'], ['moyenne', 'Moyenne'], ['haute', 'Haute'], ['ultra', 'Ultra']]),
+    gfxItem('edges', 'Bords lissés', [['coupe', 'Non'], ['moyen', 'Moyens'], ['fin', 'Fins']]),
+    gfxItem('mirror', 'Reflets au sol', [['coupe', 'Non'], ['moyen', 'Moyens'], ['fin', 'Fins']]),
+    gfxItem('shade', 'Ombres de contact', [['coupe', 'Non'], ['simple', 'Simples'], ['fine', 'Fines']]),
+    gfxItem('halo', 'Halo lumineux', [['coupe', 'Non'], ['doux', 'Doux'], ['plein', 'Plein']]),
+    gfxItem('people', 'Gens et tenues', [['mini', 'Minimum'], ['basse', 'Simples'], ['moyenne', 'Détaillés'], ['haute', 'Fins']]),
+  ], hint: 'Les reflets au sol et les ombres de contact concernent la grande salle ; le salon VIP garde son éclairage tamisé.' }, { title: 'Mouvement', items: [
+    lifeItem('bob', 'Balancement des pas'), lifeItem('breath', 'Respiration'), lifeItem('kick', 'Élan en course'), lifeItem('blur', 'Flou de course'),
+  ], hint: 'Tout à zéro : une image parfaitement stable. Assis à un jeu, rien ne bouge.' }, { title: 'Ambiance', items: [
+    lifeItem('echo', 'Écho des lieux'), lifeItem('crowd', 'Brouhaha'), lifeItem('steps', 'Vos pas'),
   ] }, { title: 'Commandes', hidden: () => S.kb, items: [{ keys: [
     ['Marcher', '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches'],
     ['Courir', '<kbd>Maj</kbd>'],
@@ -125,9 +146,12 @@ const SETTINGS = {
   ] }] }],
 };
 function setQuality(v) {
-  S.q = QUALITY.indexOf(v); S.qSet = true; FPS.bad = 0;
-  try { localStorage.setItem('casino_qualite', v); } catch (e) { /* le choix ne sera pas retenu */ }
-  if (casino) casino.setQuality(S.q);
+  S.q = QUALITY.indexOf(v); write('casino_qualite', v); useGfx(null);
+}
+function useGfx(g) { // g : chaque effet choisi, ou null pour une qualité toute faite
+  S.gfx = g; S.bloom = S.qSet = true; FPS.bad = 0;
+  write('casino_gfx', g); keep('casino_bloom', true);
+  if (casino) casino.setGfx(valuesOf(gfxNow()));
 }
 function setKb(on) {
   S.kb = on;
@@ -223,7 +247,7 @@ async function goLevel(level) {
   const t0 = performance.now();
   try {
     const old = casino; casino = null; old.dispose(); S.level = level; await pause(60); casino = build(level);
-    casino.setBloom(S.bloom); if (S.q) casino.setQuality(S.q); sfx.speakers = casino.speakers; // l'arrivée en jeu : derrière les portes
+    sfx.speakers = casino.speakers; // l'arrivée en jeu : derrière les portes
     while (S.alive && casino && !casino.ready && performance.now() - t0 < 45000) await pause(80);
     if (!S.alive) return;
     casino.setRoulette({ phase: RLC.phase || 'bets', endsAt: RLC.endsAt, history: RLC.history, players: [...RLR.players.values()], result: RLC.phase === 'result' ? RLC.result : null });
@@ -860,17 +884,10 @@ function frame(now) {
     S.look.dx += ((k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0)) * TURN * dt;
     S.look.dy += ((k.has('ArrowDown') ? 1 : 0) - (k.has('ArrowUp') ? 1 : 0)) * TILT * dt;
   }
-  const x0 = casino && casino.pos.x, z0 = casino && casino.pos.z;
   if (casino) casino.setBeat(sfx.beat());
   if (casino) casino.step(dt, walking ? moveInput() : null, walking ? S.look : null);
   if (casino) sfx.listen(casino.pos.x, casino.pos.z, casino.pos.yaw);
   if (paroles) paroles.follow();
-  if (casino && walking) { // environ deux pas par seconde, trois en courant
-    const d = Math.hypot(casino.pos.x - x0, casino.pos.z - z0);
-    const run = d / Math.max(dt, 0.001) > 4.5;
-    S.stride = d ? S.stride + d : 1.1; // le premier pas vient vite
-    if (S.stride > (run ? 2.1 : 1.7)) { S.stride = 0; sfx.footstep(casino.ground(casino.pos.x, casino.pos.z), run); }
-  }
   S.look.dx = S.look.dy = 0;
   S.near = walking && casino ? casino.nearest() : null;
   // une personne qu'on regarde bien passe devant un lieu de jeu (la grande roue se tourne de loin : on y préfère les gens)
@@ -890,8 +907,8 @@ function watchFps(now) {
   if (now - FPS.t < 1000) return;
   const fps = FPS.n * 1000 / (now - FPS.t);
   FPS.t = now; FPS.n = 0; FPS.bad = fps < 24 ? FPS.bad + 1 : 0;
-  if (FPS.bad < 3 || S.q >= 3 || S.qSet) return;
-  FPS.bad = 0; casino.setQuality(++S.q);
+  if (FPS.bad < 3 || S.q >= 3 || S.qSet || S.gfx) return;
+  FPS.bad = 0; S.q++; casino.setGfx(valuesOf(gfxNow()));
   if (S.q === 1) hud.toast('Affichage allégé pour que le jeu reste fluide sur ton PC.', 4);
 }
 function hintOf(s) {
@@ -913,7 +930,7 @@ function tick() {
     const bar = $('#game').hidden ? null : $('#game').querySelector('.slot-bar, .rl-bar');
     casino.setInset(bar ? Math.max(0, innerHeight - bar.getBoundingClientRect().top + 6) : 0);
     const near = (x, z, r) => Math.max(0, 1 - Math.hypot(casino.pos.x - x, casino.pos.z - z) / r);
-    sfx.place(near(casino.near.bar.x, casino.near.bar.z, 16), Math.max(...casino.near.slots.map(([x, z]) => near(x, z, 9))), casino.near.stage ? near(casino.near.stage.x, casino.near.stage.z + Math.max(-(casino.near.stage.half || 0), Math.min(casino.near.stage.half || 0, casino.pos.z - casino.near.stage.z)), 13) : 0);
+    sfx.place(near(casino.near.bar.x, casino.near.bar.z, 16), Math.max(...casino.near.slots.map(([x, z]) => near(x, z, 9))), casino.near.stage ? near(casino.near.stage.x, casino.near.stage.z + Math.max(-(casino.near.stage.half || 0), Math.min(casino.near.stage.half || 0, casino.pos.z - casino.near.stage.z)), 13) : 0, isVip() ? 0 : marble(casino.pos.z));
   }
   paroles && paroles.step(S.mode === 'walk');
   if (S.rlui && RLC.phase === 'bets') rlRender();
@@ -960,6 +977,13 @@ function boot(info) {
     });
     H.signalReady();
   }
+  if (QS.has('debug')) import('../backrooms/view/lifedebug.js').then(({ createLifeDebug }) => { // F8 : chaque système, à couper avec les chiffres
+    const n = (v, d = 1) => (v || 0).toFixed(d);
+    const g = createLifeDebug(() => { const m = (casino && casino.move) || {}, v = gfxNow(); return {
+      bob: `pas ${n(m.steps)}, tête ${n(m.y * 100)} cm`, kick: `+${n(m.kick)}°`, blur: m.blur ? `avance de ${n(m.blur * 200)} cm` : 'au repos', mirror: v.mirror, shade: v.shade, halo: v.halo,
+      echo: `marbre ${Math.round((sfx.stone || 0) * 100)} %`, steps: casino ? `sol : ${casino.ground(casino.pos.x, casino.pos.z)}` : '' }; }, LIEU);
+    addEventListener('keydown', (e) => { if (g.key(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); sfx.setLevels(); } }, true);
+  });
   if (QS.has('debug')) window.__casino = { S, E, get casino() { return casino; }, goLevel, get paroles() { return paroles; }, hud, RLR, RLC, RD, radio, sfx }; // RLR.endsAt = 0 : passer à la phase suivante
   if (E.isBroke(S.wallet)) showBroke(); else openPanel(welcomeHtml(claimed, S.wallet, S.kb));
   if (claimed) sfx.play('chime');

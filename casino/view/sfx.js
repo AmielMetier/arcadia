@@ -1,7 +1,10 @@
 // Arcadia Casino : les sons. Dans la grande salle, de vrais enregistrements (sons/sons.mp3 et le brouhaha sons/salle.mp3, faits par
 // tools/casino-sons.py) ; au salon VIP, et pour ce qui n'est pas enregistré, des bruitages synthétisés. Tout passe par un limiteur, et un
 // son demandé trop souvent est sauté. DDVolume 'fx' pour les effets et les voix, 'music' pour la musique de la salle et les applaudissements : de
-// vrais enregistrements libres (CC0), ceux de Birdie Party (golf/music, golf/sounds). Une courte réverbération commune : une grande salle.
+// vrais enregistrements libres (CC0), ceux de Birdie Party (golf/music, golf/sounds).
+// L'écho suit l'endroit : la salle feutrée, le marbre du hall d'entrée, le sous-sol plus sourd (setLevels).
+import { impulse } from '../../backrooms/view/acoustics.js';
+import { life } from './vie-lieu.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const MUSIC = '../golf/music/menu.mp3', CLAPS = '../golf/sounds/applause-big2.mp3';
 // pas enregistrés (Kenney, CC0, ceux d'Island Rush), selon le sol : filtre (Hz) et force. Feutrés : on marche, on ne claque pas des talons
@@ -9,12 +12,13 @@ const STEPS = { tapis: ['pas-beton', 420, 0.085], marbre: ['pas-beton', 1900, 0.
 // nom du son synthétisé → l'enregistrement de la grande salle, et l'inverse
 const REC = { chip: 'jetons', chips: 'jetons', card: 'carte', flip: 'retourne', shuffle: 'melange', lose: 'perdu', roll: 'bille', drink: 'verre', rake: 'ramasse', coin: 'petit', land: 'jetons', up: 'win', empty: 'tick', ball: '' };
 const SYN = { jetons: 'chips', carte: 'card', retourne: 'flip', melange: 'shuffle', perdu: 'lose', egal: 'chip', petit: 'win', bille: 'roll', verre: 'drink', ramasse: 'rake', gain: 'chips' };
+const STONE = { len: 1.3, curve: 2.6, pre: 9, taps: [[10, 0.5], [31, 0.7], [43, 0.5], [58, 0.4], [87, 0.25]], lp: 4800 }; // le hall d'entrée : sol, plafond à 7 m, murs à 10 m
 const GAP = { tick: 0.055, peg: 0.035, stop: 0.08, carte: 0.05, jetons: 0.07, ui: 0.05, deny: 0.25 }; // écart minimal entre deux fois le même son, en s
 const TURN = 48, FAR = 16; // boucle du brouhaha (le fichier dure 3 s de plus, pour le fondu) ; portée d'un son
 const BEAT = 0.75, LOOP = 114; // le morceau est à 160 à la minute : un temps de danse en vaut deux ; il boucle sur 304 temps justes
 
 export class Sfx {
-  constructor() { this.ctx = null; this.timers = []; this.k = 1; this.pos = { bar: 0.3, slots: 0.3, stage: 0 }; this.t0 = null; this.speakers = [[0, 0]];
+  constructor() { this.ctx = null; this.timers = []; this.k = 1; this.pos = { bar: 0.3, slots: 0.3, stage: 0 }; this.t0 = null; this.stone = 0; this.speakers = [[0, 0]];
     this.last = {}; this.live = new Set(); this.buf = null; this.cues = null; this.hall = true; }
 
   unlock() {
@@ -35,11 +39,17 @@ export class Sfx {
       this.hallway.buffer = b; }
     this.side = c.createGain(); this.side.connect(lim); // la musique baisse un peu quand quelqu'un te parle
     this.music = DDVolume.gain(c, 'music'); this.music.connect(this.side);
-    this.crowd = c.createGain(); this.crowd.gain.value = this.hall ? 1 : 0; this.crowd.connect(this.music);
+    this.crowd = c.createGain(); this.crowd.gain.value = 0; this.crowd.connect(this.music);
     // réverbération courte : un bruit qui s'éteint en une seconde
     const n = Math.ceil(c.sampleRate * 1.1), ir = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.45; d[i] = lp * Math.pow(1 - i / n, 3.2); } }
-    for (const [bus, wet] of [[this.fx, 0.22], [this.music, 0.3]]) { const v = c.createConvolver(), g = c.createGain(); v.buffer = ir; g.gain.value = wet; bus.connect(v).connect(g).connect(bus === this.music ? this.side : lim); }
+    // la salle (moquette, rideaux) pour les bruits et la musique ; le hall d'entrée (marbre, colonnes) pour les bruits seulement : setLevels dose
+    const hall = c.createBuffer(2, Math.floor(c.sampleRate * STONE.len), c.sampleRate); impulse(c.sampleRate, STONE).forEach((d, ch) => hall.copyToChannel(d, ch));
+    const send = (bus, b, out, lp = 0) => { const v = c.createConvolver(), g = c.createGain(); v.buffer = b; g.gain.value = 0; let end = bus.connect(v);
+      if (lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.5; end = end.connect(f); } // ce que la pierre garde des aigus
+      end.connect(g).connect(out); return g.gain; };
+    this.wet = { fx: send(this.fx, ir, lim), music: send(this.music, ir, this.side), stone: send(this.fx, hall, lim, STONE.lp) };
+    this.setLevels(0.01);
     // une seconde de bruit blanc, partagée par tous les effets
     this.white = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const w = this.white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
@@ -51,7 +61,15 @@ export class Sfx {
   }
   get ready() { return !!this.ctx && this.ctx.state === 'running'; }
   // l'étage où l'on est : la grande salle a ses enregistrements et son brouhaha
-  floor(level) { this.hall = level === 'hall'; if (this.crowd) this.crowd.gain.setTargetAtTime(this.hall ? 1 : 0, this.ctx.currentTime, 0.4); }
+  floor(level) { this.hall = level === 'hall'; this.stone = 0; this.setLevels(); }
+  // l'écho et le brouhaha d'ici (stone : 0 dans la salle, 1 sous le marbre du hall d'entrée) et ce que le joueur a choisi (vie-lieu.js).
+  // Seule à toucher à ces gains. Au sous-sol, plafond bas et tapis : deux fois moins d'écho ; du hall, la foule s'entend de loin
+  setLevels(t = 0.4) {
+    if (!this.wet) return;
+    const now = this.ctx.currentTime, k = life('echo'), s = this.stone, set = (p, v) => p.setTargetAtTime(v, now, t);
+    set(this.wet.fx, 0.22 * k * (this.hall ? 1 - s : 0.5)); set(this.wet.stone, 0.34 * k * s); set(this.wet.music, 0.3 * k);
+    set(this.crowd.gain, this.hall ? life('crowd') * (1 - 0.4 * s) : 0);
+  }
 
   tone(freq, dur, { type = 'sine', vol = 0.2, at = 0, slide = 0, out = this.fx, attack = 0.002 } = {}) {
     const c = this.ctx; if (!c) return;
@@ -212,11 +230,11 @@ export class Sfx {
   // un pas : jamais deux fois le même enregistrement, une hauteur et une force qui varient, un pied puis l'autre
   footstep(ground, run) {
     const c = this.ctx, [name, cut, vol] = STEPS[ground] || STEPS.tapis, set = this.steps && this.steps[name];
-    if (!c || !set || !set.length) return;
+    if (!c || !set || !set.length || !life('steps')) return;
     let i = Math.floor(Math.random() * set.length); if (i === this.lastStep) i = (i + 1) % set.length; this.lastStep = i;
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner();
     this.foot = -(this.foot || 1); s.buffer = set[i]; s.playbackRate.value = rnd(0.8, 0.94); f.type = 'lowpass'; f.frequency.value = cut * rnd(0.85, 1.15); f.Q.value = 0.4;
-    g.gain.value = vol * rnd(0.75, 1.1) * (run ? 1.35 : 1); p.pan.value = this.foot * 0.09;
+    g.gain.value = vol * rnd(0.75, 1.1) * (run ? 1.35 : 1) * life('steps'); p.pan.value = this.foot * 0.09;
     s.connect(f).connect(g).connect(p).connect(this.fx); s.start();
   }
 
@@ -266,9 +284,10 @@ export class Sfx {
   }
 
   // où l'on est dans la salle : de 0 (loin) à 1 (tout près) du bar et des machines
-  place(bar, slots, stage = 0) {
-    this.pos = { bar, slots, stage };
+  place(bar, slots, stage = 0, stone = 0) {
+    this.pos = { bar, slots, stage }; this.stone = stone;
     if (!this.ctx) return;
+    this.setLevels();
     // une vraie musique de fond : douce et feutrée au loin, pleine près du bar et surtout devant la scène
     const t = this.ctx.currentTime, near = Math.max(bar * 0.6, stage);
     this.band.gain.setTargetAtTime(0.11 + 0.42 * near * near, t, 0.7); this.far.frequency.setTargetAtTime(1400 * Math.pow(10, near), t, 0.7);

@@ -11,13 +11,13 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // La phase des pas du joueur de cet écran : un entier, et un pied se pose. Elle seule décide du bruit, du balancement de
 // la tête et des jambes : ils ne peuvent pas se désaccorder. add() rend vrai quand un pied se pose.
-export function stridePhase() {
+export function stridePhase({ walk, run } = STRIDE) {
   let n = 0;
   let was = 0;
   return {
     add(dist, running) {
       was = n;
-      n += dist / (running ? STRIDE.run : STRIDE.walk);
+      n += dist / (running ? run : walk);
       return Math.floor(n) > Math.floor(was);
     },
     land: () => (was = n = Math.ceil(n)), // retombé d'un saut : les deux pieds sont au sol

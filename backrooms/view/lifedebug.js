@@ -1,8 +1,9 @@
 // ?debug, touche F8 : la vie du lieu, système par système (view/life.js). Les chiffres 1 à 0 coupent ou remettent chacun,
 // sans toucher aux réglages gardés ; à droite, ce que le système fait à cet instant. En haut, le temps d'une image.
-import { SYSTEMS, cut, isCut, life } from './life.js';
+import { LIEU } from './life.js';
 
-export function createLifeDebug(state) {
+// state : ce que fait chaque système à cet instant ; lieu : la liste des systèmes (celle des Backrooms par défaut)
+export function createLifeDebug(state, { SYSTEMS, cut, isCut, life } = LIEU) {
   const keys = Object.keys(SYSTEMS);
   let box = null;
   let raf = 0;

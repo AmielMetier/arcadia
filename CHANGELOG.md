@@ -1,5 +1,16 @@
 # Journal des versions — Arcadia
 
+## 5.204 — 1er janvier 2027
+- **Arcadia Casino** — on se promène enfin comme quelqu'un : la tête accompagne les pas, on respire, et le champ de vision s'ouvre un peu quand on court.
+  - Chaque bruit de pas tombe quand le pied se pose
+  - En courant, le sol et les gens tout proches filent ; les machines et les tableaux au loin restent nets
+  - Assis à un jeu, rien ne bouge
+- **Arcadia Casino** — le hall d'entrée résonne sous son marbre, la grande salle est feutrée, le salon VIP plus sourd. Depuis le hall, la foule s'entend de plus loin.
+- **Arcadia Casino** — les réglages ⚙ sont rangés en onglets, avec trois nouveaux : « Graphismes », « Mouvement » et « Ambiance ».
+  - Graphismes : finesse de l'image, bords lissés, reflets au sol, ombres de contact, halo et finesse des gens, chacun avec plusieurs niveaux
+  - Mouvement et Ambiance : chaque curseur va de coupé à 150 %
+- **Arcadia Casino** — changer la qualité de l'image ne fige plus le jeu pendant une dizaine de secondes, et les contours du salon VIP sont plus nets en qualité haute.
+
 ## 5.203 — 31 décembre 2026
 - **The Backrooms** — la caméra est enfin portée par quelqu'un : tu respires, tu marches, tu cours.
   - Chaque bruit de pas tombe quand le pied se pose, au moment où l'image est au plus bas
