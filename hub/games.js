@@ -370,7 +370,7 @@ window.HUB_GAMES = [
       { key: 'mode', label: 'Entre joueurs', options: [['coop', 'Coopération'], ['pvp', 'Combats permis']], def: 'coop' },
       { key: 'diff', label: 'Difficulté', options: [['paisible', 'Paisible'], ['normale', 'Normale'], ['sauvage', 'Sauvage']], def: 'normale' },
     ],
-    cover: 'survival/img/affiche.jpg?v=1', // affiche 960 × 540 : image du jeu (tools/survie/film.mjs)
+    cover: 'survival/img/affiche.jpg?v=2', // affiche 960 × 540 : image du jeu (tools/survie/film.mjs)
   },
   {
     id: 'casino',
@@ -436,8 +436,8 @@ window.HUB_GAMES = [
    Affichée sur l'écran de chargement commun, dans le menu Arcadia en jeu et pour les filtres de l'accueil. */
 window.HUB_GAME_INFO = {
   survival: { genre: 'action', time: 'Plusieurs heures',
-    keys: [['ZQSD + souris', 'Se déplacer, regarder'], ['Clic', 'Frapper, tirer, poser'], ['Clic droit', 'Manger, boire, viser'], ['E', 'Ramasser, ouvrir, monter · tenir pour donner un ordre'], ['Tab · K · M', 'Sac et fabrication · savoirs · carte'], ['1 à 8', 'Choisir un objet'], ['Espace · Maj · C', 'Sauter · courir · s\'accroupir'], ['V', 'Première personne']],
-    tips: ['Ramasse des galets et des branches sur la plage : la pioche vient avec.', 'Un feu réchauffe, éclaire et cuit la viande.', 'Pour apprivoiser : endors la bête au gourdin ou à la flèche somnifère, puis mets à manger dans son sac.', 'Les mares d\'eau douce sont marquées d\'une goutte sur la carte.', 'Pose un couchage : c\'est là que tu te réveilles si tu meurs.', 'Le radeau porte ta tribu et son bagage d\'île en île.'] },
+    keys: [['ZQSD + souris', 'Se déplacer, regarder'], ['Clic', 'Frapper, tirer, poser'], ['Clic droit', 'Manger, boire, viser'], ['E', 'Ramasser, ouvrir, monter · tenir pour donner un ordre'], ['Tab · K · M', 'Sac et fabrication · savoirs · carte'], ['1 à 8', 'Choisir un objet'], ['Espace · Maj · C', 'Sauter · courir · s\'accroupir'], ['V', 'Vue de dos sur une monture'], ['L', 'Tribu'], ['Entrée', 'Écrire aux autres']],
+    tips: ['Ramasse des galets et des branches sur la plage : la pioche vient avec.', 'Un feu réchauffe, éclaire et cuit la viande.', 'Pour apprivoiser : endors la bête au gourdin ou à la flèche somnifère, puis mets à manger dans son sac.', 'Les mares d\'eau douce sont marquées d\'une goutte sur la carte.', 'Pose un couchage : c\'est là que tu te réveilles si tu meurs.', 'Le radeau porte ta tribu et son bagage d\'île en île.', 'Une tribu partage ses bêtes et ses coffres : touche L pour en fonder une.'] },
   casino: { genre: 'party', time: '10–30 min',
     keys: [['ZQSD + souris', 'Se déplacer, regarder'], ['E', 'Jouer devant toi, ou parler à quelqu\'un'], ['Tab', 'Aller directement à un jeu'], ['L', 'Classement'], ['C', 'Tes statistiques'], ['Échap', 'Quitter la table']],
     tips: ['Tu reçois 5 € fictifs chaque jour : rien ne s\'achète, rien ne se gagne pour de vrai.', 'La grande roue est gratuite toutes les 3 heures.', 'Touche J : les trois défis du jour rapportent jusqu\'à quelques euros fictifs.', 'Tab ouvre la liste des jeux : pas besoin de traverser la salle.', 'Les gens de la salle ont tous quelque chose à raconter : E pour leur parler.'] },

@@ -42,7 +42,9 @@ export function marche(p, e, dt, w, vit = 1) {
   } else {
     if (p.nage) { p.nage = false; if (e.saut) p.vy = 5.5; } const gue = clamp(prof / 1.3, 0, 1), v = (e.acc ? 1.7 : e.court ? 6.6 : 3.9) * vit * (1 - gue * .5), a = 1 - Math.exp(-(p.sol ? 12 : 2.2) * dt); p.vx += (vx * v - p.vx) * a; p.vz += (vz * v - p.vz) * a; if (p.sol && e.saut && !p._s) { p.vy = 7.4; p.sol = false; r.saut = 1; } p._s = e.saut; p.vy -= G * dt; p.y += p.vy * dt;
   }
-  const h0 = w.sol(p.x, p.z, p.y); let nx = clamp(p.x + p.vx * dt, -LIM, LIM), nz = clamp(p.z + p.vz * dt, -LIM, LIM); const q = { x: nx, y: p.y, z: nz }; w.pousse(q, .34); nx = q.x; nz = q.z; let h = w.sol(nx, nz, p.y); const d = Math.hypot(nx - p.x, nz - p.z);
+  // recul d'un coup reçu (kx, kz) : il s'éteint tout seul, plus vite dans l'eau
+  const kx = p.kx || 0, kz = p.kz || 0; if (kx || kz) { const a = Math.exp(-(nage ? 5 : p.sol ? 4.2 : 1.6) * dt); p.kx = Math.abs(kx) < .15 ? 0 : kx * a; p.kz = Math.abs(kz) < .15 ? 0 : kz * a; }
+  const h0 = w.sol(p.x, p.z, p.y); let nx = clamp(p.x + (p.vx + kx) * dt, -LIM, LIM), nz = clamp(p.z + (p.vz + kz) * dt, -LIM, LIM); const q = { x: nx, y: p.y, z: nz }; w.pousse(q, .34); nx = q.x; nz = q.z; let h = w.sol(nx, nz, p.y); const d = Math.hypot(nx - p.x, nz - p.z);
   if (p.sol && d > 1e-5 && h - h0 > d * 1.5 && h - h0 > .05 && h - h0 < 3) { const gx = w.sol(nx, p.z, p.y) - h0, gz = w.sol(p.x, nz, p.y) - h0; if (gx < Math.abs(nx - p.x) * 1.5 + .02) { nz = p.z; } else if (gz < Math.abs(nz - p.z) * 1.5 + .02) nx = p.x; else { nx = p.x; nz = p.z; } h = w.sol(nx, nz, p.y); }
   p.x = nx; p.z = nz;
   if (p.nage) { if (p.y < h + .1) { p.y = h + .1; if (p.vy < 0) p.vy = 0; } }

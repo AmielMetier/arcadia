@@ -14,7 +14,7 @@ void main() { vec3 d = normalize(vD), c = cielC(d); float s = dot(d, uSol);
   gl_FragColor = vec4(c, 1.); }`;
 export function creerCiel(scene) {
   const uLune = { value: new THREE.Vector3() }, m = new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: F, uniforms: avecU({ uLune }), side: THREE.BackSide, depthWrite: false, fog: false }), d = new THREE.Mesh(new THREE.IcosahedronGeometry(100, 3), m); d.frustumCulled = false; d.renderOrder = -10; scene.add(d);
-  const L = new THREE.DirectionalLight(0xffffff, 3), A = new THREE.HemisphereLight(0xffffff, 0x888888, 1); scene.add(L, L.target, A); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -.0006; L.shadow.normalBias = .05; scene.fog = new THREE.FogExp2(0xffffff, .001); scene.fog.isFogExp2 = true;
+  const L = new THREE.DirectionalLight(0xffffff, 3), A = new THREE.HemisphereLight(0xffffff, 0x888888, 1); scene.add(L, L.target, A); L.castShadow = true; L.shadow.mapSize.set(4096, 4096); L.shadow.bias = -.0005; L.shadow.normalBias = .035; scene.fog = new THREE.FogExp2(0xffffff, .001); scene.fog.isFogExp2 = true;
   const t = C(0), dir = new THREE.Vector3(), cx = new THREE.Vector3(), cy = new THREE.Vector3(), cz = new THREE.Vector3(); let eclair = 0;
   return { L, A, d, rayon: 62, eclair() { eclair = 1; }, maj(h, mete, cam, cible, dt) {
     const a = (h - 6) / 12 * Math.PI, e = Math.sin(a) * .9; dir.set(Math.cos(a), e, .42).normalize(); uLune.value.set(-Math.cos(a) * .8, Math.max(.35, -e), -.5).normalize(); let i = 0; while (i < P.length - 2 && e > P[i + 1][0]) i++; const p = P[i], q = P[i + 1], k = Math.min(1, Math.max(0, (e - p[0]) / (q[0] - p[0]))), f = mete.f || 0, gris = (c, n) => { const l = (c.r + c.g + c.b) / 3; t.setRGB(l * .82, l * .9, l); c.lerp(t, n); return c; };

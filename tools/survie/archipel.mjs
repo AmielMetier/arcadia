@@ -2,7 +2,7 @@
 // node tools/survie/archipel.mjs [carte.ppm]  ->  survival/data/archipel.bin.gz (1024 × 1024, une case = 3 m)
 import { writeFileSync } from 'node:fs'; import { gzipSync } from 'node:zlib';
 import { mulberry, fbm, ridge, noise2, clamp, smooth, lerp } from '../../survival/engine/rng.js';
-import { N, PAS, BIOMES as B, ILES, LACS } from '../../survival/engine/archipel.js';
+import { NB as N, PASB as PAS, BIOMES as B, ILES, LACS } from '../../survival/engine/archipel.js';
 const H = new Float32Array(N * N), I = new Uint8Array(N * N), D = new Float32Array(N * N), M = (N - 1) / 2 * PAS, t0 = Date.now();
 const terr = (h, p, k) => { const q = h / p, f = Math.floor(q), r = q - f; return (f + lerp(r, smooth(.35, .8, r), k)) * p; };
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {

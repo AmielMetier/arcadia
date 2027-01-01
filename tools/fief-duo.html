@@ -31,7 +31,7 @@ const info = (s) => ({ myId: s.id, role: s.id === hostId ? 'host' : 'guest', hos
 const stats = { msgs: 0, bytes: 0 };
 for (const s of slots) {
   const box = document.createElement('div');
-  box.innerHTML = `<div class="lbl">${s.name} (#${s.id})</div>`;
+  box.innerHTML = '<div class="lbl"></div>'; box.firstChild.textContent = `${s.name} (#${s.id})`;
   const f = document.createElement('iframe');
   f.src = `../${GAME}/?hub=1${extra}`;
   box.appendChild(f); document.getElementById('grid').appendChild(box);

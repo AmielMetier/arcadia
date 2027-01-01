@@ -1,5 +1,21 @@
 # Journal des versions — Arcadia
 
+## 5.209 — 1er janvier 2027
+- **Arcadia Survival** — le jeu se joue maintenant à la première personne : tu vois tes mains, tes outils, tes bras qui nagent et les rênes de ta monture.
+  - Sur une monture, V passe en vue de dos
+- **Arcadia Survival** — graphismes refaits : arbres, plantes, rochers et sol tirés de vrais végétaux et de vraies roches scannés, lumière qui passe entre les branches, rives qui se reflètent dans l'eau.
+  - Le premier chargement est un peu plus long
+- **Arcadia Survival** — les tribus : fonde la tienne, choisis son nom, sa couleur et son emblème, invite tes potes et donne-leur un rang.
+  - Bêtes, portes et coffres se partagent selon les règles du chef, et on ne se blesse plus entre membres
+  - Alliances entre tribus, journal de tout ce qui s'y passe, et un étendard à planter devant ta base
+  - Entrée pour écrire aux autres, à ta tribu ou à tout le monde
+- **Arcadia Survival** — les coups se sentent : la tête part, l'écran garde la trace des griffes ou des crocs, et tu recules plus ou moins loin selon la bête. Un Tyrannosaure te met par terre.
+- **Arcadia Survival** — un vrai menu de réglages : image, affichage, confort, son, et toutes les touches se changent.
+- **Arcadia Survival** — arbres et rochers tombent plus vite, mais donnent moins de ressources et d'expérience par coup : on progresse moins vite, et les prochains outils feront la différence.
+- **Arcadia Survival** — la nage ne saccade plus : brasse, crawl et plongée ont chacun leur mouvement.
+- **Arcadia Survival** — la selle du Tyrannosaure est bien sur son dos, et la voile du radeau ne bouche plus la vue.
+- **Arcadia Survival** — nouvelle affiche et nouvelle bande-annonce, tirées du jeu d'aujourd'hui.
+
 ## 5.208 — 1er janvier 2027
 - **Arcadia Survival** — nouveau grand jeu, seul ou jusqu'à 6 : tu t'échoues sans rien sur un archipel peuplé de dinosaures, et il faut y vivre.
   - Sept îles à explorer, chacune avec son climat : jungle, savane, neige, volcan, marais, forêt d'arbres géants et récif
