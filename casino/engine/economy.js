@@ -3,6 +3,8 @@
 // le gain net compare le solde à tout ce qu'on a reçu (bonus et roue).
 // Moteur pur : pas de DOM, pas de localStorage (c'est app.js qui sauvegarde ce que load / save donnent).
 
+import { loadDefis, note, collect, today } from './defis.js';
+
 export const DAILY = 500;           // 5,00 €
 export const WHEEL_EVERY = 3 * 3600 * 1000; // la grande roue : une fois toutes les 3 h
 export const MIN_BET = 10;          // plus petite mise du casino (0,10 €) : en dessous, on est à sec
@@ -23,7 +25,7 @@ export function nextClaimAt(t = Date.now()) {
 }
 
 export function newWallet() {
-  return { v: 1, capital: 0, totalClaimed: 0, totalWagered: 0, totalWon: 0, lastClaim: '', lastWheel: 0, vip: 0, bigWins: [], history: [] };
+  return { v: 1, capital: 0, totalClaimed: 0, totalWagered: 0, totalWon: 0, lastClaim: '', lastWheel: 0, vip: 0, bigWins: [], history: [], defis: null };
 }
 
 const log = (w, e) => { w.history.unshift(e); if (w.history.length > HISTORY_MAX) w.history.length = HISTORY_MAX; };
@@ -53,6 +55,15 @@ export function claimWheel(w, amount, t = Date.now()) {
   log(w, { t, game: 'wheel', kind: 'wheel', amount, cap: w.capital });
 }
 
+// défis du jour (defis.js) : l'état à afficher, un geste à compter, et les lots à verser (des cadeaux, hors du gain net)
+export const defis = (w, t = Date.now()) => today(w, dayKey(t));
+export const did = (w, ev, t = Date.now()) => note(w, dayKey(t), ev);
+export function payDefis(w, t = Date.now()) {
+  const won = collect(w, dayKey(t));
+  for (const d of won) { w.capital += d.prize; w.totalClaimed += d.prize; log(w, { t, game: 'defi', kind: 'defi', amount: d.prize, cap: w.capital }); }
+  return won;
+}
+
 // carte VIP du sous-sol : une dépense, notée une fois pour toutes (vip : date d'achat, 0 sans carte)
 export function buyVip(w, price, t = Date.now()) {
   if (w.vip) throw new Error('Carte déjà achetée');
@@ -67,6 +78,7 @@ export function wager(w, amount, game, t = Date.now()) {
   if (!canBet(w, amount)) throw new Error('Solde insuffisant');
   w.capital -= amount;
   w.totalWagered += amount;
+  note(w, dayKey(t), { on: 'bet', game });
   log(w, { t, game, kind: 'bet', amount: -amount, cap: w.capital });
 }
 
@@ -75,6 +87,7 @@ export function credit(w, amount, game, { bet = 0, label = '', t = Date.now() } 
   if (!Number.isInteger(amount) || amount <= 0) return;
   w.capital += amount;
   w.totalWon += amount;
+  if (bet > 0 && amount > bet) note(w, dayKey(t), { on: 'win', game, mult: amount / bet });
   log(w, { t, game, kind: 'win', amount, cap: w.capital });
   if (bet > 0 && amount >= bet * BIG_MIN_MULT) {
     w.bigWins.push({ t, game, amount, bet, label });
@@ -110,6 +123,7 @@ export function load(raw, now = Date.now()) {
   w.lastClaim = typeof raw.lastClaim === 'string' && /^\d{4}-\d\d-\d\d$/.test(raw.lastClaim) ? raw.lastClaim : '';
   // un tour de roue daté du futur (horloge trafiquée) n'empêche pas de rejouer plus de 3 h
   w.lastWheel = Number.isFinite(raw.lastWheel) && raw.lastWheel > 0 && raw.lastWheel <= now + 60000 ? raw.lastWheel : 0;
+  w.defis = loadDefis(raw.defis);
   w.vip = Number.isFinite(raw.vip) && raw.vip > 0 ? raw.vip : 0;
   const okEntry = (e) => e && typeof e === 'object' && Number.isFinite(e.t) && Number.isInteger(e.amount);
   if (Array.isArray(raw.history)) w.history = raw.history.filter(okEntry).slice(0, HISTORY_MAX);

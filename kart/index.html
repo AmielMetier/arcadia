@@ -140,6 +140,7 @@
   #setbtn.warn { border-color: #ffb03a; }
   #assist { font-size: 15px; padding: 5px 14px; } #assist.on { background: #4dff7a; }
   #kgrid .card img { object-fit: contain; inset: 4% 4% 24% 4%; width: 92%; height: 72%; }
+  #grid .card img { object-position: 50% 15%; }
   .card img { position: absolute; inset: 0 0 20% 0; width: 100%; height: 80%; object-fit: cover; }
   .card .nm { position: relative; font-size: 17px; padding: 4px 0 7px; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
   .card:hover { transform: translateY(-2px); }
@@ -207,8 +208,10 @@
   #escmenu { display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 24, .55); }
   #escmenu .panel { background: rgba(14, 18, 40, .95); border: 4px solid #fff; border-radius: 22px; padding: 22px 28px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
   #escmenu h2 { margin: 0; font-weight: normal; font-size: 40px; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
-  #toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: rgba(14, 18, 40, .92); border: 3px solid #ffd53d; border-radius: 14px; padding: 8px 18px;
+  #toast { position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%); background: rgba(14, 18, 40, .92); border: 3px solid #ffd53d; border-radius: 14px; padding: 8px 18px;
     font-family: 'Nunito', sans-serif; font-weight: 900; z-index: 20; pointer-events: none; transition: opacity .3s; }
+  #toast.haut { bottom: auto; top: 18px; }
+  #toast.alerte { bottom: auto; top: 19vh; background: #d8202f; border-color: #fff; color: #fff; font-size: calc(21px * var(--z, 1)); }
   #ink { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s; }
   #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
   #loading { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; font-size: 34px; background: #0b0e18; z-index: 30; }
@@ -218,6 +221,73 @@
     #pos { font-size: 80px; } #speedo .num { font-size: 54px; } #speedo { width: 190px; }
     #mapcards { grid-template-columns: 1fr; } #chars .left { width: 94vw; }
   }
+  /* =============== Habillage : tournois, menus et affichage en course (--z : échelle de l'affichage, posée par onResize) =============== */
+  :root { --panel: rgba(13, 17, 38, .86); --trait: rgba(255, 255, 255, .14); --cyan: #5ff3ff; }
+  #hud { zoom: var(--z, 1); }
+  .btn { font-size: 19px; border: 0; border-radius: 14px; padding: 11px 24px 12px; background: linear-gradient(180deg, #ffe169, #ffb81f); color: #1b1606; box-shadow: 0 4px 0 #a86a00, 0 10px 22px rgba(0, 0, 0, .35); transition: transform .12s, filter .12s; }
+  .btn:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); } .btn:active:not(:disabled) { box-shadow: 0 1px 0 #a86a00; }
+  .btn.alt { background: rgba(255, 255, 255, .1); color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .2); } .btn.alt:hover { background: rgba(255, 255, 255, .17); }
+  .btn.gold { background: linear-gradient(180deg, #8df3ff, #2fb8ff); color: #06202e; box-shadow: 0 4px 0 #0f6a9e, 0 10px 22px rgba(0, 0, 0, .35); }
+  button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+  #setbtn { border-color: rgba(255, 255, 255, .25); background: rgba(13, 17, 38, .8); font-family: 'Nunito', sans-serif; font-weight: 900; }
+  /* menu */
+  #maps { gap: 12px; padding: 22px max(28px, 3vw) 16px; background: linear-gradient(180deg, rgba(8, 11, 30, .88), rgba(8, 11, 30, .45) 40%, rgba(8, 11, 30, .9)); }
+  #maps .tete { gap: 26px; } #maps h1.cyber { font-size: clamp(26px, 2.7vw, 40px); filter: drop-shadow(0 3px 0 #121626); background: linear-gradient(180deg, #fff, #7ff6ff 60%, #2fb8ff); -webkit-background-clip: text; background-clip: text; padding-right: 6px; }
+  #modes { display: flex; gap: 4px; padding: 5px; border-radius: 16px; background: rgba(0, 0, 0, .4); box-shadow: inset 0 0 0 1px var(--trait); }
+  #modes button { font: inherit; font-size: 18px; color: #c9d4ee; background: none; border: 0; border-radius: 12px; padding: 9px 20px 10px; cursor: pointer; }
+  #modes button:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, .08); } #modes button.sel { background: var(--gold); color: #1b1606; }
+  #modedesc { margin: 0; font: 700 16px 'Nunito', sans-serif; color: #dfe7fa; text-shadow: 0 1px 4px #000; }
+  #mapcards { flex: 0 1 auto; gap: 14px; } #mapcards.coupes { grid-template-columns: repeat(4, minmax(0, 1fr)); } #mapcards.circuits { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mapcard { border: 0; border-radius: 20px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--trait), 0 10px 26px rgba(0, 0, 0, .35); backdrop-filter: none; }
+  .mapcard:hover:not(:disabled) { transform: translateY(-4px); } .mapcard[disabled]:not(.sel) { opacity: .6; }
+  .mapcard.sel { transform: none; box-shadow: 0 0 0 4px var(--gold), 0 14px 34px rgba(0, 0, 0, .5); } .mapcard b { font-size: 21px; -webkit-text-stroke: 0; }
+  #maps .mapcard p { display: block; margin: 3px 0 9px; font-size: 14px; line-height: 1.3; color: #c9d4ee; opacity: 1; }
+  #maps .circuits .mapcard img, #maps .circuits .mapcard canvas { aspect-ratio: 16 / 7.2; } #maps .circuits .mapcard p { display: none; } #maps .circuits .mapcard .meta { margin-top: 5px; }
+  .mapcard .meta span { background: rgba(255, 255, 255, .1); }
+  .coupe .vues { display: flex; height: clamp(120px, 24vh, 230px); overflow: hidden; background: var(--c); gap: 4px; }
+  .coupe .vues i { flex: 1; margin: 0 -14px; background-size: cover; background-position: center; clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); transition: flex .3s; } .coupe .vues i:first-child { clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); } .coupe .vues i:last-child { clip-path: polygon(22px 0, 100% 0, 100% 100%, 0 100%); }
+  .coupe .tx { padding: 12px 16px 14px; border-top: 5px solid var(--c); flex: 1; display: flex; flex-direction: column; }
+  .coupe ol { margin: 0 0 10px; padding: 0 0 0 20px; font: 800 13.5px/1.55 'Nunito', sans-serif; color: #fff; flex: 1; } .coupe ol li::marker { color: var(--c); }
+  .coupe .med { position: absolute; top: 10px; right: 10px; width: 46px; height: 46px; border-radius: 50%; background: rgba(13, 17, 38, .72); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .3); }
+  .coupe .med::after { content: '–'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; color: rgba(255, 255, 255, .55); }
+  .coupe .med.or { background: radial-gradient(circle at 35% 30%, #fff3b0, #ffc928 55%, #c98800); } .coupe .med.argent { background: radial-gradient(circle at 35% 30%, #fff, #cfd9e8 55%, #8493ab); } .coupe .med.bronze { background: radial-gradient(circle at 35% 30%, #ffd9b0, #dd8a48 55%, #8f4c1c); }
+  .coupe .med.or::after { content: '1'; color: #5a3b00; } .coupe .med.argent::after { content: '2'; color: #33405a; } .coupe .med.bronze::after { content: '3'; color: #43200a; }
+  .opts { border: 0; box-shadow: inset 0 0 0 2px var(--trait); margin-top: auto; gap: 8px 20px; } .opt .lbl { opacity: 1; color: #aebcdc; } .seg button { font-size: 14px; padding: 6px 11px; } .keys { opacity: 1; color: #c3cee6; } kbd { background: rgba(255, 255, 255, .92); }
+  #maps > .row:last-child { position: sticky; bottom: -16px; padding: 8px 0 8px; background: linear-gradient(0deg, rgba(8, 11, 30, .96) 65%, transparent); } #mapok { font-size: 23px; padding: 13px 30px 14px; }
+  #setbtn { bottom: auto; top: 12px; left: auto; right: 12px; } #maps .tete { padding-right: 130px; }
+  #title { background: linear-gradient(180deg, rgba(8, 11, 30, .35), transparent 40%, rgba(8, 11, 30, .8)), url(img/titre.jpg?v=1) center / cover; justify-content: flex-start; padding-top: 11vh; } #title .start { margin-top: auto; margin-bottom: 9vh; }
+  .tag { font: 800 18px 'Nunito', sans-serif; text-shadow: 0 2px 8px #000; } .start { animation: none; font-size: 26px; }
+  /* pilotes */
+  #chars .left { width: min(54vw, 760px); gap: 7px; top: 20px; bottom: 16px; } #chartitle { font-size: clamp(26px, 2.8vw, 38px) !important; color: #fff !important; -webkit-text-stroke: 0 !important; text-shadow: 0 3px 0 var(--ink) !important; }
+  #grid { grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 4px; } #kgrid { gap: 8px; margin-top: 8px; padding: 12px 4px 4px; border-top-style: solid; border-top-width: 1px; } #kgrid::before { background: #171c3c; color: #c9d4ee; font-size: 13px; }
+  .card { border: 0; border-radius: 14px; box-shadow: inset 0 0 0 2px var(--trait); } #grid .card { aspect-ratio: 1 / .96; } #kgrid .card { aspect-ratio: 2 / 1; } .card.sel { transform: none; box-shadow: 0 0 0 3px var(--gold), 0 6px 18px rgba(0, 0, 0, .45); }
+  .card .nm { font-size: 14px; -webkit-text-stroke: 0; text-shadow: 0 1px 3px #000, 0 0 8px #000; padding: 3px 2px 6px; white-space: nowrap; } .card .cls { display: none; }
+  #info { border: 0; box-shadow: inset 0 0 0 2px var(--trait); padding: 10px 16px; border-radius: 16px; } #info .who { font-size: 21px; -webkit-text-stroke: 0; } #selstats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; } .stat { grid-template-columns: 92px 1fr; margin: 2px 0; } #chars .keys { display: none; } #assist { white-space: nowrap; } .stat .pips i.on { background: var(--cyan); }
+  #chars .banner { padding: 4px 12px; font-size: 14px; } #assist { font-size: 14px; padding: 7px 14px; } #assist.on { background: var(--cyan); color: #06202e; } #charok { font-size: 22px; flex: 1; }
+  #chars .btns { position: sticky; bottom: 0; flex-wrap: nowrap; padding: 8px 4px 8px 0; background: linear-gradient(0deg, #10163a 70%, transparent); margin-top: auto; }
+  /* chargement */
+  #loadscr { background: #0b0e18 center / cover; align-items: stretch; justify-content: flex-end; padding: 0 5vw 6vh; } #loadscr .bas { max-width: 900px; } #loadscr h2 { font-size: clamp(44px, 6vw, 84px); -webkit-text-stroke: 0; text-shadow: 0 4px 0 var(--ink); } #loadsur { font: 900 18px 'Nunito', sans-serif; color: var(--gold); } #loadnote { font: 700 18px 'Nunito', sans-serif; margin: 4px 0 12px; } #loadscr .spinner { position: absolute; right: 5vw; bottom: 6vh; }
+  /* course */
+  #hud .ol, #hud.ol { -webkit-text-stroke-width: 2px; text-shadow: 0 2px 0 var(--ink), 0 4px 12px rgba(0, 0, 0, .35); }
+  #lapbox { top: 18px; left: 20px; padding: 9px 18px 10px; border-radius: 16px; background: rgba(13, 17, 38, .62); } #lapbox .lap { font-size: 17px; color: #c9d4ee; display: flex; align-items: baseline; gap: 5px; } #lapbox .lap b { font-size: 34px; margin-left: 4px; } #lapt { font-size: 20px; } #lapbox .time { font-size: 24px; } #laps div { font-size: 15px; }
+  #pos { font-size: 104px; top: 10px; right: 26px; } #hud #pos { -webkit-text-stroke-width: 5px; } #pos sup { font-size: 38px; }
+  #itemslot, #itemslot .ring { width: 96px; height: 96px; } #itemslot .ring { border: 3px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); background: rgba(13, 17, 38, .62); } #itemslot img { width: 70px; height: 70px; } #itemhint { top: 124px; -webkit-text-stroke: 0; font: 800 14px 'Nunito', sans-serif; text-shadow: 0 1px 4px #000; }
+  #ranking { left: 20px; top: 150px; transform: none; height: 250px; } .rk { height: 27px; border: 0; font-size: 15px; background: rgba(13, 17, 38, .58); border-radius: 9px; transition: top .35s cubic-bezier(.3, 1.2, .5, 1), opacity .4s, background .3s; } #hud .rk { -webkit-text-stroke-width: 0; text-shadow: none; letter-spacing: 0; } .rk img { width: 23px; height: 23px; border: 0; } .rk .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rk.me { left: 0; width: 196px; background: #2f6bff; }
+  .rk em { margin-left: auto; font: 900 11px 'Nunito', sans-serif; color: #1b1606; background: #ff9a4a; border-radius: 6px; padding: 1px 6px; } .rk.sorti { opacity: .32; text-decoration: line-through; } .rk.danger { background: #d3263c; }
+  #minimap { left: 20px; bottom: 18px; width: 200px; height: 200px; border: 0; background: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
+  #speedo { width: 220px; right: 28px; bottom: 24px; } #speedo .num { font-size: 66px; } #speedo .unit { font-size: 18px; } .bar { height: 9px; border: 0; background: rgba(13, 17, 38, .62); } #mtlabel { font-size: 13px; }
+  #pop { bottom: 165px; font-size: 27px; } #msg { font-size: 120px; } #msg.sorti { color: #ff5a6a; font-size: 92px; }
+  #help { bottom: 20px; font-size: 14px; padding: 8px 16px; border-radius: 12px; background: rgba(13, 17, 38, .7); transition: opacity .6s; white-space: nowrap; } #help kbd { margin: 0 6px 0 14px; } #help kbd:first-child { margin-left: 0; }
+  #elim { position: absolute; top: 128px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 5px 16px 6px; border-radius: 14px; background: rgba(13, 17, 38, .7); } #elim small { font: 900 13px 'Nunito', sans-serif; color: #c9d4ee; } #elim b { font-size: 32px; font-weight: normal; min-width: 1.2em; text-align: center; font-variant-numeric: tabular-nums; } #elim.danger { background: #d3263c; } #elim.danger small { color: #fff; }
+  /* résultats, pause, podium */
+  #results { background: rgba(8, 11, 30, .62); } #results .panel { border: 0; box-shadow: inset 0 0 0 2px var(--trait), 0 24px 70px rgba(0, 0, 0, .55); background: rgba(13, 17, 38, .95); min-width: min(620px, 94vw); } #results h1 { font-size: 34px; -webkit-text-stroke: 0; color: #fff; text-align: left; margin-bottom: 6px; } #results .sub { text-align: left; color: var(--gold); margin-top: 0; } .rr.ol { -webkit-text-stroke: 0; text-shadow: none; } .rr img { border: 0; } #results .btns { flex-wrap: wrap; }
+  #escmenu .panel { border: 0; box-shadow: inset 0 0 0 2px var(--trait), 0 24px 70px rgba(0, 0, 0, .55); } #escmenu h2 { -webkit-text-stroke: 0; }
+  #podium { display: flex; flex-direction: column; align-items: center; padding: 3.5vh 3vw 3vh; gap: 10px; text-align: center; background: linear-gradient(180deg, rgba(8, 11, 30, .55), transparent 28%, transparent 68%, rgba(8, 11, 30, .9)); }
+  #podium h1 { margin: 0; font-weight: normal; font-size: clamp(34px, 4.6vw, 66px); color: var(--gold); } #podsous { font: 900 19px 'Nunito', sans-serif; } #podium .btns { justify-content: center; align-items: center; }
+  #podnoms { display: flex; gap: 12px; } #podnoms div { display: flex; align-items: center; gap: 10px; padding: 7px 18px 7px 8px; border-radius: 14px; background: var(--panel); font-size: 18px; } #podnoms .p1 { order: 2; box-shadow: inset 0 0 0 3px #ffcf3a; } #podnoms .p2 { order: 1; box-shadow: inset 0 0 0 3px #dfe8f5; } #podnoms .p3 { order: 3; box-shadow: inset 0 0 0 3px #e08a4a; } #podnoms img { width: 38px; height: 38px; border-radius: 50%; } #podnoms b { font-weight: normal; } #podnoms span { font: 900 14px 'Nunito', sans-serif; color: var(--gold); }
+  @media (max-width: 1050px) { #mapcards.coupes, #mapcards.circuits { grid-template-columns: repeat(2, minmax(0, 1fr)); } #chars .left { width: 94vw; } .coupe .vues { height: 110px; } }
+  @media (max-height: 680px) { .coupe p { display: none !important; } .coupe .vues { height: 105px; } #maps .circuits .mapcard img { aspect-ratio: 16 / 5.4; } }
+  @media (prefers-reduced-motion: reduce) { .btn, .mapcard, .rk { transition: none; } }
 </style>
 <!-- Pont avec Arcadia (salon, réseau). Absent = mode solo. -->
 <script src="../shared/logger.js"></script>
@@ -241,13 +311,14 @@
 
 <div id="hud" class="hidden">
   <div id="lapbox" class="ol">
-    <div class="lap">TOUR <b id="lapn">1</b>/<span id="lapt">3</span></div>
+    <div class="lap"><span id="lapl">TOUR</span> <b id="lapn">1</b><span id="lapt">/3</span></div>
     <div class="time" id="time">0'00"000</div>
     <div id="laps"></div>
   </div>
   <div id="itemslot"><div class="ring"><img id="itemimg" alt=""></div><div id="itemcount" class="ol"></div><div id="itemtimer" class="hidden"><i></i></div></div>
   <div id="itemhint" class="hidden"></div>
   <div id="pos" class="ol"><span id="posn">1</span><sup id="poss">er</sup></div>
+  <div id="elim" class="hidden"><small>PROCHAIN ÉLIMINÉ</small><b id="elimt">12</b></div>
   <div id="ranking"></div>
   <canvas id="minimap" width="440" height="440"></canvas>
   <div id="speedo" class="ol">
@@ -259,7 +330,7 @@
   <div id="msg" class="ol"></div>
   <div id="pop" class="ol"></div>
   <div id="warn" class="ol">⟲ MAUVAIS SENS !</div>
-  <div id="help">↑ accélérer · MAJ (ou ESPACE) drift : 1 s = turbo, Q-D-Q-D pour charger 2× plus vite · E objet (↓+E vers l'arrière) · C rétro · P rétro-pixel · M son · Échap menu</div>
+  <div id="help"><kbd>↑</kbd> accélérer<kbd>Maj</kbd> ou <kbd>Espace</kbd> drift, garde 1 s pour un turbo<kbd>E</kbd> objet<kbd>C</kbd> derrière<kbd>Échap</kbd> menu</div>
 </div>
 <div id="starfx"></div>
 <div id="pause" class="ol hidden">PAUSE</div>
@@ -267,16 +338,17 @@
 <button id="setbtn" class="hidden" title="Réglages : musique et effets (M : couper le son)" aria-label="Réglages">⚙️ Réglages</button>
 <div id="title" class="screen hidden">
   <div class="logo"><span class="l1">CYBER</span><span class="l2">KART</span><span class="gp ol">GP</span></div>
-  <div class="tag">7 circuits en Grand Prix · 8 pilotes · jusqu'à 6 joueurs depuis Arcadia</div>
+  <div class="tag">4 coupes · 7 circuits · 12 pilotes · jusqu'à 6 joueurs depuis Arcadia</div>
   <div class="start">Appuie sur <b>ENTRÉE</b> ou clique pour jouer</div>
 </div>
 
 <div id="maps" class="screen menu hidden">
-  <div class="row"><h1 class="cyber">CYBER KART GP</h1><div class="banner">Choisis le premier circuit : les suivants s'enchaînent, les points s'additionnent</div><div class="grow"></div><div class="banner hidden" id="mapwait"><i></i>L'hôte choisit le circuit…</div></div>
+  <div class="row tete"><h1 class="cyber">CYBER KART GP</h1><div id="modes" role="tablist"></div><div class="grow"></div><div class="banner hidden" id="mapwait"><i></i>L'hôte choisit la course…</div></div>
+  <p id="modedesc"></p>
   <div id="mapcards"></div>
   <div class="opts" id="mapopts"></div>
-  <div class="row"><div class="btns"><button class="btn alt" id="mapquit">Quitter</button><button class="btn" id="mapok">Choisir les pilotes ▶</button></div>
-    <div class="grow"></div><div class="keys"><kbd>←</kbd><kbd>→</kbd> circuit · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> quitter</div></div>
+  <div class="row"><div class="btns"><button class="btn alt" id="mapquit">Quitter</button><button class="btn gold hidden" id="mapreprise">Reprendre le tournoi</button></div>
+    <div class="grow"></div><div class="keys"><kbd>Tab</kbd> mode · <kbd>←</kbd><kbd>→</kbd> choisir · <kbd>Entrée</kbd> valider</div><button class="btn" id="mapok">Choisir mon pilote ▶</button></div>
 </div>
 
 <div id="chars" class="screen hidden">
@@ -286,14 +358,13 @@
     <div id="grid"></div>
     <div id="kgrid"></div>
     <div id="info"><div class="who" id="selname">—</div><div class="desc" id="seldesc"></div><div id="selstats"></div></div>
-    <div class="row"><button class="btn alt" id="assist" title="Le kart se redresse tout seul avant de toucher les murs">Conduite assistée : non</button></div>
     <div class="plist" id="plist"></div>
-    <div class="btns"><button class="btn alt" id="charback">Retour</button><button class="btn" id="charok">Course ! 🏁</button></div>
+    <div class="btns"><button class="btn alt" id="charback">Retour</button><button class="btn alt" id="assist" title="Le kart se redresse tout seul avant de toucher les murs">Conduite assistée : non</button><button class="btn" id="charok">Course ! 🏁</button></div>
     <div class="keys"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> pilote · <kbd>Tab</kbd> kart suivant · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> retour</div>
   </div>
 </div>
 
-<div id="loadscr" class="screen hidden"><div class="spinner"></div><h2 id="loadtitle">Chargement…</h2><div class="plist" id="loadlist"></div></div>
+<div id="loadscr" class="screen hidden"><div class="bas"><small id="loadsur"></small><h2 id="loadtitle">Chargement…</h2><p id="loadnote"></p><div class="plist" id="loadlist"></div></div><div class="spinner"></div></div>
 
 <div id="results" class="screen hidden">
   <div class="panel">
@@ -303,6 +374,7 @@
     <div class="btns" id="resbtns"></div>
   </div>
 </div>
+<div id="podium" class="screen hidden"><h1 id="podtitre" class="ol"></h1><div id="podsous"></div><div class="grow"></div><div id="podnoms"></div><div class="btns" id="podbtns"></div></div>
 <div id="spec" class="hidden"><div class="sp-top ol" id="specname"></div><div class="sp-bar"><button class="btn alt" id="specback">◀ Classement</button><div id="speclist"></div></div></div>
 <div id="escmenu" class="screen hidden"><div class="panel"><h2 id="esctitle">PAUSE</h2><div class="btns" id="escbtns"></div></div></div>
 <div id="toast" style="opacity:0"></div>
@@ -316,8 +388,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { outils, CIRCUITS } from './habillage.js?v=1';
+import { vivre } from './vivant.js?v=1';
 // karts et pilotes modelés dans Blender (tools/jeux3d/kart.py) ; s'ils manquent, les formes simples de buildKart et buildDriver prennent le relais
-const PIECES = await window.Pieces.load(THREE, 'models/pieces.bin?v=1').catch(() => null);
+const PIECES = await window.Pieces.load(THREE, 'models/pieces.bin?v=3').catch(() => null);
 
 /* =============================================================================
    0. RESSOURCES EXTERNES (OPTIONNELLES)
@@ -360,6 +434,8 @@ const CFG = {
   MT_BOOST: [0, 0.7, 1.25, 1.9], // durée du turbo selon le niveau
   DRAFT_TIME: 1.3, DRAFT_DIST: 22, DRAFT_W: 3.4,   // aspiration : temps dans le sillage, portée (m), demi-largeur du sillage (m)
   CC: { 50: 0.84, 100: 1, 150: 1.16 },            // cylindrées : multiplicateur de vitesse
+  // tenue de route : inertie du lacet (le kart met un instant à pivoter), glisse au-delà d'un angle de dérive, freinage qui place l'arrière
+  LACET: [15, 15, 10, 10.5, 4.6, 10.5], DERIVE: [0.16, 0.5], GLISSE: 0.42, FREIN_LACET: 0.24,
   RESCUE_T: 1.1,                                  // drone de dépannage : durée de la remise en piste (s)
   WIGGLE_RATE: 2.0,
   STAR_TIME: 5, FLOWER_TIME: 8, GOLD_TIME: 7, ROCKET_TIME: 6, SHOCK_TIME: 4, INK_TIME: 4.5, BOX_RESPAWN: 2.2,
@@ -457,8 +533,8 @@ composer.addPass(renderPass); composer.addPass(sanitizePass); composer.addPass(b
 const SKY_VS = 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const SKY_FS = `uniform vec3 top, mid, horizon, sunDir, sunCol; uniform float time, clouds, space, cloudCov, night;
   varying vec3 vDir;
-  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }   // sans sinus : certaines cartes graphiques y faisaient des coupures nettes dans les nuages
+  float h3(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float n(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
     return mix(mix(h(i), h(i + vec2(1, 0)), u.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), u.x), u.y); }
   float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++){ s += a * n(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
@@ -485,9 +561,9 @@ const SKY_FS = `uniform vec3 top, mid, horizon, sunDir, sunCol; uniform float ti
         // nuit : étoiles, lune (disque, cratères, halo)
         float st = stars(d, 180.0, 0.93) * 1.6 + stars(d, 420.0, 0.95) * 1.0 + stars(d, 60.0, 0.987) * 4.0;
         c += vec3(0.85, 0.9, 1.1) * st * smoothstep(0.02, 0.25, y) * (0.75 + 0.25 * sin(time * 2.0 + h3(floor(d * 180.0)) * 30.0));
-        float md = dot(d, sunDir), disc = smoothstep(0.99935, 0.99955, md);
-        float crater = 0.82 + 0.18 * n3(d * 900.0);
-        c = mix(c, vec3(1.25, 1.22, 1.12) * crater * 2.2, disc);
+        float md = dot(d, sunDir), disc = smoothstep(0.9952, 0.9956, md);
+        float crater = 0.82 + 0.18 * n3(d * 70.0);
+        c = mix(c, vec3(1.3, 1.16, 0.95) * crater * 1.25, disc);
         c += vec3(0.45, 0.55, 0.9) * (pow(max(md, 0.0), 300.0) * 0.6 + pow(max(md, 0.0), 18.0) * 0.12);
       } else c += sunCol * (pow(s, 1200.0) * 40.0 + pow(s, 60.0) * 0.35 + pow(s, 6.0) * 0.08);
       if (clouds > 0.5 && y > 0.0) {
@@ -530,12 +606,12 @@ function setLightLevel(k) {
 }
 /** Ambiance d'une carte : ciel, brouillard, lumières, reflets */
 const SKY_THEMES = {
-  day: { top: '#2a6ad0', mid: '#5ea8ee', horizon: '#cde8fb', fog: 0.00085, sun: [-0.45, 0.72, 0.42], sunI: 3.4, sunC: 0xfff0d8, hemi: [0xd2e8ff, 0x6f7560, 0.55], env: 1, cloudCov: 0.5, space: 0, ground: 0x55703e, exposure: 1 },
-  snow: { top: '#3d6fc4', mid: '#8fbbe8', horizon: '#e4eef8', fog: 0.0011, sun: [0.35, 0.55, -0.6], sunI: 3.0, sunC: 0xfff4e6, hemi: [0xe2efff, 0xb8c6d8, 0.75], env: 1.1, cloudCov: 0.42, space: 0, ground: 0xdfe8f2, exposure: 0.98 },
-  jungle: { top: '#2f78c8', mid: '#7fb6d8', horizon: '#d6ead2', fog: 0.0019, sun: [0.4, 0.62, 0.5], sunI: 3.1, sunC: 0xfff0c8, hemi: [0xd8f0d0, 0x3d5a2a, 0.62], env: 0.9, cloudCov: 0.38, space: 0, ground: 0x3f6a2a, exposure: 1.0, grade: [1.0, 1.02, 0.96, 1.12] },
-  night: { top: '#03050f', mid: '#0a1430', horizon: '#1d2342', fog: 0.0016, sun: [-0.35, 0.5, 0.62], sunI: 1.5, sunC: 0xb0c6ff, hemi: [0x6078c0, 0x2a0c06, 0.62], env: 0.5, cloudCov: 0.6, space: 0, night: 1, clouds: 0, ground: 0x1a1210, exposure: 1.2, grade: [0.92, 0.96, 1.12, 1.05] },
-  beach: { top: '#1572d8', mid: '#4fb2f0', horizon: '#d8f2ff', fog: 0.00055, sun: [-0.3, 0.82, -0.35], sunI: 3.9, sunC: 0xfff4dc, hemi: [0xd8f2ff, 0xe8d0a0, 0.7], env: 1.15, cloudCov: 0.62, space: 0, ground: 0xf0dca8, exposure: 1.02, grade: [1.02, 1.0, 0.97, 1.2] },
-  ocean: { top: '#1667d2', mid: '#52bdf2', horizon: '#c6f2ff', fog: 0.0006, sun: [0.35, 0.8, -0.45], sunI: 3.7, sunC: 0xfff6e2, hemi: [0xd4f4ff, 0x2a8fb0, 0.72], env: 1.15, cloudCov: 0.6, space: 0, ground: 0x1d8fb0, exposure: 1.02, grade: [0.98, 1.01, 1.04, 1.2] },
+  day: { top: '#1c5fd8', mid: '#4fb0ff', horizon: '#d9eeff', fog: 0.0006, sun: [-0.5, 0.6, 0.42], sunI: 4.1, sunC: 0xffe3b0, hemi: [0xcfe6ff, 0x9c9a86, 0.75], env: 1.05, cloudCov: 0.5, space: 0, ground: 0x6f9a3e, exposure: 1.04, grade: [1.02, 1.0, 0.97, 1.24] },
+  snow: { top: '#2a4fb8', mid: '#8fb0f0', horizon: '#ffd9c0', fog: 0.0009, sun: [0.52, 0.34, -0.6], sunI: 3.7, sunC: 0xffcf9c, hemi: [0xe2ecff, 0xd8dcf4, 1.15], env: 0.95, cloudCov: 0.44, space: 0, ground: 0xd8cbe8, exposure: 1.0, grade: [1.02, 1.0, 1.01, 1.1] },
+  jungle: { top: '#1f86d8', mid: '#6fd0e0', horizon: '#fff0b0', fog: 0.0016, sun: [0.42, 0.55, 0.5], sunI: 4.2, sunC: 0xffe49a, hemi: [0xe4f8c8, 0x5a7a2a, 0.9], env: 1.0, cloudCov: 0.42, space: 0, ground: 0x4f8a2a, exposure: 1.06, grade: [1.02, 1.03, 0.93, 1.22] },
+  night: { top: '#140f3c', mid: '#3f2386', horizon: '#9a4a9c', fog: 0.0012, sun: [-0.35, 0.42, 0.62], sunI: 3.6, sunC: 0xd8c8ff, hemi: [0xb8a4ff, 0xa87068, 2.5], env: 1.25, cloudCov: 0.6, space: 0, night: 1, clouds: 0, ground: 0x4a2850, exposure: 1.32, grade: [1.0, 0.99, 1.04, 1.08] },
+  beach: { top: '#0f6fe0', mid: '#3fbcf8', horizon: '#e2faff', fog: 0.0005, sun: [-0.3, 0.75, -0.4], sunI: 4.2, sunC: 0xfff0cc, hemi: [0xd8f4ff, 0xf0d8a0, 0.8], env: 1.15, cloudCov: 0.58, space: 0, ground: 0xf0dca8, exposure: 1.03, grade: [1.02, 1.01, 0.98, 1.28] },
+  ocean: { top: '#24186e', mid: '#9a45c4', horizon: '#ffad8c', fog: 0.0007, sun: [0.42, 0.34, -0.5], sunI: 3.6, sunC: 0xffb088, hemi: [0xc8a8ff, 0x3a8fc0, 0.95], env: 1.05, cloudCov: 0.52, space: 0, ground: 0x6a4aa0, exposure: 1.06, grade: [1.02, 0.98, 1.05, 1.22] },
   space: { top: '#000000', mid: '#000000', horizon: '#05040f', fog: 0.00018, sun: [0.55, 0.35, -0.75], sunI: 3.2, sunC: 0xfff3e8, hemi: [0x8b7dff, 0x1a1030, 0.5], env: 1.25, cloudCov: 0, space: 1, ground: 0x241040, exposure: 1.05 },
 };
 let currentTheme = null;
@@ -1172,6 +1248,21 @@ function buildRamps(railMat = MAT.yellow, surfMat = MAT.ramp) {
   }
 }
 
+const HABIT = outils({ THREE, mergeGeometries, mulberry32 });
+const ARCHES = { gc: ['#2f6bff', '#ffffff'], whisky: ['#ff3b4e', '#ffffff'], rainbow: ['#ffd34a', '#ff4fd8'], jungle: ['#24c46b', '#ffe14a'], castle: ['#ff7a1a', '#4a2478'], beach: ['#16c8e0', '#ffffff'], abyss: ['#ff3fd0', '#2ef2ff'] };
+/** décors, vibreurs, chevrons et arches de la carte en cours (kart/habillage.js) ; à appeler avant la végétation, qui évite ce qui est posé */
+function habillerCarte(sol = null) {
+  if (WORLD.habille) return; WORLD.habille = true;
+  HABIT.habiller(MAP.id, { PIECES, track, root: WORLD.root, sol, nearest: nearestTrack, libre: isFree, interdit: (x, z, r) => exclusions.push({ x, z, r }), anims: WORLD.anims, lampes: WORLD.lamps });
+  WORLD.vie = vivre(MAP.id, { THREE, PIECES, membres: HABIT.membres, mat: HABIT.mat, track, root: WORLD.root, sol, nearest: nearestTrack, libre: isFree, interdit: (x, z, r) => exclusions.push({ x, z, r }), hazards: WORLD.hazards, anims: WORLD.anims, camera, mulberry32,
+    karts: () => (['race', 'finished', 'results'].includes(race.state) ? karts : []), moi: () => (race.state === 'race' ? player : null), annonce: (m) => { if (UI.screen === 'race') toast(m, 1900, true); },
+    fumee: (x, y, z, n, l, c, h = 3) => { const C = COL[c] || COL.dust; for (let i = 0; i < n; i++) smoke.emit(x + fxr(-l, l), y + fxr(0, 0.4), z + fxr(-l, l), fxr(-l, l), fxr(h * 0.3, h), fxr(-l, l), 1, 0.8, 3, C[0], C[1], 0.55, c === 'flame' ? -2 : 2, 1.2); },
+    son: (d, fn) => { if (d < 170 && race.state !== 'intro') fn(sfx, clamp(1 - d / 170, 0, 1) ** 1.5); },
+    secousse: (x, z, r, f) => {   // un pas de géant : l'écran tremble et les karts proches sautent
+      const d = Math.hypot(camera.position.x - x, camera.position.z - z); if (d < 90) cam.shake = Math.max(cam.shake, f * 0.09 * (1 - d / 90));
+      if (race.state === 'race') for (const k of karts) if (!k.remote && !k.out && k.grounded && !k.drifting && k.cannonU < 0 && Math.hypot(k.pos.x - x, k.pos.z - z) < r) { k.vy = Math.max(k.vy, 0) + f; k.grounded = false; k.hop = true; k.hopSteer = 0; }
+    } });
+}
 // --- Arche de départ (écran + feux), adaptée à chaque carte
 let startLights = [], gantryScreen = null;
 function buildGantry(style = {}) {
@@ -1180,9 +1271,10 @@ function buildGantry(style = {}) {
   g.position.copy(P); g.rotation.y = yaw; WORLD.root.add(g);
   const span = track.ww[i] + 2.4;
   const white = style.pillar || std({ color: 0xeef1f6, roughness: 0.35, metalness: 0.2 }), dark = style.beam || std({ color: 0x1d2233, roughness: 0.4, metalness: 0.4 });
+  HABIT.arche(track, WORLD.root, i, ARCHES[MAP.id] || ARCHES.gc, { marge: 0.6, tube: 1.7 }).position.addScaledVector(new V3(track.tx[i], 0, track.tz[i]), 2.6);
   for (const s of [-1, 1]) {
-    addMesh(new THREE.BoxGeometry(1.6, 13, 1.6), white, { cast: true, parent: g }).position.set(s * span, 6.5, 0);
-    addMesh(new THREE.BoxGeometry(2.6, 0.8, 2.6), dark, { cast: true, parent: g }).position.set(s * span, 0.4, 0);
+    addMesh(new THREE.CylinderGeometry(0.42, 0.55, 13, 12), white, { cast: true, parent: g }).position.set(s * span, 6.5, 0);
+    addMesh(new THREE.CylinderGeometry(1.1, 1.4, 1.1, 16), dark, { cast: true, parent: g }).position.set(s * span, 0.5, 0);
   }
   addMesh(new THREE.BoxGeometry(span * 2 + 1.6, 3.4, 1.4), dark, { cast: true, parent: g }).position.set(0, 12, 0);
   if (!gantryScreen) { const c = mkCanvas(1024, 128); gantryScreen = { canvas: c, tex: toTex(c) }; }
@@ -1247,7 +1339,17 @@ const isFree = (x, z) => exclusions.every((e) => Math.hypot(x - e.x, z - e.z) > 
 
 /** Terrain : grille déformée par height(x,z), mélange de 3 textures (base / roche / 3e) par shader.
     blend(x,y,z,ny) → [roche 0..1, 3e texture 0..1] */
+/** grandes taches de couleur sur le sol (deux teintes par carte, CIRCUITS[id].sol) : casse l'aspect uni du terrain */
+function solVivant(sh) {
+  const T = CIRCUITS[MAP.id]?.sol; if (!T) return;
+  sh.uniforms.solA = { value: new THREE.Color(T[0]) }; sh.uniforms.solB = { value: new THREE.Color(T[1]) };
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSolP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSolP = position.xz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 solA, solB; varying vec2 vSolP;').replace('diffuseColor *= tc;', `diffuseColor *= tc;
+    { vec2 w = vSolP; float q = sin(w.x * 0.031 + sin(w.y * 0.023) * 2.2) * sin(w.y * 0.035 + sin(w.x * 0.019) * 2.2), f = sin(w.x * 0.21 + sin(w.y * 0.17) * 1.7) * sin(w.y * 0.19 + sin(w.x * 0.23) * 1.7);
+      diffuseColor.rgb *= mix(solB, solA, smoothstep(-0.55, 0.55, q + f * 0.3)) * 1.12; }`);
+}
 function buildTerrainMesh({ cx, cz, size, seg, height, blend, base, baseN, rock, third, tint = (x, z) => 1, roughness = 0.95, uvScale = 6, rockScale = 0.4, thirdScale = 0.9, thirdTint = [1.25, 1.2, 1.1] }) {
+  habillerCarte(height);
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cz);
   const pos = g.attributes.position, uv = g.attributes.uv, n = pos.count;
   for (let k = 0; k < n; k++) { const x = pos.getX(k), z = pos.getZ(k); pos.setY(k, height(x, z)); uv.setXY(k, x / uvScale, z / uvScale); }
@@ -1268,6 +1370,7 @@ function buildTerrainMesh({ cx, cz, size, seg, height, blend, base, baseN, rock,
       .replace('#include <map_fragment>', `vec4 gC = texture2D(map, vMapUv); vec4 rC = texture2D(rockMap, vMapUv * ${rockScale.toFixed(2)});
         vec4 sC = texture2D(sandMap, vMapUv * ${thirdScale.toFixed(2)}) * vec4(${thirdTint.map((v) => v.toFixed(2)).join(',')}, 1.0);
         vec4 tc = mix(gC, rC, vBlend.x); tc = mix(tc, sC, vBlend.y); diffuseColor *= tc;`);
+    solVivant(sh);
   };
   return addMesh(g, mat);
 }
@@ -1436,7 +1539,7 @@ function disposeWorld() {
   scene.remove(WORLD.root);
   const shared = new Set(Object.values(MAT).concat(Object.values(MAT_TREE)));
   WORLD.root.traverse((o) => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !o.geometry.userData.garde) o.geometry.dispose();
     const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
     for (const m of mats) if (!shared.has(m) && !m.userData.keep) m.dispose();
   });
@@ -1447,7 +1550,7 @@ function loadMap(id) {
   const def = MAPS.find((m) => m.id === id) || MAPS[0];
   disposeWorld();
   WORLD.root = new THREE.Group(); WORLD.root.name = 'world-' + def.id; scene.add(WORLD.root);
-  WORLD.anims = []; WORLD.hazards = []; WORLD.lamps = []; WORLD.onCamera = null; if (typeof sfx !== 'undefined') sfx.muffle(0); exclusions = []; waterfalls = []; crowdMats = []; torchFlames.length = 0;
+  WORLD.habille = false; WORLD.anims = []; WORLD.hazards = []; WORLD.lamps = []; WORLD.onCamera = null; if (typeof sfx !== 'undefined') sfx.muffle(0); exclusions = []; waterfalls = []; crowdMats = []; torchFlames.length = 0;
   reseed(def.seed || 1234);
   applyTheme(def.theme);
   track = new Track(def); N = track.N;
@@ -1709,6 +1812,7 @@ function buildGrandCircuit() {
     const hT = track.sec[i] === SEC.CLIFF && near.lat > W ? track.pyBase[i] - 4.5 : track.pyBase[i] + clamp(near.lat, -24, 24) * track.tanb[i] - 0.6;
     return lerp(hT, n, smooth(24, 78, near.d));
   }
+  habillerCarte(terrainHeight);
   (function buildTerrain() {
     const g = new THREE.PlaneGeometry(TER.size, TER.size, TER.seg, TER.seg); g.rotateX(-Math.PI / 2); g.translate(TER.cx, 0, TER.cz);
     const pos = g.attributes.position, uv = g.attributes.uv, n = pos.count;
@@ -1731,6 +1835,7 @@ function buildGrandCircuit() {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap;\nuniform sampler2D sandMap;\nvarying vec2 vBlend;')
         .replace('#include <map_fragment>', `vec4 gC = texture2D(map, vMapUv); vec4 rC = texture2D(rockMap, vMapUv * 0.4); vec4 sC = texture2D(sandMap, vMapUv * 0.9) * vec4(1.25, 1.2, 1.1, 1.0);
           vec4 tc = mix(gC, rC, vBlend.x); tc = mix(tc, sC, vBlend.y); diffuseColor *= tc;`);
+      solVivant(sh);
     };
     addMesh(g, mat);
   })();
@@ -2064,8 +2169,8 @@ function buildWhisky() {
     exclusions.push({ x: P.x, z: P.z, r: 12 });
   };
   const curveRun = track.runs(isSec(WK.CURVE))[0], iceMid = im;
-  chalet(curveRun[0] * track.step, -(track.ww[curveRun[0]] + 22), 0.3); chalet(curveRun[0] * track.step + 70, -(track.ww[curveRun[0]] + 26), -0.2);
-  chalet(iceMid * track.step + 80, track.ww[iceMid] + 24, Math.PI); chalet(iceMid * track.step + 140, track.ww[iceMid] + 20, Math.PI + 0.3);
+  if (!PIECES) { chalet(curveRun[0] * track.step, -(track.ww[curveRun[0]] + 22), 0.3); chalet(curveRun[0] * track.step + 70, -(track.ww[curveRun[0]] + 26), -0.2);
+  chalet(iceMid * track.step + 80, track.ww[iceMid] + 24, Math.PI); chalet(iceMid * track.step + 140, track.ww[iceMid] + 20, Math.PI + 0.3); }
   const snowman = (d, l) => {
     const P = new V3(); track.frameAt(d, l, P); const g = new THREE.Group(); g.position.set(P.x, height(P.x, P.z) - 0.2, P.z); WORLD.root.add(g);
     const sm = std({ map: TEX.snow, roughness: 0.6 });
@@ -2074,7 +2179,7 @@ function buildWhisky() {
     for (const x of [-0.2, 0.2]) addMesh(new THREE.SphereGeometry(0.08, 8, 6), std({ color: 0x111 }), { parent: g }).position.set(x, 4.4, 0.55);
     addMesh(new THREE.CylinderGeometry(0.45, 0.5, 0.7, 16), std({ color: 0x1d2233 }), { cast: true, parent: g }).position.y = 4.95;
   };
-  snowman(iceMid * track.step - 60, -(track.ww[iceMid] + 8)); snowman(curveRun[0] * track.step + 160, track.ww[curveRun[0]] + 9);
+  if (!PIECES) snowman(iceMid * track.step - 60, -(track.ww[iceMid] + 8)); 
   // --- Panneau au sommet
   const sumI = track.runs(isSec(WK.DESCENT))[0][0] - 30, SP = track.pointAt(sumI, -(track.ww[sumI] + 7), 0, new V3());
   const sign = new THREE.Group(); sign.position.set(SP.x, height(SP.x, SP.z), SP.z); sign.rotation.y = Math.atan2(track.tx[sumI], track.tz[sumI]) + Math.PI / 2; WORLD.root.add(sign);
@@ -2297,9 +2402,10 @@ function spaceTextures() {
 }
 
 function buildRainbow() {
+  habillerCarte();
   const T = spaceTextures(), S = track.sec, notCannon = (i) => S[i] !== RB.CANNON;
   // --- Route arc-en-ciel (dessus lumineux, tranche et dessous translucides)
-  const road = new THREE.MeshStandardMaterial({ map: T.road, emissive: 0xffffff, emissiveMap: T.road, emissiveIntensity: 0.62, roughness: 0.22, metalness: 0.15 });
+  const road = new THREE.MeshStandardMaterial({ map: T.road, emissive: 0xffffff, emissiveMap: T.road, emissiveIntensity: 0.4, roughness: 0.55, metalness: 0.05 });
   const under = new THREE.MeshStandardMaterial({ color: 0x1a0c3a, emissive: 0x6a3cff, emissiveIntensity: 0.55, transparent: true, opacity: 0.78, side: THREE.DoubleSide, roughness: 0.4 });
   const edgeGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.2, 2.6) });
   for (const [a, b] of track.runs(notCannon)) {
@@ -2613,7 +2719,7 @@ MAPS.push(JUNGLE_DEF);
 
 function buildJungle() {
   const M = envMats(), S = track.sec, isSec = (...ids) => (i) => ids.includes(S[((i % N) + N) % N]);
-  const grassMat = std({ map: TEX.grass, normalMap: TEX.grassN, color: 0x7aa05a, roughness: 0.95 });
+  const grassMat = std({ map: TEX.grass, normalMap: TEX.grassN, color: 0xa8cc70, roughness: 0.95 });
   const paveMat = std({ map: ENV_TEX.stone, normalMap: ENV_TEX.stoneN, color: 0xd8cfbf, roughness: 0.85 });
   // --- Route : terre et sable, dalles dans le temple
   roadRibbon(isSec(JG.FOREST, JG.CLIMB, JG.CLIFF), M.trail, 13, 13);
@@ -2698,17 +2804,17 @@ function buildJungle() {
   const nearRoad = (minO, maxO, pow) => { const i = (rng() * N) | 0, s = rng() < 0.5 ? -1 : 1; if (S[i] === JG.TEMPLE) return null; if (s < 0 && gz[i] > 0.2) return null;
     const l = s * (track.ww[i] + minO + Math.pow(rng(), pow) * (maxO - minO)); return [track.px[i] + track.rx[i] * l, track.pz[i] + track.rz[i] * l]; };
   const mids = [];
-  for (let t = 0; t < 30000 && giants.length < 760; t++) { const q = nearRoad(6, 60, 1.3); if (!q) continue; const f = free(q[0], q[1], 5); if (!f.ok || !isFree(q[0], q[1])) continue; giants.push({ x: q[0], y: height(q[0], q[1]) - 0.5, z: q[1], s: rnd(0.8, 1.35), r: rnd(0, 6.28) }); }
-  for (let t = 0; t < 30000 && giants.length < 1250; t++) {
+  for (let t = 0; t < 30000 && giants.length < 430; t++) { const q = nearRoad(6, 60, 1.3); if (!q) continue; const f = free(q[0], q[1], 5); if (!f.ok || !isFree(q[0], q[1])) continue; giants.push({ x: q[0], y: height(q[0], q[1]) - 0.5, z: q[1], s: rnd(0.8, 1.35), r: rnd(0, 6.28) }); }
+  for (let t = 0; t < 30000 && giants.length < 680; t++) {
     const x = 520 + rnd(-1150, 1150), z = 380 + rnd(-1150, 1150), f = free(x, z, 5); if (!f.ok || !isFree(x, z)) continue;
     giants.push({ x, y: height(x, z) - 0.5, z, s: rnd(0.8, 1.35), r: rnd(0, 6.28) });
   }
-  for (let t = 0; t < 30000 && mids.length < 1100; t++) { const q = nearRoad(2.5, 34, 1.6); if (!q) continue; const f = free(q[0], q[1], 2.5); if (!f.ok || !isFree(q[0], q[1])) continue; mids.push({ x: q[0], y: height(q[0], q[1]) - 0.3, z: q[1], s: rnd(0.7, 1.2), r: rnd(0, 6.28) }); }
+  for (let t = 0; t < 30000 && mids.length < 520; t++) { const q = nearRoad(2.5, 34, 1.6); if (!q) continue; const f = free(q[0], q[1], 2.5); if (!f.ok || !isFree(q[0], q[1])) continue; mids.push({ x: q[0], y: height(q[0], q[1]) - 0.3, z: q[1], s: rnd(0.7, 1.2), r: rnd(0, 6.28) }); }
   for (let t = 0; t < 40000 && palms.length < 650; t++) {
     const x = 520 + rnd(-1100, 1100), z = 380 + rnd(-1100, 1100), f = free(x, z, 3.5); if (!f.ok || !isFree(x, z)) continue;
     if (f.d > 90 && rng() > 0.3) continue; palms.push({ x, y: height(x, z) - 0.3, z, s: rnd(0.8, 1.25), r: rnd(0, 6.28) });
   }
-  for (let t = 0; t < 160000 && ferns.length < 10500; t++) {
+  for (let t = 0; t < 160000 && ferns.length < 6000; t++) {
     const i = (rng() * N) | 0, s = rng() < 0.5 ? -1 : 1; if (S[i] === JG.TEMPLE || S[i] === JG.COURT) continue; if (s < 0 && gz[i] > 0.2) continue;
     const l = s * (track.ww[i] + 0.8 + Math.pow(rng(), 1.6) * 60), x = track.px[i] + track.rx[i] * l, z = track.pz[i] + track.rz[i] * l;
     const f = free(x, z, 0.6); if (!f.ok) continue; ferns.push({ x, y: height(x, z) - 0.15, z, s: rnd(1.0, 2.1), r: rnd(0, 6.28) });
@@ -2918,8 +3024,8 @@ function buildCastle() {
   const carpet = std({ map: T.carpet, roughness: 0.95 });
   const wallMat = std({ map: T.wall, normalMap: T.wallN, roughness: 0.92 });
   const floorMat = std({ map: T.wall, color: 0x8a8890, roughness: 0.6, metalness: 0.1 });
-  const gravel = std({ map: T.gravel, normalMap: T.gravelN, color: 0xc8c4c0, roughness: 0.95 });
-  const darkGrass = std({ map: TEX.grass, normalMap: TEX.grassN, color: 0x2a3d26, roughness: 0.95 });
+  const gravel = std({ map: T.gravel, normalMap: T.gravelN, roughness: 0.95 }); gravel.color.setRGB(1.75, 1.5, 1.9);
+  const darkGrass = std({ map: TEX.grass, normalMap: TEX.grassN, color: 0x6a8a58, roughness: 0.95 });
   const wood = std({ map: TEX.wood, color: 0x7a5a3a, roughness: 0.85 });
   const gold = std({ color: 0xe8b33a, metalness: 1, roughness: 0.3 });
   const LAVA_Y = -3.2;
@@ -2959,7 +3065,7 @@ function buildCastle() {
     else { const top = track.pyBase[near.i] - 1.4 - Math.max(0, near.d - track.ww[near.i] - 6) * 0.35; h = Math.min(h, lerp(top, h, smooth(track.ww[near.i] + 30, track.ww[near.i] + 60, near.d))); }
     return h;
   };
-  buildTerrainMesh({ cx: 330, cz: -440, size: 2200, seg: 300, height, base: T.rock, baseN: T.rockN, rock: TEX.rock, third: TEX.grass, uvScale: 9, thirdTint: [0.32, 0.45, 0.3], roughness: 0.92,
+  buildTerrainMesh({ cx: 330, cz: -440, size: 2200, seg: 300, height, base: T.rock, baseN: T.rockN, rock: TEX.rock, third: TEX.grass, uvScale: 9, thirdTint: [0.75, 0.95, 0.6], roughness: 0.92,
     blend: (x, y, z, ny) => [clamp(smooth(0.8, 0.5, ny) * 0.6, 0, 1), clamp(gardenK(x, z) * 1.2, 0, 1)], tint: (x, z) => 0.55 + noise2(x / 30, z / 30) * 0.12 });
   const lava = addMesh(new THREE.PlaneGeometry(2200, 2200).rotateX(-Math.PI / 2), lavaMaterial(), { receive: false }); lava.position.set(330, LAVA_Y, -440);
   // lueurs de la lave (lumières mobiles) + fumerolles
@@ -2989,7 +3095,7 @@ function buildCastle() {
   for (const [x0, z0, x1, z1] of perim) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(L / 4); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; merl.push(new THREE.BoxGeometry(1.8, 2, TH + 0.4).rotateY(Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2).translate(lerp(x0, x1, t), 2.6 + WH + 1, lerp(z0, z1, t)).toNonIndexed()); } }
   addMesh(mergeGeometries(merl), wallMat, { cast: true, parent: castle });
   // tours d'angle et tours de la porte (toits pointus), fenêtres éclairées
-  const roofMat = std({ color: 0x2b1d3a, roughness: 0.7 }), winMat = std({ color: 0x110805, emissive: 0xffa040, emissiveIntensity: 3 });
+  const roofMat = std({ color: 0x5a2f8a, roughness: 0.6 }), winMat = std({ color: 0x110805, emissive: 0xffa040, emissiveIntensity: 3 });
   const tower = (x, z, r, h) => {
     addMesh(new THREE.CylinderGeometry(r, r * 1.08, h, 20), wallMat, { cast: true, parent: castle }).position.set(x, 2.6 + h / 2 - 1, z);
     addMesh(new THREE.ConeGeometry(r * 1.25, r * 2.6, 20), roofMat, { cast: true, parent: castle }).position.set(x, 2.6 + h - 1 + r * 1.3, z);
@@ -3057,12 +3163,12 @@ function buildCastle() {
       c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, dir)); c.translate(p.x, p.y, p.z); parts.push(c.toNonIndexed()); p = p.clone().addScaledVector(dir, len); dir.x -= 0.09; dir.z += 0.05 * Math.sin(k); dir.normalize(); }
     for (let k = 0; k < 7; k++) { const a = k * 0.9, root = new THREE.CylinderGeometry(0.06, 0.14, 4.5, 5); root.translate(0, 2.2, 0); root.rotateZ(0.35); root.rotateY(a); root.translate(Math.cos(a) * 0.7 + 1.2, 0, Math.sin(a) * 0.7); parts.push(root.toNonIndexed()); }
     return mergeGeometries(parts); })();
-  const deadLeaves = std({ map: TEX.leaves, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0x3b4a30 }); addWind(deadLeaves, 0.008);
-  scatterInstanced(ficusTrunk, std({ map: TEX.bark, normalMap: TEX.barkN, color: 0x5c5048, roughness: 0.95 }), ficus);
+  const deadLeaves = std({ map: TEX.leaves, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xe0782e }); addWind(deadLeaves, 0.008);
+  scatterInstanced(ficusTrunk, std({ map: TEX.bark, normalMap: TEX.barkN, color: 0x8a7464, roughness: 0.95 }), ficus);
   scatterInstanced(foliageGeometry(34, 6.5, 1.8, 5.5, 10.5, 4.4, 41).translate(3.2, 0, 0.6), deadLeaves, ficus);
   const graveGeo = mergeGeometries([new THREE.BoxGeometry(1.1, 1.5, 0.28).translate(0, 0.75, 0).toNonIndexed(), new THREE.CylinderGeometry(0.55, 0.55, 0.28, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 1.5, 0).toNonIndexed()]);
   scatterInstanced(graveGeo, std({ color: 0x6f7378, roughness: 0.9 }), graves);
-  scatterInstanced(mergeGeometries([0, 1, 2].map((k) => new THREE.PlaneGeometry(1.4, 0.9).translate(0, 0.42, 0).rotateY((k * Math.PI) / 3))), std({ map: TEX.grassTuft, alphaTest: 0.4, side: THREE.DoubleSide, color: 0x33502c }), gTufts, { cast: false });
+  scatterInstanced(mergeGeometries([0, 1, 2].map((k) => new THREE.PlaneGeometry(1.4, 0.9).translate(0, 0.42, 0).rotateY((k * Math.PI) / 3))), std({ map: TEX.grassTuft, alphaTest: 0.4, side: THREE.DoubleSide, color: 0x7a9a58 }), gTufts, { cast: false });
   // feux follets bleutés + brume rampante
   const nW = 70, wp = new Float32Array(nW * 3), base = [];
   for (let k = 0; k < nW; k++) { const i = gardenRuns.length ? (gardenRuns[0][0] + ((rng() * (gardenRuns[0][1] - gardenRuns[0][0])) | 0)) % N : 0, s = rng() < 0.5 ? -1 : 1, l = s * (track.ww[i] + rnd(4, 40));
@@ -3117,7 +3223,6 @@ const BEACH_DEF = {
   dash: [[0.04, -0.3], [0.04, 0.3], [0.16, 0], [0.3, 0], [0.42, -0.3], [0.58, 0.3], [0.74, 0], [0.9, 0]],
   boxes: { rows: [0.05, 0.13, 0.23, 0.33, 0.45, 0.6, 0.7, 0.83, 0.95], lanes: [-0.7, -0.42, -0.14, 0.14, 0.42, 0.7] },
   minimapColors: { road: '#f2dca0', special: [[BC.BOARD, '#b07a45'], [BC.TOP, '#9fb0bf']] },
-  minimapExtra(g, X, Y, s) { const i = BEACH_DEF.seaI ?? 0; g.fillStyle = 'rgba(40,190,230,0.35)'; g.fillRect(0, Y(i) + 16, 512, 512); },
   build: buildBeach,
 };
 MAPS.push(BEACH_DEF);
@@ -3307,12 +3412,13 @@ function buildBeach() {
   scatterPalms(palms, 41);
   if (!plantes('buisson', bushes)) scatterInstanced(foliageGeometry(14, 2.6, 1.6, 2.6, 1.2, 2.6, 9), MAT_TREE.leaves, bushes);
   scatterInstanced(mergeGeometries([0, 1, 2].map((k) => new THREE.PlaneGeometry(1.4, 0.9).translate(0, 0.42, 0).rotateY((k * Math.PI) / 3))), MAT_TREE.tuft, tufts, { cast: false });
+  if (PIECES) umbrellas.length = 0;   // parasols de Blender, posés par l'habillage
   const umbCols = [0xff4f6a, 0x2fb8ff, 0xffd23a, 0x3ee07a, 0xff8a2a];
   scatterInstanced(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6).translate(0, 1.4, 0), std({ color: 0xeeeeee }), umbrellas, { cast: false });
   scatterInstanced(new THREE.ConeGeometry(1.9, 0.8, 12, 1, true).translate(0, 2.8, 0), std({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.7 }), umbrellas, { colors: umbCols.map((c) => new THREE.Color(c)) });
   scatterInstanced(new THREE.BoxGeometry(1, 0.04, 2).translate(0.9, 0.03, 0.4), std({ color: 0xffffff, roughness: 0.9 }), umbrellas, { cast: false, colors: umbCols.map((c) => new THREE.Color(c)) });
   // cabanes de plage colorées le long de la promenade
-  for (let k = 0; k < 7; k++) {
+  for (let k = 0; k < (PIECES ? 0 : 7); k++) {
     const d = 20 + k * 22, P = new V3(), yaw = track.frameAt(d, -(track.ww[track.idxAt(d)] + 4), P), g = new THREE.Group(); g.position.set(P.x, height(P.x, P.z), P.z); g.rotation.y = yaw + Math.PI / 2; WORLD.root.add(g);
     addMesh(new THREE.BoxGeometry(3, 3, 3), std({ color: umbCols[k % umbCols.length], roughness: 0.6 }), { cast: true, parent: g }).position.y = 1.5;
     const roof = addMesh(new THREE.ConeGeometry(2.6, 1.6, 4), white, { cast: true, parent: g }); roof.position.y = 3.8; roof.rotation.y = Math.PI / 4;
@@ -3320,7 +3426,7 @@ function buildBeach() {
   }
   // voiliers au large
   const boats = [];
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < (PIECES ? 0 : 6); k++) {
     const g = new THREE.Group(); WORLD.root.add(g); const hull = addMesh(new THREE.BoxGeometry(2.4, 1.2, 8), white, { cast: true, parent: g }); hull.position.y = 0.3;
     addMesh(new THREE.CylinderGeometry(0.1, 0.1, 10, 6), std({ color: 0x8a6a4a }), { parent: g }).position.y = 5.5;
     const sail = new THREE.BufferGeometry(); sail.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.2, -0.2, 0, 10, -0.2, 0, 1.2, -3.8], 3)); sail.computeVertexNormals();
@@ -4011,15 +4117,19 @@ const FLAME_GEO = new THREE.ConeGeometry(0.22, 1.4, 12, 1, true).rotateX(-Math.P
    ============================================================================= */
 const CLASS_STATS = { 1: { speed: 2, accel: 4, handling: 4, weight: 1, offroad: 3, traction: 2, mturbo: 4 }, 2: { speed: 3, accel: 3, handling: 3, weight: 3, offroad: 3, traction: 3, mturbo: 3 }, 3: { speed: 4, accel: 2, handling: 2, weight: 5, offroad: 3, traction: 4, mturbo: 2 } };
 const CLASS_NAME = { 1: 'Léger', 2: 'Moyen', 3: 'Lourd' };
-const CHARACTERS = [
-  { id: 'jordan', name: 'Jordan', color: '#e53935', cls: 2, desc: 'Robot de course en tôle rouge, yeux néon et antenne qui clignote. Polyvalent.' },
-  { id: 'marine', name: 'Marine', color: '#2f6bff', cls: 1, desc: 'Le robot bleu, la rivale : légère, vive et imprévisible.' },
-  { id: 'cybertype', name: 'Cybertype', color: '#8f9bad', cls: 3, desc: 'Robot de course en plomb et chrome, yeux néon violets. Lourd et très rapide.' },
+const CHARACTERS = [   // l'ordre compte : les numéros voyagent sur le réseau
+  { id: 'jordan', name: 'Jordan', color: '#e53935', cls: 2, desc: 'Tête brûlée en blouson rouge, lunettes sur le front. Polyvalent.' },
+  { id: 'marine', name: 'Marine', color: '#2f6bff', cls: 1, desc: 'La capitaine bleue : légère, vive, et elle n\'a jamais dit pardon.' },
+  { id: 'cybertype', name: 'Cybertype', color: '#8f9bad', cls: 3, desc: 'Cyborg chromé à crête violette. Lourd et très rapide.' },
   { id: 'leapfrog', name: 'Leapfrog', color: '#35c24c', cls: 1, desc: 'Grenouille farceuse au grand sourire. Accélère comme un ressort.' },
-  { id: 'nonnon', name: 'Non-non', color: '#f2f2f2', cls: 3, desc: 'Panda placide avec son bandeau rouge. Impossible à bousculer.' },
-  { id: 'runner', name: 'Runner', color: '#ff7a1a', cls: 2, desc: 'Renard malin, écharpe au vent et queue en panache.' },
-  { id: 'protontype', name: 'Protontype', color: '#25c6e0', cls: 1, desc: 'Prototype d\'androïde : un cœur de proton sous un casque de verre.' },
-  { id: 'draftpunk', name: 'Draft Punk', color: '#8e44ff', cls: 3, desc: 'Chevalier en armure violette, panache doré. Un vrai tank.' },
+  { id: 'nonnon', name: 'Non-non', color: '#f2f2f2', cls: 3, desc: 'Panda placide, bambou au bec. Impossible à bousculer.' },
+  { id: 'runner', name: 'Runner', color: '#ff7a1a', cls: 2, desc: 'Renard malin en veste de course, la queue en panache.' },
+  { id: 'protontype', name: 'Protontype', color: '#25c6e0', cls: 1, desc: 'Petit alien sous son globe de verre. Il apprend encore les priorités.' },
+  { id: 'draftpunk', name: 'Draft Punk', color: '#8e44ff', cls: 3, desc: 'Chevalier à cornes, plumet en feu. Un vrai tank.' },
+  { id: 'mamie', name: 'Mamie Turbo', color: '#f7a8c4', cls: 1, desc: 'Chignon, perles et pied au plancher. Le permis ? Quel permis ?' },
+  { id: 'rexo', name: 'Rexo', color: '#d6e032', cls: 3, desc: 'Petit dino, grandes dents. Il mord dans les virages.' },
+  { id: 'barbak', name: 'Barbak', color: '#0f9d94', cls: 2, desc: 'Pirate borgne : il ne voit pas la moitié des obstacles.' },
+  { id: 'nova', name: 'Nova', color: '#e5279b', cls: 2, desc: 'DJ à l\'afro rose, casque sur les oreilles. Conduit au rythme.' },
 ];
 const KARTS = [
   { id: 'comete', name: 'Comète', mod: { speed: 0, accel: 0, handling: 0, weight: 0, offroad: 0, traction: 0, mturbo: 0 }, desc: 'Le kart équilibré par excellence.' },
@@ -4159,7 +4269,7 @@ function matPiece(nom, color, paint = null) {
     : nom === 'equipe' ? new THREE.MeshPhysicalMaterial({ ...o, roughness: 0.3, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06 })
     : nom === 'chrome' ? new THREE.MeshStandardMaterial({ ...o, roughness: 0.16, metalness: 1, envMapIntensity: 1.25 })
     : nom === 'lisse' ? new THREE.MeshPhysicalMaterial({ ...o, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 })
-    : new THREE.MeshStandardMaterial({ ...o, roughness: nom === 'teinte' ? 0.78 : 0.7, metalness: 0 });
+    : new THREE.MeshStandardMaterial({ ...o, roughness: nom === 'teinte' ? 0.78 : nom === 'satin' ? 0.45 : 0.7, metalness: 0 });
   _pm.set(key, m); return m;
 }
 /** pièce « nom » tournée dans le sens du kart (+z = avant) ; ses parties mobiles sont dans userData.parts */
@@ -4174,7 +4284,8 @@ function buildDriver(ch) {
   if (PIECES && PIECES[ch.id]) {
     const g = piece(ch.id, ch.color), t = g.userData.parts.tete, h = new THREE.Group();
     root.add(g); t.position.set(0, 0, 0); h.rotation.y = -Math.PI / 2; h.add(t); head.add(h);
-    return { root, head };
+    const bras = [g.userData.parts.brasG, g.userData.parts.brasD].filter(Boolean);
+    return { root, head, bras };
   }
   const col = new THREE.Color(ch.color), dark = col.clone().multiplyScalar(0.55);
   const skin = CM(0xffd2ae, { roughness: 0.6 }), glove = CM(0xf8f8f8, { roughness: 0.5 }), black = CM(0x16161c, { roughness: 0.4 });
@@ -4430,7 +4541,7 @@ function buildRacer(ch, kt) {
   mergeStatic(d.head); mergeStatic(d.root, keep);
   for (const s of k.spinners) mergeStatic(s.g);
   mergeStatic(k.body, keep);
-  k.head = d.head; k.driver = d.root;
+  k.head = d.head; k.driver = d.root; k.bras = d.bras || [];
   return k;
 }
 
@@ -4471,7 +4582,7 @@ class Kart {
     this.remote = !!opts.remote;         // simulé ailleurs (autre joueur) : marionnette interpolée
     this.human = !!opts.human; this.ownerId = opts.ownerId ?? null; this.tag = opts.tag || null;
     const m = buildRacer(ch, kt);
-    Object.assign(this, { group: m.root, body: m.body, head: m.head, spinners: m.spinners, frontPivots: m.frontPivots, exhausts: m.exhausts, flames: m.flames, rearWheels: m.rearWheels, paint: m.paint });
+    Object.assign(this, { group: m.root, body: m.body, head: m.head, spinners: m.spinners, frontPivots: m.frontPivots, exhausts: m.exhausts, flames: m.flames, rearWheels: m.rearWheels, paint: m.paint, bras: m.bras });
     scene.add(this.group);
     this.statPips = comboStats(ch, kt); this.stats = physicsFromStats(this.statPips);
     this.pos = new V3(); this.vel = new V3(); this.vNormal = new V3(0, 1, 0); this.rpos = new V3(); this.prev = new V3();
@@ -4484,23 +4595,24 @@ class Kart {
     this.slot = slot;
     const { d, lat } = gridSlot(slot);
     this.yaw = track.frameAt(d, lat, this.pos); this.prevYaw = this.ryaw = this.yaw;
-    this.vel.set(0, 0, 0); this.vy = 0; this.grounded = true; this.speedF = 0; this.yawRate = 0;
+    this.vel.set(0, 0, 0); this.vy = 0; this.grounded = true; this.speedF = 0; this.yawRate = 0; this.toupie = 0;
     track.query(this.pos.x, this.pos.z, -1, this.q, this.pos.y); this.ti = this.q.index; Object.assign(this.q2, this.q);
     this.pos.y = this.q.height; this.groundH = this.q.height; this.prev.copy(this.pos); this.rpos.copy(this.pos);
     Object.assign(this, { drifting: false, driftHeld: false, driftDir: 0, driftCharge: 0, driftLevel: 0, driftT: 0, hopWindow: 0, hop: false, airT: 0, wiggleT: 0, lastAxisSign: 0,
       boostT: 0, stallT: 0, starT: 0, goldT: 0, rocketT: 0, shrinkT: 0, inkT: 0, hitT: 0, hitDur: 1, hitType: '', immuneT: 0, aiScale: 1, launched: false, launchT: 0, rampJump: false, trick: false, trickT: 0,
-      cannonU: -1, lap: 0, maxLap: 0, prevDist: this.q.dist, progress: this.q.dist - track.length, lapStart: 0, lapTimes: [], finished: false, finishTime: 0, rank: slot + 1,
+      out: 0, cannonU: -1, lap: 0, maxLap: 0, prevDist: this.q.dist, progress: this.q.dist - track.length, lapStart: 0, lapTimes: [], finished: false, finishTime: 0, rank: slot + 1,
       surface: 0, pushX: 0, pushZ: 0, gliding: false, rescueT: 0, draftT: 0, exAcc: 0, sparkAcc: 0, dustAcc: 0, wrongT: 0, firstThrottle: -1, item: null, count: 0, itemActive: false, roulT: 0, flowerT: 0, shotCd: 0, itemHeld: false, mtCol: 0, netState: 0 });
     this.fx = { lvl: 0, mt: 0, wall: 0, wallSide: 0, land: 0, hop: false, lap: false, dash: false, trick: false, trickLand: false, hit: '', star: false, box: false };
     this.vis = { lean: 0, drift: 0, squash: 0, steer: 0, wheel: 0, bob: rnd(0, 6), scale: 1 };
     for (const k of ['throttle', 'brake', 'steer', 'axis']) this.input[k] = 0; this.input.drift = this.input.back = this.input.wiggle = false;
     this.vNormal.set(this.q.nx, this.q.ny, this.q.nz); this.netBuf.length = 0; this.netLate = null; this.netDly = null;
     this.group.visible = true; if (this.paint) this.paint.emissiveIntensity = 0;
-    this.syncVisual(0.016, 1);
+    this.group.visible = true; this.syncVisual(0.016, 1);
   }
   get immune() { return this.starT > 0 || this.rocketT > 0 || this.cannonU >= 0; }
 
   step(dt) {
+    if (this.out) return;
     this.prev.copy(this.pos); this.prevYaw = this.yaw;
     const S = this.stats, inp = this.input, q = this.q;
     track.query(this.pos.x, this.pos.z, this.ti, q); this.ti = q.index;
@@ -4542,16 +4654,20 @@ class Kart {
       // le rayon du drift suit le stick en douceur (pas de coup de volant brutal d'un côté à l'autre)
       const tight = (steer * this.driftDir + 1) * 0.5; this.driftYR = damp(this.driftYR ?? CFG.DRIFT_MID, driftRate(tight), CFG.DRIFT_EASE, dt);
       this.driftVis = this.driftDir * lerp(0.75, 1.2, driftTight(this.driftYR)); yawRate = this.driftDir * this.driftYR * clamp(vF0 / 14, 0.5, 1) * (S.handling / 2.06); }
-    else { const sf = clamp(Math.abs(vF0) / 7, 0, 1) * (1 - 0.3 * clamp(Math.abs(vF0) / S.maxSpeed, 0, 1.3)); yawRate = steer * S.handling * sf * (vF0 < -0.5 ? -1 : 1); }
+    else { const sf = clamp(Math.abs(vF0) / 7, 0, 1) * (1 - 0.3 * clamp(Math.abs(vF0) / S.maxSpeed, 0, 1.3)); yawRate = steer * S.handling * sf * (vF0 < -0.5 ? -1 : 1);
+      if (inp.brake > 0 && vF0 > 8) yawRate *= 1 + CFG.FREIN_LACET; }   // freiner charge l'avant : le kart pivote mieux
     if (!this.grounded) yawRate *= this.hop ? 0.5 : this.gliding ? 0.85 : 0.3;
-    this.yawRate = yawRate; this.yaw -= yawRate * dt;
+    // inertie : un kart lourd répond un peu moins vite, et en l'air il garde sa rotation
+    yawRate = damp(this.yawRate, yawRate, (this.grounded || this.hop ? CFG.LACET[this.surface] : 3.2) * (1.22 - 0.22 * S.mass), dt);
+    this.yawRate = yawRate; this.toupie *= Math.exp(-4.5 * dt); this.yaw -= (yawRate + (ctrl ? this.toupie : 0)) * dt;
 
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
     let vF = this.vel.x * fx + this.vel.z * fz, vL = this.vel.x * rx + this.vel.z * rz;
     if (this.grounded) {
       const ice = this.surface === SURF.ICE;
       const slippery = this.surface !== SURF.ROAD && this.surface !== SURF.HARD;
-      const grip = (this.drifting ? (ice ? 2.2 : CFG.DRIFT_GRIP) : offroad ? CFG.OFFROAD_GRIP : [CFG.GRIP, CFG.GRIP, CFG.OFFROAD_GRIP, CFG.DIRT_GRIP, CFG.ICE_GRIP, CFG.SNOW_GRIP][this.surface]) * (slippery ? S.traction : 1);
+      const grip = (this.drifting ? (ice ? 2.2 : CFG.DRIFT_GRIP) : offroad ? CFG.OFFROAD_GRIP : [CFG.GRIP, CFG.GRIP, CFG.OFFROAD_GRIP, CFG.DIRT_GRIP, CFG.ICE_GRIP, CFG.SNOW_GRIP][this.surface]) * (slippery ? S.traction : 1)
+        * (this.drifting ? 1 : 1 - CFG.GLISSE * smooth(CFG.DERIVE[0], CFG.DERIVE[1], Math.abs(vL) / Math.max(8, Math.abs(vF))));   // trop de dérive : les pneus décrochent
       const before = Math.hypot(vF, vL), nvL = vL * Math.exp(-grip * dt), lost = Math.abs(vL - nvL); vL = nvL;
       // en drift, la trajectoire suit le cap (léger décalage) : la vitesse latérale perdue est presque entièrement rendue vers l'avant
       if (this.drifting) { if (vF > 0) vF = Math.sqrt(Math.max(0, before * before * (1 - 0.04 * dt) - vL * vL)); }
@@ -4616,7 +4732,13 @@ class Kart {
     if (this.gliding) { this.vy -= CFG.G * (this.vy > 0 ? 0.6 : 0.3) * dt; this.vy = Math.max(this.vy, -6.5); }
     else this.vy -= (this.rampJump ? CFG.G_RAMP : CFG.G) * (this.underwater ? 0.52 : 1) * dt;
     this.pos.y += this.vy * dt;
-    if (this.pos.y <= h) { if (!this.grounded) this.land(); this.pos.y = h; this.grounded = true; this.vy = clamp((h - this.groundH) / dt, -30, 30); }
+    if (this.pos.y <= h) { const choc = this.grounded ? 0 : clamp((h - this.groundH) / dt, -30, 30) - this.vy, saut = this.hop; if (!this.grounded) this.land(); this.pos.y = h; this.grounded = true; this.vy = clamp((h - this.groundH) / dt, -30, 30);
+      if (choc > 4) {
+        this.chocY = choc;
+        // se poser dans le sens de la pente rend de la vitesse, à plat les amortisseurs encaissent et le kart rebondit
+        const pente = (q2.nx * Math.sin(this.yaw) + q2.nz * Math.cos(this.yaw)) / q2.ny, g = clamp(choc * pente * 0.5, -3, 4); this.vel.x += Math.sin(this.yaw) * g; this.vel.z += Math.cos(this.yaw) * g;
+        if (choc > 10 && !saut) { this.vy += Math.min(3.4, choc * 0.2); this.grounded = false; }
+      } }
     else if (this.grounded && this.pos.y - h < 0.06) { this.pos.y = h; this.vy = clamp((h - this.groundH) / dt, -30, 30); }
     else { this.grounded = false; this.airT += dt; if (wasGrounded && !this.hop) { this.launched = true; this.launchT = 0; this.rampJump = q.ramp > 0 || q2.ramp > 0; if (this.rampJump && track.glideNear(q2.index)) { this.gliding = true; this.fx.glide = true; } } }
     if (this.launched) this.launchT += dt;
@@ -4653,6 +4775,11 @@ class Kart {
       track.query(this.pos.x, this.pos.z, this.ti, this.q2, this.pos.y); this.groundH = this.q2.height; this.boost(0.6);
     }
   }
+  /** contact avec un autre kart : poussé dans la direction (nx, nz), il pivote selon l'endroit touché (arrière droit : le nez part à droite) */
+  choque(nx, nz, force, poids) {
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), av = -(nx * fx + nz * fz), dr = -(nz * fx - nx * fz);
+    this.toupie = clamp(this.toupie - av * dr * force * 0.45 * clamp(poids, 0.6, 1.6), -1.5, 1.5);
+  }
   land() {
     if (this.airT > 0.12) { this.fx.land = Math.min(1, this.airT); this.vis.squash = Math.min(0.28, 0.06 + Math.max(0, -this.vy) * 0.012); }
     if (this.hop) { this.hop = false; this.hopWindow = 0.4; }
@@ -4666,7 +4793,7 @@ class Kart {
   }
   /** Touché : toupie / tonneau / brûlure / écrasé. Pour un kart distant, l'hôte transmet le coup à son propriétaire. */
   hit(type) {
-    if (this.immune || this.immuneT > 0) return false;
+    if (this.out || this.immune || this.immuneT > 0) return false;
     if (this.remote) { if (NET.isHost) NET.sendHit(this, type); return true; }
     if (this.finished && race.state === 'results') return false;
     this.hitType = type; this.hitDur = this.hitT = type === 'flip' ? 1.5 : type === 'fire' ? 0.9 : type === 'squash' ? 1.4 : 1.25; this.immuneT = this.hitT + 0.9;
@@ -4731,7 +4858,7 @@ class Kart {
   }
   /** Interpolation des états reçus : rendu ~110 ms dans le passé (plus si la connexion est irrégulière), sans saccade */
   netInterp(t) {
-    const b = this.netBuf; if (!b.length) return;
+    const b = this.netBuf; if (!b.length || this.out) return;
     while (b.length > 2 && b[1].t <= t) b.shift();
     let A = b[0], B = b[1] || b[0];
     let u = B.t > A.t ? clamp((t - A.t) / (B.t - A.t), 0, 1.6) : 1;
@@ -4746,6 +4873,7 @@ class Kart {
 
   /** Modèle 3D : position lissée, orientation sur la normale du sol, roulis, rebond, roues, toupie / tonneau / figures */
   syncVisual(dt, alpha = 1) {
+    if (this.out) return;
     this.rpos.lerpVectors(this.prev, this.pos, alpha); this.ryaw = this.prevYaw + wrapAngle(this.yaw - this.prevYaw) * alpha;
     const v = this.vis, n = this.grounded ? _v1.set(this.q2.nx, this.q2.ny, this.q2.nz) : _v1.copy(UP);
     this.vNormal.lerp(n, 1 - Math.exp(-12 * dt)).normalize();
@@ -4754,7 +4882,8 @@ class Kart {
     let extraYaw = 0, pitch = 0, roll = 0;
     if (this.hitT > 0) {
       const p = 1 - this.hitT / this.hitDur, e = 1 - Math.pow(1 - clamp(p, 0, 1), 2.2);
-      if (this.hitType === 'flip') { pitch = e * Math.PI * 2; extraYaw = e * Math.PI * 2; }   // tour complet : le kart finit bien dans son sens else if (this.hitType !== 'squash') extraYaw = e * Math.PI * (this.hitType === 'fire' ? 2 : 4);
+      if (this.hitType === 'flip') { pitch = e * Math.PI * 2; extraYaw = e * Math.PI * 2; }   // tour complet : le kart finit bien dans son sens
+      else if (this.hitType !== 'squash') extraYaw = e * Math.PI * (this.hitType === 'fire' ? 2 : 4);
     }
     if (this.trick) roll = smooth(0, 0.45, this.trickT) * Math.PI * 2 * (this.idx % 2 ? 1 : -1);
     if (this.cannonU >= 0) roll = (race.time * 5) % (Math.PI * 2);
@@ -4762,14 +4891,22 @@ class Kart {
     f.addScaledVector(nn, -f.dot(nn)).normalize(); this.left.crossVectors(nn, f);
     _m4.makeBasis(this.left, nn, f); this.group.quaternion.setFromRotationMatrix(_m4); this.group.position.copy(this.rpos);
     v.scale = damp(v.scale, this.shrinkT > 0 ? 0.55 : 1, 6, dt); this.group.scale.setScalar(v.scale);
-    v.lean = damp(v.lean, -v.steer * 0.07 * sr - v.drift * 0.1, 8, dt); v.squash = damp(v.squash, this.hitType === 'squash' && this.hitT > 0 ? 0.3 : 0, 9, dt); v.bob += dt * (16 + sr * 16);
+    // suspension : la caisse penche, plonge au freinage, se cabre à l'accélération et s'écrase à l'atterrissage (ressorts amortis)
+    { const h = Math.min(dt, 0.05), al = clamp((this.speedF - (v.sp ?? this.speedF)) / Math.max(dt, 1e-3), -45, 45), at = clamp(wrapAngle(this.ryaw - (v.ya ?? this.ryaw)) / Math.max(dt, 1e-3), -3, 3) * this.speedF, vy = this.grounded ? this.vy : 0, rude = this.grounded && this.surface >= SURF.OFF && this.surface !== SURF.ICE ? sr : 0;
+      v.sp = this.speedF; v.ya = this.ryaw; v.al = damp(v.al || 0, this.hitT > 0 ? 0 : al, 9, dt); v.at = damp(v.at || 0, this.hitT > 0 ? 0 : at, 10, dt);
+      if (this.chocY) { v.sv = (v.sv || 0) - Math.min(3.2, this.chocY * 0.2); v.tv = (v.tv || 0) + Math.min(1.4, this.chocY * 0.07); this.chocY = 0; }
+      const res = (x, u, but, k, c) => { u += ((but - x) * k - u * c) * h; return [x + u * h, u]; }, cah = rude * (this.surface === SURF.OFF ? 1 : 0.55);
+      [v.sus, v.sv] = res(v.sus || 0, v.sv || 0, Math.sin(v.bob * 1.9 + this.idx) * 0.05 * cah, 190, 13); [v.tan, v.tv] = res(v.tan || 0, v.tv || 0, clamp(-v.al * 0.0042, -0.13, 0.17) + Math.sin(v.bob * 1.3) * 0.035 * cah, 130, 12);
+      [v.rou, v.rv] = res(v.rou || 0, v.rv || 0, clamp(v.at * 0.0026, -0.15, 0.15) + Math.sin(v.bob * 0.9 + 1) * 0.04 * cah, 110, 11); v.sus = clamp(v.sus, -0.13, 0.12); v.vy = vy; }
+    v.lean = v.rou - v.drift * 0.06; v.squash = damp(v.squash, this.hitType === 'squash' && this.hitT > 0 ? 0.3 : 0, 9, dt); v.bob += dt * (16 + sr * 16);
     this.body.rotation.z = v.lean + roll;
-    this.body.rotation.x = pitch ? -pitch : damp(this.body.rotation.x, this.boostT > 0 ? -0.07 : this.input.throttle > 0 && this.speedF < 14 ? -0.035 : 0, 6, dt);
-    this.body.position.y = Math.sin(v.bob) * 0.016 * (0.3 + sr) - v.squash * 0.35 + (this.surface === SURF.DIRT && this.grounded ? Math.sin(v.bob * 1.7) * 0.03 * sr : 0);
+    this.body.rotation.x = pitch ? -pitch : v.tan - (this.boostT > 0 ? 0.04 : 0);
+    this.body.position.y = Math.sin(v.bob) * 0.012 * (0.3 + sr) - v.squash * 0.35 + v.sus;
     this.body.scale.set(1 + v.squash * 0.5, 1 - v.squash, 1 + v.squash * 0.5);
     v.wheel += this.speedF * dt; for (const s of this.spinners) s.g.rotation.x = v.wheel / s.r;
     for (const p of this.frontPivots) p.rotation.y = -v.steer * 0.42;
     this.head.rotation.y = damp(this.head.rotation.y, -v.steer * 0.35 - v.drift * 0.25, 8, dt); this.head.rotation.z = -v.lean * 1.2;
+    this.bras.forEach((b, k) => { const s = k ? -1 : 1; b.rotation.z = damp(b.rotation.z, this.trick || this.fete ? 2.1 : s * v.steer * 0.3, 12, dt); });
     if (this.paint) {
       if (this.starT > 0 || this.rocketT > 0) { this.paint.emissive.setHSL((race.time * 2.2) % 1, 1, 0.5); this.paint.emissiveIntensity = 1.4; }
       else if (this.goldT > 0) { this.paint.emissive.set(0xffb020); this.paint.emissiveIntensity = 0.5 + Math.sin(race.time * 12) * 0.2; }
@@ -5083,7 +5220,7 @@ function hostUse(k, r) {
       const e = newEnt('shell', k, pos.add(_v1.set(fx * 2.8 * dir, 0, fz * 2.8 * dir)), { life: 9, bounces: 0 }); e.vel.set(fx * s, 0, fz * s); break;
     }
     case 'red': {
-      const ahead = karts.filter((o) => o !== k && o.progress > k.progress).sort((a, b) => a.progress - b.progress)[0];
+      const ahead = karts.filter((o) => o !== k && !o.out && o.progress > k.progress).sort((a, b) => a.progress - b.progress)[0];
       const dir = back ? -1 : 1;
       const e = newEnt('red', k, pos.add(_v1.set(fx * 2.8 * dir, 0, fz * 2.8 * dir)), { life: 10, target: back ? null : ahead || null, lane: r.lane || 0, bounces: 0 });
       e.vel.set(fx * (dir > 0 ? Math.max(52, sp + 22) : -36), 0, fz * (dir > 0 ? Math.max(52, sp + 22) : -36)); break;
@@ -5350,7 +5487,7 @@ class AIDriver {
     this.itemT += dt;
     let ahead = null, aheadD = 1e9, behindD = 1e9;
     for (const o of karts) {
-      if (o === k) continue; const dp = o.progress - k.progress;
+      if (o === k || o.out) continue; const dp = o.progress - k.progress;
       if (dp > 0 && dp < aheadD) { const ang = Math.abs(wrapAngle(Math.atan2(o.pos.x - k.pos.x, o.pos.z - k.pos.z) - k.yaw)); if (ang < 0.3) { ahead = o; aheadD = dp; } }
       if (dp < 0 && -dp < behindD) behindD = -dp;
     }
@@ -5552,8 +5689,29 @@ const NET = {
   hostNow() { return nowMs() + (this.role === 'guest' ? this.offset : 0); },
   sendHit(k, type) { if (k.ownerId != null) this.sendTo(k.ownerId, { t: 'hit', type }); },
 };
-const LOBBY = { phase: 'map', map: 'gc', laps: 3, cpu: 7, level: 'normal', items: 'normal', cc: 100, picks: {}, n: 0, cup: null };
+const LOBBY = { phase: 'map', mode: 'coupe', coupe: 'turbo', map: 'gc', laps: 1, cpu: 7, level: 'normal', items: 'normal', cc: 100, picks: {}, n: 0, cup: null };
 const PREFS = (() => { try { return JSON.parse(localStorage.getItem('kart_prefs')) || {}; } catch (e) { return {}; } })();
+if (PREFS.v !== 2) { PREFS.v = 2; PREFS.laps = 1; }   // les anciens réglages étaient à 3 tours : bien trop long
+for (const k of ['mode', 'coupe', 'map', 'laps', 'cpu', 'level', 'items', 'cc']) if (PREFS[k] !== undefined) LOBBY[k] = PREFS[k];
+/** Les coupes (circuits dans l'ordre) ; jouées en points (mode « coupe ») ou en élimination (mode « elim ») */
+const COUPES = [
+  { id: 'turbo', name: 'Coupe Turbo', maps: ['gc', 'beach', 'jungle'], color: '#ffb31a', desc: 'Soleil, sable et lianes. Parfaite pour commencer.' },
+  { id: 'tempete', name: 'Coupe Tempête', maps: ['whisky', 'castle', 'abyss'], color: '#3fa8ff', desc: 'La neige, la lave et le fond de l\'eau.' },
+  { id: 'neon', name: 'Coupe Néon', maps: ['abyss', 'castle', 'rainbow'], color: '#ff4fd8', desc: 'Trois circuits de nuit, et l\'arc-en-ciel pour finir.' },
+  { id: 'cyber', name: 'Grande Coupe Cyber', maps: ['gc', 'whisky', 'beach', 'castle', 'jungle', 'abyss', 'rainbow'], color: '#a06bff', desc: 'Les sept circuits d\'affilée, pour les vrais.' },
+];
+const MODES = [
+  { id: 'coupe', name: 'Tournoi', desc: 'Plusieurs circuits, des points à chaque arrivée et un podium à la fin.' },
+  { id: 'elim', name: 'Élimination', desc: 'Le dernier saute toutes les quelques secondes. Reste devant, ou dis adieu à la piste.' },
+  { id: 'libre', name: 'Course libre', desc: 'Une seule course, sur le circuit de ton choix.' },
+];
+const coupeDe = (id) => COUPES.find((c) => c.id === id) || COUPES[0];
+if (!MODES.some((m) => m.id === LOBBY.mode)) LOBBY.mode = 'coupe';
+const TOUR_S = { gc: 91, whisky: 117, castle: 88, rainbow: 133, beach: 97, jungle: 105, abyss: 86 };   // un tour en 100cc (secondes)
+function dureeMin(maps) { return Math.max(1, Math.round(maps.reduce((t, m) => t + 20 + (LOBBY.mode === 'elim' ? 90 : (TOUR_S[m] || 100) * LOBBY.laps / (CFG.CC[LOBBY.cc] || 1)), 0) / 60)); }
+/** médailles gagnées sur ce navigateur : { 'coupe:turbo': 1 } (1 or, 2 argent, 3 bronze) */
+const MEDAILLES = (() => { try { return JSON.parse(localStorage.getItem('kart_medailles')) || {}; } catch (e) { return {}; } })();
+function gagnerMedaille(cup, rang) { if (rang > 3 || !cup.id) return; const k = cup.mode + ':' + cup.id; if (!MEDAILLES[k] || rang < MEDAILLES[k]) { MEDAILLES[k] = rang; try { localStorage.setItem('kart_medailles', JSON.stringify(MEDAILLES)); } catch (e) { console.warn('Médaille non enregistrée', e); } } }
 const savePrefs = () => { try { localStorage.setItem('kart_prefs', JSON.stringify(PREFS)); } catch (e) {} };
 for (const k of ['map', 'laps', 'cpu', 'level', 'items', 'cc']) if (PREFS[k] !== undefined) LOBBY[k] = PREFS[k];
 let RACE = null;     // { map, laps, seed, racers: [{ ch, kt, owner, name }], goAt }
@@ -5567,7 +5725,7 @@ function takenBy(chIdx) { for (const [id, p] of Object.entries(LOBBY.picks)) if 
 /* --- hôte : salon --- */
 function hostSetLobby(patch) {
   Object.assign(LOBBY, patch); LOBBY.n++;
-  for (const k of ['map', 'laps', 'cpu', 'level', 'items', 'cc']) PREFS[k] = LOBBY[k]; savePrefs();
+  for (const k of ['mode', 'coupe', 'map', 'laps', 'cpu', 'level', 'items', 'cc']) PREFS[k] = LOBBY[k]; savePrefs();
   NET.broadcast({ t: 'lobby', s: LOBBY }); UI.refresh();
 }
 function setMyPick(ch, kt, ready) {
@@ -5576,20 +5734,22 @@ function setMyPick(ch, kt, ready) {
   else { LOBBY.picks[NET.myId] = p; NET.toHost({ t: 'pick', ...p }); UI.refresh(); }
 }
 function freeCharFor(id) { const used = new Set(Object.entries(LOBBY.picks).filter(([k]) => Number(k) !== id).map(([, p]) => p.ch)); for (let i = 0; i < CHARACTERS.length; i++) if (!used.has(i)) return i; return 0; }
-/** Grand Prix : les circuits s'enchaînent dans l'ordre de la coupe, les points s'additionnent.
-    cup = { n: numéro de course, total, base: points avant cette course, last: points de cette course, cpus: IA de la coupe } */
+/** Tournoi : les circuits s'enchaînent dans l'ordre de la coupe, les points s'additionnent.
+    cup = { id, mode, maps, n: numéro de course, total, base: points avant cette course, last: points de cette course, cpus: IA de la coupe } */
 const racerKey = (owner, ch) => (owner != null ? 'h' + owner : 'c' + ch);
 const kartKey = (k) => racerKey(k.ownerId, CHARACTERS.indexOf(k.ch));
 const cupTotal = (key) => (LOBBY.cup ? (LOBBY.cup.base[key] || 0) + (LOBBY.cup.last[key] || 0) : 0);
-function nextMapId(id) { const i = MAPS.findIndex((m) => m.id === id); return MAPS[(i + 1) % MAPS.length].id; }
 /** mode : 'new' (nouveau Grand Prix depuis le menu), 'next' (course suivante), 'again' (rejouer la même) */
 function hostStartRace(mode = 'new') {
-  if (mode === 'new' || !LOBBY.cup) LOBBY.cup = { n: 1, total: MAPS.length, base: {}, last: {}, cpus: null };
+  if (mode === 'new' || !LOBBY.cup) {
+    const libre = LOBBY.mode === 'libre', c = coupeDe(LOBBY.coupe), maps = libre ? [LOBBY.map] : c.maps.slice();
+    LOBBY.cup = { id: libre ? '' : c.id, name: libre ? 'Course libre' : c.name, mode: LOBBY.mode, maps, n: 1, total: maps.length, base: {}, last: {}, cpus: null };
+  }
   else if (mode === 'next') {
     const c = LOBBY.cup; for (const [k, v] of Object.entries(c.last)) c.base[k] = (c.base[k] || 0) + v;
-    c.last = {}; c.n++; LOBBY.map = nextMapId(LOBBY.map);
+    c.last = {}; c.n = Math.min(c.n + 1, c.total);
   } else LOBBY.cup.last = {};
-  const cup = LOBBY.cup, hs = humans(), racers = [];
+  const cup = LOBBY.cup, hs = humans(), racers = [], elim = cup.mode === 'elim', rang = (r) => cup.base[racerKey(r.owner, r.ch)] || 0;
   for (const h of hs) { const p = LOBBY.picks[h.id] || { ch: freeCharFor(h.id), kt: 0 }; LOBBY.picks[h.id] = p; racers.push({ ch: p.ch, kt: p.kt, owner: h.id, name: h.name, color: h.color }); }
   const used = new Set(racers.map((r) => r.ch)), nCpu = clamp(Math.min(LOBBY.cpu, 8 - racers.length), 0, 7);
   // les mêmes IA pendant toute la coupe (si les pilotes humains n'ont pas changé)
@@ -5599,11 +5759,11 @@ function hostStartRace(mode = 'new') {
     cpus = []; for (let k = 0; k < nCpu && free.length; k++) cpus.push({ ch: free.pop(), kt: (Math.random() * KARTS.length) | 0 });
     cup.cpus = cpus;
   }
-  for (const c of cpus) racers.push({ ch: c.ch, kt: c.kt, owner: null, name: null });
+  cpus.forEach((c, i) => racers.push({ ch: c.ch, kt: c.kt, owner: null, name: null, rival: i === 0 && cup.total > 1 }));
   // grille : au départ d'une coupe, au hasard ; ensuite, dans l'ordre du classement général (le leader en pole)
   let order = racers.map((r, i) => i).sort(() => Math.random() - 0.5);
-  if (cup.n > 1) order.sort((a, b) => (cup.base[racerKey(racers[b].owner, racers[b].ch)] || 0) - (cup.base[racerKey(racers[a].owner, racers[a].ch)] || 0));
-  RACE = { map: LOBBY.map, laps: LOBBY.laps, seed: (Math.random() * 1e9) | 0, items: LOBBY.items, level: LOBBY.level, cc: LOBBY.cc || 100, racers: order.map((i) => racers[i]) };
+  if (cup.n > 1) order.sort((a, b) => rang(racers[b]) - rang(racers[a]));
+  RACE = { map: cup.maps[cup.n - 1], laps: elim ? 99 : LOBBY.laps, elim, outs: [], seed: (Math.random() * 1e9) | 0, items: LOBBY.items, level: LOBBY.level, cc: LOBBY.cc || 100, racers: order.map((i) => racers[i]) };
   loadedSet.clear(); LOBBY.phase = 'loading'; LOBBY.n++;
   NET.broadcast({ t: 'lobby', s: LOBBY }); NET.broadcast({ t: 'start', r: RACE });
   beginLoading(RACE);
@@ -5658,7 +5818,7 @@ function onNetMsg(from, m) {
     case 'lobby': {
       const mine = LOBBY.picks[NET.myId];
       Object.assign(LOBBY, m.s); if (mine && !m.s.picks[NET.myId]) LOBBY.picks[NET.myId] = mine;
-      if (['map', 'char'].includes(LOBBY.phase) && ['race', 'results', 'loading'].includes(UI.screen)) { endRaceLocal(); }
+      if (['map', 'char'].includes(LOBBY.phase) && ['race', 'results', 'podium', 'loading'].includes(UI.screen)) { endRaceLocal(); }
       UI.refresh(); break;
     }
     case 'start': if (!RACE || RACE.seed !== m.r.seed) { RACE = m.r; beginLoading(RACE); } break;
@@ -5668,6 +5828,7 @@ function onNetMsg(from, m) {
     case 'got': if (player) { player.pendingItem = m.it ?? null; } break;
     case 'fx': applyGlobalFx(m.k, m.by); break;
     case 'ev': runFx(m.k, new V3(m.p[0], m.p[1], m.p[2]), m.x); break;
+    case 'out': if (RACE && karts[m.i] && !karts[m.i].out) sortir(karts[m.i]); break;
     case 'end': if (RACE) { RACE.final = m.order; showResultsScreen(); } break;
   }
 }
@@ -5712,7 +5873,7 @@ function bootNet(onReady) {
       const wasRole = NET.role; NET.hostId = H.info.hostId;
       if (H.embedded && H.info.role === 'host' && wasRole === 'guest') {   // l'hôte est parti : je reprends le salon
         NET.role = 'host'; toast('Tu es maintenant l\'hôte'); if (['race', 'loading', 'finished'].includes(UI.screen) || race.state === 'race') endRaceLocal();
-        LOBBY.phase = 'map'; hostSetLobby({});
+        LOBBY.phase = 'map'; hostSetLobby({}); if (UI.screen !== 'maps') UI.show('maps');
       }
       NET.online = NET.role === 'guest' || (NET.role === 'host' && (H.players || []).length > 1);
       if (NET.role === 'host') {
@@ -5732,6 +5893,7 @@ function bootNet(onReady) {
 }
 function convertToAI(k) {
   k.remote = false; k.human = false; k.ownerId = null; k.name += ' (IA)';
+  if (k.out) return;
   if (k.netBuf.length) { const s = k.netBuf[k.netBuf.length - 1].s; k.pos.set(s[0], s[1], s[2]); k.yaw = s[3]; }
   track.query(k.pos.x, k.pos.z, -1, k.q2, k.pos.y); k.ti = k.q2.index; k.prev.copy(k.pos); k.prevYaw = k.yaw;
   ais.push(new AIDriver(k, AI_LEVELS[RACE?.level || 'normal'][1], 50 + k.idx));
@@ -5751,7 +5913,7 @@ const fmtTime = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = M
 function showMsg(text, cls = '') { const m = hud.msg; m.className = 'ol'; void m.offsetWidth; m.textContent = text; m.className = 'ol show ' + cls; }
 function showPop(text, cls) { const p = hud.pop; p.className = 'ol'; void p.offsetWidth; p.textContent = text; p.className = 'ol show ' + cls; }
 let toastT = 0;
-function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; }, ms); }
+function toast(msg, ms = 2600, alerte = false) { const t = $('toast'); t.textContent = msg; t.classList.toggle('haut', UI.screen !== 'race'); t.classList.toggle('alerte', alerte); t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; }, ms); }
 function flashScreen(color, a = 0.4) { const f = $('flash'); f.style.transition = 'none'; f.style.background = color; f.style.opacity = a; void f.offsetWidth; f.style.transition = 'opacity .7s'; f.style.opacity = 0; }
 // --- encre (poulpe) : taches qui s'estompent
 const inkC = $('ink');
@@ -5772,7 +5934,7 @@ let rkRows = [];
 function buildRanking() {
   hud.ranking.innerHTML = '';
   rkRows = karts.map((k) => { const d = document.createElement('div'); d.className = 'rk ol' + (k.isPlayer ? ' me' : '');
-    d.innerHTML = `<span class="n">1</span><img src="${PORTRAITS[k.ch.id]}" alt=""><span class="nm">${esc(k.name)}</span>`; if (k.human && !k.isPlayer) d.style.borderColor = '#ffd53d'; hud.ranking.appendChild(d); return d; });
+    d.innerHTML = `<span class="n">1</span><img src="${PORTRAITS[k.ch.id]}" alt=""><span class="nm">${esc(k.name)}</span>${k.rival ? '<em>rival</em>' : ''}`; if (k.human && !k.isPlayer) d.style.borderColor = '#ffd53d'; hud.ranking.appendChild(d); return d; });
 }
 // --- mini-carte
 const mm = $('minimap'), mctx = mm.getContext('2d'), mmBase = mkCanvas(mm.width, mm.height), MM = { s: 1, ox: 0, oz: 0 };
@@ -5826,7 +5988,14 @@ function updateHUD(dt) {
   hud.mtfill.style.width = ((k.drifting ? clamp(k.driftCharge / CFG.MT3, 0, 1) : 0) * 100).toFixed(1) + '%';
   hud.mtbar.className = 'bar' + (k.driftLevel ? ' l' + k.driftLevel : '');
   $('mtlabel').textContent = k.wiggling ? 'MINI-TURBO ×2' : 'MINI-TURBO';
-  hud.lapn.textContent = clamp(k.lap, 1, race.laps); hud.lapt.textContent = race.laps;
+  const elim = RACE && RACE.elim, seul = !elim && race.laps === 1;
+  $('lapl').textContent = elim ? 'EN PISTE' : seul ? 'PARCOURS' : 'TOUR';
+  hud.lapn.textContent = elim ? enPiste().length : seul ? Math.round(clamp(k.finished ? 1 : k.progress / track.length, 0, 1) * 100) : clamp(k.lap, 1, race.laps);
+  hud.lapt.textContent = elim ? '/' + karts.length : seul ? ' %' : '/' + race.laps;
+  const reste = elim && !k.out && ['race', 'finished'].includes(race.state) && enPiste().length > 1 ? Math.max(0, prochaineSortie() - race.time) : -1;
+  $('elim').classList.toggle('hidden', reste < 0);
+  if (reste >= 0) { const n = Math.ceil(reste), dang = k.rank === enPiste().length; $('elim').classList.toggle('danger', dang); if ($('elimt').textContent !== String(n)) { $('elimt').textContent = n; if (dang && n <= 5) sfx.tone(880, 0.07, 'square', 0.12); } }
+  $('help').style.opacity = race.time < 7 ? 0.9 : 0;
   hud.time.textContent = fmtTime(k.finished ? k.finishTime : ['race', 'finished', 'results'].includes(race.state) ? race.time : 0);
   if (k.roulT > 0) { hud.slot.classList.add('rolling'); roulTick -= dt; if (roulTick <= 0) { const prog = 1 - clamp(k.roulT / 1.1, 0, 1); roulTick = 0.05 + prog * prog * 0.16; setIcon(ITEM_KEYS[(Math.random() * ITEM_KEYS.length) | 0]); sfx.tick(prog); } }
   else { hud.slot.classList.remove('rolling'); setIcon(k.item || 'empty'); }
@@ -5839,8 +6008,8 @@ function updateHUD(dt) {
   hudTick -= dt;
   if (hudTick <= 0) {
     hudTick = 0.1; const best = k.lapTimes.length ? Math.min(...k.lapTimes) : -1;
-    hud.laps.innerHTML = k.lapTimes.map((t, i) => `<div class="${t === best ? 'best' : ''}">T${i + 1}  ${fmtTime(t)}</div>`).join('') + (!k.finished && race.state === 'race' ? `<div>T${Math.max(1, k.lap)}  ${fmtTime(race.time - k.lapStart)}</div>` : '');
-    ranked.forEach((kk, i) => { const row = rkRows[kk.idx]; if (!row) return; row.style.top = i * 32 + 'px'; row.firstElementChild.textContent = i + 1; row.classList.toggle('done', kk.finished); });
+    hud.laps.innerHTML = race.laps === 1 || elim ? '' : k.lapTimes.map((t, i) => `<div class="${t === best ? 'best' : ''}">T${i + 1}  ${fmtTime(t)}</div>`).join('') + (!k.finished && race.state === 'race' ? `<div>T${Math.max(1, k.lap)}  ${fmtTime(race.time - k.lapStart)}</div>` : '');
+    ranked.forEach((kk, i) => { const row = rkRows[kk.idx]; if (!row) return; row.style.top = i * 31 + 'px'; row.firstElementChild.textContent = i + 1; row.classList.toggle('done', kk.finished && !kk.out); row.classList.toggle('sorti', !!kk.out); row.classList.toggle('danger', !!elim && !kk.out && i > 0 && i === enPiste().length - 1); });
   }
   const r = k.rank;
   if (r !== lastRank) { hud.posn.textContent = r; hud.poss.textContent = ordinal(r); hud.pos.className = 'ol p' + r; void hud.pos.offsetWidth; hud.pos.classList.add('bump'); lastRank = r; }
@@ -5869,7 +6038,7 @@ function clearNameTags() { for (const s of nameTags.values()) scene.remove(s); n
     (chargement, fichier introuvable, son à débloquer…) ; le détail s'affiche dans le panneau */
 function updateSetBtn() {
   const b = $('setbtn'); if (!b) return;
-  b.classList.toggle('hidden', !['title', 'maps', 'chars', 'results', 'escmenu'].includes(UI.screen) && !(race && race.paused));
+  b.classList.toggle('hidden', !['title', 'maps', 'chars', 'results', 'podium', 'escmenu'].includes(UI.screen) && !(race && race.paused));
   b.classList.toggle('warn', !!music.label());
 }
 setInterval(updateSetBtn, 1000);
@@ -5877,9 +6046,10 @@ const UI = {
   screen: 'none',
   show(name) {
     UI.screen = name; if (name !== 'results' && SPEC.on) specStop();
-    for (const id of ['title', 'maps', 'chars', 'loadscr', 'results', 'escmenu']) $(id).classList.toggle('hidden', id !== ({ loading: 'loadscr' }[name] || name));
+    for (const id of ['title', 'maps', 'chars', 'loadscr', 'results', 'podium', 'escmenu']) $(id).classList.toggle('hidden', id !== ({ loading: 'loadscr' }[name] || name));
     $('hud').classList.toggle('hidden', !['race'].includes(name));
     if (name === 'maps' || name === 'chars' || name === 'title') music.play('menu');
+    if (name === 'chars' && NET.role === 'guest' && !LOBBY.picks[NET.myId]) setMyPick(takenBy(PREFS.ch ?? 0) ? freeCharFor(NET.myId) : PREFS.ch ?? 0, PREFS.kt ?? 0, false);   // place réservée d'emblée : « Prêt » marche du premier coup
     updateSetBtn(); UI.refresh();
   },
   refresh() {
@@ -5889,7 +6059,7 @@ const UI = {
     else if (UI.screen === 'results') fillResults();
     // l'invité suit la phase de l'hôte
     if (NET.role === 'guest') {
-      if (LOBBY.phase === 'map' && UI.screen !== 'maps' && ['chars', 'results', 'none', 'title'].includes(UI.screen)) UI.show('maps');
+      if (LOBBY.phase === 'map' && UI.screen !== 'maps' && ['chars', 'results', 'podium', 'race', 'loading', 'none', 'title'].includes(UI.screen)) UI.show('maps');
       else if (LOBBY.phase === 'char' && UI.screen === 'maps') UI.show('chars');
     }
   },
@@ -5914,15 +6084,19 @@ function mapThumb(def) {
   def.lengthM = Math.round(curve.getLength());
   return (MAP_THUMBS[def.id] = c);
 }
+const MEDAILLE = ['', 'or', 'argent', 'bronze'];
 function renderMaps() {
-  const host = NET.isHost, box = $('mapcards');
+  const host = NET.isHost, box = $('mapcards'), libre = LOBBY.mode === 'libre';
   $('mapwait').classList.toggle('hidden', host);
-  if (box.children.length !== MAPS.length) {
-    box.innerHTML = '';
-    MAPS.forEach((def) => {
+  $('modes').innerHTML = MODES.map((m) => `<button role="tab" data-m="${m.id}" aria-selected="${m.id === LOBBY.mode}" class="${m.id === LOBBY.mode ? 'sel' : ''}" ${host ? '' : 'disabled'}>${m.name}</button>`).join('');
+  for (const b of $('modes').children) b.onclick = () => { if (NET.isHost) { hostSetLobby({ mode: b.dataset.m }); sfx.tone(620, 0.06, 'square', 0.1); } };
+  $('modedesc').textContent = (MODES.find((m) => m.id === LOBBY.mode) || MODES[0]).desc;
+  if (box.dataset.g !== (libre ? 'c' : 't')) {
+    box.dataset.g = libre ? 'c' : 't'; box.className = libre ? 'circuits' : 'coupes'; box.innerHTML = '';
+    if (libre) MAPS.forEach((def) => {
       const b = document.createElement('button'); b.className = 'mapcard'; b.dataset.id = def.id;
       // capture du circuit (kart/img/<id>.jpg) ; à défaut, le tracé dessiné
-      const c = mapThumb(def), img = new Image(); img.alt = def.name; img.src = `img/${def.id}.jpg`;
+      const c = mapThumb(def), img = new Image(); img.alt = def.name; img.src = `img/${def.id}.jpg?v=2`;
       img.onerror = () => { const cc = mkCanvas(480, 300); cc.getContext('2d').drawImage(c, 0, 0); img.replaceWith(cc); };
       b.appendChild(img);
       const tx = document.createElement('div'); tx.className = 'tx';
@@ -5931,11 +6105,22 @@ function renderMaps() {
       b.ondblclick = () => { if (NET.isHost) $('mapok').click(); };
       box.appendChild(b);
     });
+    else COUPES.forEach((c) => {
+      const b = document.createElement('button'); b.className = 'mapcard coupe'; b.dataset.id = c.id; b.style.setProperty('--c', c.color);
+      b.innerHTML = `<div class="vues">${c.maps.map((m) => `<i style="background-image:url(img/${m}.jpg?v=2)"></i>`).join('')}</div><span class="med"></span><div class="tx"><b>${esc(c.name)}</b><p>${esc(c.desc)}</p><ol>${c.maps.map((m) => `<li>${esc(MAPS.find((d) => d.id === m).name)}</li>`).join('')}</ol><div class="meta"><span>${c.maps.length} circuits</span><span class="dur"></span></div></div>`;
+      b.onclick = () => { if (NET.isHost) { hostSetLobby({ coupe: c.id }); sfx.tone(700, 0.06, 'square', 0.1); } }; b.ondblclick = () => { if (NET.isHost) $('mapok').click(); };
+      box.appendChild(b);
+    });
   }
-  for (const b of box.children) { b.classList.toggle('sel', b.dataset.id === LOBBY.map); b.disabled = !host; }
+  for (const b of box.children) {
+    b.classList.toggle('sel', b.dataset.id === (libre ? LOBBY.map : LOBBY.coupe)); b.disabled = !host;
+    if (!libre) { const md = MEDAILLES[LOBBY.mode + ':' + b.dataset.id] || 0, e = b.querySelector('.med'); e.className = 'med ' + MEDAILLE[md]; e.title = md ? 'Médaille : ' + MEDAILLE[md] : 'Pas encore de médaille'; b.querySelector('.dur').textContent = `≈ ${dureeMin(coupeDe(b.dataset.id).maps)} min`; }
+  }
+  const cp = LOBBY.cup, aFinir = host && cp && cp.total > 1 && !(cp.n >= cp.total && Object.keys(cp.last).length);
+  $('mapreprise').classList.toggle('hidden', !aFinir); if (aFinir) $('mapreprise').textContent = `Reprendre : ${cp.name}, course ${Math.min(cp.total, cp.n + (Object.keys(cp.last).length ? 1 : 0))}/${cp.total}`;
   const nH = humans().length, maxCpu = 8 - nH;
   const opts = [
-    ['laps', 'Tours', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]],
+    ...(LOBBY.mode === 'elim' ? [] : [['laps', 'Tours par course', [[1, '1'], [2, '2'], [3, '3']]]]),
     ['cpu', 'Pilotes IA', [0, 1, 2, 3, 4, 5, 6, 7].filter((n) => n <= maxCpu).map((n) => [n, String(n)])],
     ['level', 'Niveau IA', [['easy', 'Facile'], ['normal', 'Normal'], ['hard', 'Difficile']]],
     ['items', 'Objets', [['normal', 'Normaux'], ['frequent', 'Fréquents'], ['none', 'Aucun']]],
@@ -5949,14 +6134,15 @@ function renderMaps() {
 }
 $('mapok').onclick = () => { if (!NET.isHost) return; sfx.tone(880, 0.12, 'square', 0.15); if (!LOBBY.picks[NET.myId]) LOBBY.picks[NET.myId] = { ch: PREFS.ch ?? 0, kt: PREFS.kt ?? 0, ready: false }; hostSetLobby({ phase: 'char' }); UI.show('chars'); };
 $('mapquit').onclick = () => quitGame();
+$('mapreprise').onclick = () => { if (NET.isHost && LOBBY.cup) hostStartRace(Object.keys(LOBBY.cup.last).length ? 'next' : 'again'); };
 function quitGame() { if (H.embedded) H.exit(); else { endRaceLocal(); UI.show('title'); } }
 
 const sel = { ch: 0, kt: 0, row: 'ch' };
 function renderChars() {
   const mine = myPick(); sel.ch = mine.ch; sel.kt = mine.kt;
   const grid = $('grid'), kgrid = $('kgrid'), host = NET.isHost, online = NET.online || NET.role === 'host' && humans().length > 1;
-  const def = MAPS.find((m) => m.id === LOBBY.map) || MAPS[0];
-  $('charmap').textContent = `${def.name} · ${LOBBY.cc || 100}cc · ${LOBBY.laps} tour${LOBBY.laps > 1 ? 's' : ''} · ${LOBBY.cpu} IA · objets ${({ normal: 'normaux', frequent: 'fréquents', none: 'désactivés' })[LOBBY.items]}`;
+  const def = LOBBY.mode === 'libre' ? MAPS.find((m) => m.id === LOBBY.map) || MAPS[0] : coupeDe(LOBBY.coupe);
+  $('charmap').textContent = `${def.name} · ${LOBBY.mode === 'elim' ? 'élimination · ' : ''}${LOBBY.cc || 100}cc${LOBBY.mode === 'elim' ? '' : ` · ${LOBBY.laps} tour${LOBBY.laps > 1 ? 's' : ''}`} · ${LOBBY.cpu} IA · objets ${({ normal: 'normaux', frequent: 'fréquents', none: 'désactivés' })[LOBBY.items]}`;
   if (grid.children.length !== CHARACTERS.length) {
     grid.innerHTML = ''; kgrid.innerHTML = '';
     CHARACTERS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'card'; b.style.background = `linear-gradient(180deg, ${c.color}55, rgba(14,18,40,.9))`;
@@ -5979,7 +6165,7 @@ function renderChars() {
   $('plist').innerHTML = online ? hs.map((h) => { const p = LOBBY.picks[h.id], c = p ? CHARACTERS[p.ch] : null, ok = h.id === NET.hostId || (p && p.ready);
     return `<div class="pl ${ok ? 'ok' : ''}">${c ? `<img src="${PORTRAITS[c.id]}" alt="">` : '<img alt="">'}<span>${esc(h.name)}${h.id === NET.myId ? ' (toi)' : ''}</span><span class="st">${h.id === NET.hostId ? 'hôte' : ok ? 'prêt ✓' : 'choisit…'}</span></div>`; }).join('') : '';
   const allReady = hs.every((h) => h.id === NET.myId || h.id === NET.hostId || LOBBY.picks[h.id]?.ready);
-  if (host) { $('charok').textContent = online ? (allReady ? 'Lancer la course 🏁' : 'En attente des joueurs…') : 'Course ! 🏁'; $('charok').disabled = online && !allReady; $('charback').textContent = 'Retour'; }
+  if (host) { $('charok').textContent = online ? (allReady ? 'C\'est parti !' : 'En attente des joueurs…') : 'C\'est parti !'; $('charok').disabled = online && !allReady; $('charback').textContent = 'Retour'; }
   else { $('charok').textContent = mine.ready ? 'Pas prêt' : 'Prêt ✓'; $('charok').disabled = false; $('charback').textContent = 'Quitter'; }
 }
 $('assist').onclick = () => { PREFS.assist = !PREFS.assist; savePrefs(); renderChars(); };
@@ -5996,13 +6182,16 @@ $('charok').onclick = () => {
 $('charback').onclick = () => { if (NET.isHost) { hostSetLobby({ phase: 'map' }); UI.show('maps'); } else quitGame(); };
 function moveSel(dx, dy) {
   if (sel.row === 'kt') { setMyPick(sel.ch, clamp(sel.kt + dx, 0, KARTS.length - 1), false); return; }
-  let v = clamp(sel.ch + dx + dy * 4, 0, CHARACTERS.length - 1), tries = 0;
-  while (takenBy(v) && tries++ < 8) v = clamp(v + (dx || dy || 1), 0, CHARACTERS.length - 1);
+  let v = clamp(sel.ch + dx + dy * 6, 0, CHARACTERS.length - 1), tries = 0;
+  while (takenBy(v) && tries++ < 12) v = clamp(v + (dx || dy || 1), 0, CHARACTERS.length - 1);
   if (!takenBy(v)) setMyPick(v, sel.kt, false);
 }
 function renderLoading() {
   const def = MAPS.find((m) => m.id === (RACE ? RACE.map : LOBBY.map)) || MAPS[0];
-  $('loadtitle').textContent = `${def.name} : chargement…`;
+  const cup = LOBBY.cup, riv = RACE && RACE.racers.find((r) => r.rival);
+  $('loadscr').style.backgroundImage = `linear-gradient(0deg, rgba(8,10,26,.92), rgba(8,10,26,.25) 55%, rgba(8,10,26,.55)), url(img/${def.id}.jpg?v=2)`;
+  $('loadsur').textContent = cup && cup.total > 1 ? `${cup.name} · course ${cup.n}/${cup.total}` : 'Course libre'; $('loadtitle').textContent = def.name;
+  $('loadnote').textContent = RACE && RACE.elim ? 'Élimination : le dernier saute à chaque compte à rebours.' : riv ? `Ton rival sur cette coupe : ${CHARACTERS[riv.ch].name}. Finis devant.` : def.desc;
   $('loadlist').innerHTML = NET.online || NET.role === 'host' && humans().length > 1 ? humans().map((h) => { const ok = NET.isHost ? loadedSet.has(h.id) : h.id === NET.myId && loadedSet.has(NET.myId);
     return `<div class="pl ${ok ? 'ok' : ''}"><span>${esc(h.name)}</span><span class="st">${ok ? 'prêt ✓' : NET.isHost ? 'charge…' : ''}</span></div>`; }).join('') : '';
 }
@@ -6012,7 +6201,7 @@ const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 const RES = { seed: null, phase: 'race', doneAt: 0, animT: 0, rows: new Map(), tick: 0 };
 const ROW_H = 40;
 function resetResults() {
-  RES.seed = RACE ? RACE.seed : null; RES.phase = 'race'; RES.doneAt = 0; RES.animT = 0; RES.rows.clear(); RES.tick = 0;
+  RES.seed = RACE ? RACE.seed : null; RES.phase = 'race'; RES.doneAt = 0; RES.animT = 0; RES.rows.clear(); RES.tick = 0; RES.podium = false;
   $('restable').innerHTML = `<div class="rr rh"><span></span><span></span><span></span><span class="t" id="rescol">Temps</span><span class="pts">Points</span><span class="tot">Total</span></div><div id="resrows"></div>`;
 }
 function resRow(k) {
@@ -6030,18 +6219,18 @@ function updateResults(dt) {
   if (RES.seed !== RACE.seed) resetResults();
   const cup = LOBBY.cup, final = !!cup && cup.doneSeed === RACE.seed, gpDone = final && cup.n >= cup.total, now = performance.now();
   if (final && !RES.doneAt) RES.doneAt = now;
-  if (RES.phase === 'race' && RES.doneAt && now - RES.doneAt > 5000) { RES.phase = 'total'; RES.animT = 0; }
+  if (RES.phase === 'race' && RES.doneAt && now - RES.doneAt > 3500 && (!cup || cup.total > 1)) { RES.phase = 'total'; RES.animT = 0; }
   const base = (k) => (cup ? cup.base[kartKey(k)] || 0 : 0), gain = (k, i) => (final ? cup.last[kartKey(k)] ?? 0 : POINTS[i] ?? 0);
   const def = MAPS.find((m) => m.id === RACE.map) || MAPS[0];
-  $('restitle').textContent = RES.phase === 'race' ? 'CLASSEMENT DE LA COURSE' : gpDone ? 'GRAND PRIX TERMINÉ !' : 'CLASSEMENT GÉNÉRAL';
-  $('ressub').textContent = (cup ? `Grand Prix · course ${cup.n}/${cup.total} · ` : '') + def.name + (RES.phase === 'race' && !final ? ' · course en cours…' : '');
+  $('restitle').textContent = RES.phase === 'race' ? (RACE.elim ? 'FIN DE L\'ÉLIMINATION' : 'CLASSEMENT DE LA COURSE') : cup && cup.total === 1 ? 'COURSE TERMINÉE' : gpDone ? 'TOURNOI TERMINÉ !' : 'CLASSEMENT GÉNÉRAL';
+  $('ressub').textContent = (cup && cup.total > 1 ? `${cup.name} · course ${cup.n}/${cup.total} · ` : '') + def.name + (RES.phase === 'race' && !final ? ' · course en cours…' : '');
   $('resrows').style.height = ranked.length * ROW_H + 'px';
   if (RES.phase === 'race') {
     RES.tick -= dt; if (RES.tick > 0 && dt) return; RES.tick = 0.25;
     $('rescol').textContent = 'Temps';
     ranked.forEach((k, i) => {
       const el = resRow(k); el.style.top = i * ROW_H + 'px'; el.classList.toggle('odd', i % 2 === 1); el.classList.remove('pod1', 'pod2', 'pod3');
-      setTxt(el, '.ps', `${i + 1}${ordinal(i + 1)}`); setTxt(el, '.t', k.finished ? fmtTime(k.finishTime) : '— en course —');
+      setTxt(el, '.ps', `${i + 1}${ordinal(i + 1)}`); setTxt(el, '.t', RACE.elim ? (k.out ? 'sorti à ' + fmtTime(k.finishTime) : 'en piste') : k.finished ? fmtTime(k.finishTime) : final ? 'non classé' : '— en course —');
       setTxt(el, '.pts', `+${gain(k, i)}`); setTxt(el, '.tot', String(base(k))); el.querySelector('.pts').style.opacity = 1;
     });
   } else {
@@ -6053,6 +6242,7 @@ function updateResults(dt) {
       setTxt(el, '.tot', String(Math.round(base(k) + gain(k, i) * p))); el.querySelector('.pts').style.opacity = 1 - p * 0.65;
       if (p > 0 && p < 1) el.classList.add('bump'); else el.classList.remove('bump');
     });
+    if (gpDone && !RES.podium && RES.animT > (n - 1) * stag + dur + 2.6) { RES.podium = true; montrerPodium(); return; }
     if (all && RES.animT > (n - 1) * stag + dur + 0.5) {
       $('rescol').textContent = 'Course';
       const tot = ranked.slice().sort((a, b) => base(b) + gain(b, ranked.indexOf(b)) - (base(a) + gain(a, ranked.indexOf(a))));
@@ -6062,24 +6252,56 @@ function updateResults(dt) {
   }
   const best = player && player.lapTimes.length ? Math.min(...player.lapTimes) : 0;
   const lead = final ? ranked.slice().sort((a, b) => cupTotal(kartKey(b)) - cupTotal(kartKey(a)))[0] : null;
-  const info = [best ? `Ton meilleur tour : ${fmtTime(best)}` : '', !final ? 'Le classement général s\'affiche 5 s après l\'arrivée du dernier.' : lead && !gpDone ? `En tête du Grand Prix : ${lead.name} (${cupTotal(kartKey(lead))} pts)` : '', gpDone && lead && RES.phase === 'total' ? `🏆 ${lead.name} remporte le Grand Prix !` : ''].filter(Boolean).join(' · ');
+  const info = [best ? `Ton meilleur tour : ${fmtTime(best)}` : '', !final ? 'Les points tombent dès que tout le monde est arrivé.' : lead && !gpDone ? `En tête du tournoi : ${lead.name} (${cupTotal(kartKey(lead))} pts)` : '', gpDone && lead && RES.phase === 'total' ? `🏆 ${lead.name} remporte le tournoi !` : ''].filter(Boolean).join(' · ');
   if ($('resinfo').textContent !== info) $('resinfo').textContent = info;
   resButtons(gpDone, def);
 }
 function resButtons(gpDone, def) {
-  const host = NET.isHost, btns = $('resbtns'), next = MAPS.find((m) => m.id === nextMapId(def.id));
-  const specBtn = `<button class="btn alt" id="rspec">👁 Spectateur</button>`;
-  const html = host ? specBtn + `<button class="btn alt" id="rquit">${H.embedded ? 'Retour au salon' : 'Quitter'}</button><button class="btn gold" id="ragain">Rejouer ce circuit</button>` +
-      (gpDone ? `<button class="btn" id="rnew">Nouveau Grand Prix ▶</button>` : `<button class="btn" id="rnext">Course suivante : ${esc(next.name)} ▶</button>`)
-    : `<span class="banner"><i></i>En attente de l'hôte…</span>` + specBtn + `<button class="btn alt" id="rquit">Quitter</button>`;
+  const host = NET.isHost, btns = $('resbtns'), cup = LOBBY.cup, tournoi = cup && cup.total > 1, next = tournoi && cup.n < cup.total ? MAPS.find((m) => m.id === cup.maps[cup.n]) : null;
+  const specBtn = `<button class="btn alt" id="rspec">Regarder la course</button>`, quit = `<button class="btn alt" id="rquit">${H.embedded && host ? 'Retour au salon' : 'Quitter'}</button>`;
+  const html = host ? quit + specBtn + (next ? `<button class="btn" id="rnext">Suivant : ${esc(next.name)} ▶</button>` : tournoi ? (gpDone ? `<button class="btn gold" id="rpod">Voir le podium</button>` : '') : `<button class="btn alt" id="rnew">Changer de circuit</button><button class="btn" id="ragain">Revanche ▶</button>`)
+    : `<span class="banner"><i></i>En attente de l'hôte…</span>` + specBtn + quit + (tournoi && gpDone ? `<button class="btn gold" id="rpod">Voir le podium</button>` : '');
   if (btns.dataset.h === html) return;
   btns.innerHTML = html; btns.dataset.h = html;
-  $('rquit').onclick = () => quitGame(); $('rspec').onclick = () => specStart();
-  if (host) {
-    $('ragain').onclick = () => { endRaceLocal(); hostStartRace('again'); };
-    if ($('rnext')) $('rnext').onclick = () => { endRaceLocal(); hostStartRace('next'); };
-    if ($('rnew')) $('rnew').onclick = () => { endRaceLocal(); LOBBY.cup = null; hostSetLobby({ phase: 'map', map: MAPS[0].id }); UI.show('maps'); };
-  }
+  const clic = (id, f) => { if ($(id)) $(id).onclick = f; };
+  clic('rquit', () => quitGame()); clic('rspec', () => specStart()); clic('rpod', () => { RES.podium = true; montrerPodium(); });
+  clic('ragain', () => { endRaceLocal(); hostStartRace('again'); }); clic('rnext', () => { endRaceLocal(); hostStartRace('next'); }); clic('rnew', () => versMenu());
+}
+function versMenu() { endRaceLocal(); LOBBY.cup = null; hostSetLobby({ phase: 'map' }); UI.show('maps'); }
+/* --- Podium du tournoi : les trois premiers sur leurs marches, bras en l'air, trophée et confettis (scène de la vitrine) --- */
+const POD = { g: null, racers: [], conf: null, trophee: null, t: 0 }, METAUX = ['#ffcf3a', '#dfe8f5', '#e08a4a'];
+function montrerPodium() {
+  const cup = LOBBY.cup; if (!cup || !karts.length) return;
+  const tot = ranked.slice().sort((a, b) => cupTotal(kartKey(b)) - cupTotal(kartKey(a)) || a.rank - b.rank), mien = tot.indexOf(player) + 1;
+  if (player.human) gagnerMedaille(cup, mien);
+  if (POD.g) show.scene.remove(POD.g); POD.g = new THREE.Group(); POD.racers = []; POD.t = 0; show.scene.add(POD.g);
+  const H3 = [1.5, 0.95, 0.55], X = [0, -3.5, 3.5];
+  const sol = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 0.3, 64), new THREE.MeshPhysicalMaterial({ color: 0x1b2450, roughness: 0.25, metalness: 0.3, clearcoat: 1 })); sol.position.y = -0.15; sol.receiveShadow = true; POD.g.add(sol);
+  tot.slice(0, 3).forEach((k, i) => {
+    const c = mkCanvas(256, 128), g = c.getContext('2d'); g.fillStyle = METAUX[i]; g.fillRect(0, 0, 256, 128); g.fillStyle = 'rgba(18,22,38,.85)'; g.font = '110px "Lilita One", Arial Black'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), 128, 70);
+    const uni = new THREE.MeshStandardMaterial({ color: METAUX[i], roughness: 0.3, metalness: 0.35 }), face = new THREE.MeshStandardMaterial({ map: toTex(c), roughness: 0.35, metalness: 0.2 });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(3.2, H3[i], 3.4), [uni, uni, uni, uni, face, uni]); b.position.set(X[i], H3[i] / 2, 0); b.castShadow = b.receiveShadow = true; POD.g.add(b);
+    const r = buildRacer(k.ch, k.kt); r.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); r.root.position.set(X[i], H3[i], 0); r.root.rotation.y = -X[i] * 0.05; POD.g.add(r.root); POD.racers.push(r);
+  });
+  const tg = HABIT.geoDe(PIECES, 'trophee'); POD.trophee = null;
+  if (tg) { const t = new THREE.InstancedMesh(tg, HABIT.mat, 1); t.setMatrixAt(0, new THREE.Matrix4()); t.setColorAt(0, new THREE.Color(METAUX[clamp(mien, 1, 3) - 1])); t.castShadow = true; t.frustumCulled = false; t.scale.setScalar(1.5); POD.g.add(t); POD.trophee = t; }
+  const cf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.08), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0.12 }), 260); cf.frustumCulled = false; POD.conf = [];
+  for (let i = 0; i < 260; i++) { cf.setColorAt(i, new THREE.Color().setHSL(Math.random(), 0.95, 0.58)); POD.conf.push({ x: fxr(-8, 8), y: fxr(0, 9), z: fxr(-4, 4.5), v: fxr(0.9, 1.9), a: fxr(0, 6), w: fxr(2, 6) }); } POD.g.add(cf); POD.confM = cf;
+  $('podtitre').textContent = mien === 1 && player.human ? 'TU GAGNES LE TOURNOI !' : `${tot[0].name} gagne le tournoi`;
+  $('podsous').textContent = `${cup.name}${cup.mode === 'elim' ? ' · élimination' : ''} · ` + (mien <= 3 ? `médaille d${mien === 1 ? '\'or' : mien === 2 ? '\'argent' : 'e bronze'} pour toi` : `tu finis ${mien}e, ${cupTotal(kartKey(tot[2])) > cupTotal(kartKey(player)) ? `à ${cupTotal(kartKey(tot[2])) - cupTotal(kartKey(player))} pts du podium` : 'à égalité avec le podium, départagé sur la dernière course'}`);
+  $('podnoms').innerHTML = tot.slice(0, 3).map((k, i) => `<div class="p${i + 1}${k.isPlayer ? ' me' : ''}"><img src="${PORTRAITS[k.ch.id]}" alt=""><b>${esc(k.name)}</b><span>${cupTotal(kartKey(k))} pts</span></div>`).join('');
+  $('podbtns').innerHTML = NET.isHost ? `<button class="btn alt" id="pquit">${H.embedded ? 'Retour au salon' : 'Quitter'}</button><button class="btn alt" id="pclass">Classement</button><button class="btn gold" id="pagain">Rejouer la coupe</button><button class="btn" id="pnew">Autre tournoi ▶</button>` : `<span class="banner"><i></i>En attente de l'hôte…</span><button class="btn alt" id="pclass">Classement</button><button class="btn alt" id="pquit">Quitter</button>`;
+  $('pquit').onclick = () => quitGame(); $('pclass').onclick = () => UI.show('results');
+  if (NET.isHost) { $('pagain').onclick = () => { endRaceLocal(); LOBBY.mode = cup.mode; LOBBY.coupe = cup.id; hostStartRace('new'); }; $('pnew').onclick = () => versMenu(); }
+  UI.show('podium'); music.play('results'); [523, 659, 784, 1047, 1319].forEach((f, i) => sfx.tone(f, 0.25, 'square', 0.18, 0, i * 0.14));
+}
+function renderPodium(dt) {
+  POD.t += dt; const t = POD.t, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), un = new V3(1, 1, 1);
+  POD.racers.forEach((r, i) => { const j = Math.max(0, Math.sin(t * (7 - i) + i * 1.7)) * (i ? 0.05 : 0.12); r.body.position.y = j; r.bras.forEach((b, n) => { b.rotation.z = 2.15 + Math.sin(t * 9 + n * 2 + i) * 0.35; }); r.head.rotation.z = Math.sin(t * 4 + i * 2) * 0.09; });
+  if (POD.trophee) { POD.trophee.position.set(6.3, 0.15 + Math.sin(t * 1.6) * 0.08, 0.6); POD.trophee.rotation.y = t * 1.1; }
+  POD.conf.forEach((c, i) => { c.y -= c.v * dt; if (c.y < 0) c.y = 9; e.set(t * c.w + c.a, c.a, t * c.w * 0.7); m.compose(_v1.set(c.x + Math.sin(t + c.a) * 0.5, c.y, c.z), q.setFromEuler(e), un); POD.confM.setMatrixAt(i, m); }); POD.confM.instanceMatrix.needsUpdate = true;
+  const larg = innerWidth / innerHeight, cz = show.cam; show.stage.visible = false; POD.g.visible = true;
+  cz.aspect = larg; cz.clearViewOffset(); const D = 15 * Math.max(1, 1.5 / larg); cz.position.set(Math.sin(t * 0.25) * 2.2, 3.6, D); cz.lookAt(0, 2.15, 0); cz.updateProjectionMatrix(); dessinerVitrine(); POD.g.visible = false; show.stage.visible = true;
 }
 function fillResults() { if (karts.length && RACE) { RES.tick = 0; updateResults(0); } }
 // --- mode spectateur (après la course) : caméra de face sur le pilote choisi
@@ -6095,7 +6317,7 @@ function specRender() {
   const list = ranked.length ? ranked : karts;
   $('speclist').innerHTML = list.map((k) => `<button data-i="${k.idx}" class="${k.idx === SPEC.idx ? 'sel' : ''}"><img src="${PORTRAITS[k.ch.id]}" alt=""><span>${esc(k.name)}</span><i>${k.rank}${ordinal(k.rank)}</i></button>`).join('');
   for (const b of $('speclist').querySelectorAll('button')) b.onclick = () => specSelect(Number(b.dataset.i));
-  const k = karts[SPEC.idx]; if (k) $('specname').innerHTML = `${esc(k.name)}<small>${k.finished ? 'arrivé · ' + fmtTime(k.finishTime) : `tour ${Math.max(1, k.lap)}/${race.laps}`} · ${k.rank}${ordinal(k.rank)} · ← → pour changer</small>`;
+  const k = karts[SPEC.idx]; if (k) $('specname').innerHTML = `${esc(k.name)}<small>${k.out ? 'éliminé · ' + fmtTime(k.finishTime) : k.finished ? 'arrivé · ' + fmtTime(k.finishTime) : race.laps > 9 ? 'en piste' : `tour ${Math.max(1, k.lap)}/${race.laps}`} · ${k.rank}${ordinal(k.rank)} · ← → pour changer</small>`;
 }
 $('specback').onclick = () => specStop();
 function specCamera(dt) {
@@ -6119,11 +6341,11 @@ function openEscMenu() {
   const solo = !NET.online;
   if (solo) race.paused = true;
   $('esctitle').textContent = solo ? 'PAUSE' : 'MENU';
-  $('escbtns').innerHTML = `<button class="btn" id="eresume">Reprendre</button>` + (NET.isHost ? `<button class="btn gold" id="erestart">Recommencer</button><button class="btn alt" id="emaps">Changer de circuit</button>` : '') + `<button class="btn alt" id="equit">${H.embedded ? 'Retour au salon' : 'Quitter'}</button>`;
+  $('escbtns').innerHTML = `<button class="btn" id="eresume">Reprendre</button>` + (NET.isHost ? `<button class="btn gold" id="erestart">Recommencer</button><button class="btn alt" id="emaps">Abandonner la course</button>` : '') + `<button class="btn alt" id="equit">${H.embedded ? 'Retour au salon' : 'Quitter'}</button>`;
   $('escmenu').classList.remove('hidden');
   const close = () => { $('escmenu').classList.add('hidden'); race.paused = false; };
   $('eresume').onclick = close;
-  if (NET.isHost) { $('erestart').onclick = () => { close(); endRaceLocal(); hostStartRace('again'); }; $('emaps').onclick = () => { close(); endRaceLocal(); hostSetLobby({ phase: 'map' }); UI.show('maps'); }; }
+  if (NET.isHost) { $('erestart').onclick = () => { close(); endRaceLocal(); hostStartRace('again'); }; $('emaps').onclick = () => { close(); versMenu(); }; }
   $('equit').onclick = () => { close(); quitGame(); };
 }
 const escOpen = () => !$('escmenu').classList.contains('hidden');
@@ -6147,7 +6369,7 @@ function readPad() {
   const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
   const st = { up: b(0) || b(7), down: b(1) || b(6), drift: b(5) || b(4), item: b(2) || b(3), axis: Math.abs(ax) > 0.18 ? clamp(ax * 1.15, -1, 1) : (b(14) ? -1 : b(15) ? 1 : 0),
     left: ax < -0.5 || b(14), right: ax > 0.5 || b(15), menuUp: ay < -0.6 || b(12), menuDown: ay > 0.6 || b(13), start: b(9), ok: b(0), back: b(1) };
-  const inMenu = ['title', 'maps', 'chars', 'results'].includes(UI.screen);
+  const inMenu = ['title', 'maps', 'chars', 'results', 'podium'].includes(UI.screen);
   for (const [k, code] of [['left', 'ArrowLeft'], ['right', 'ArrowRight'], ['menuUp', 'ArrowUp'], ['menuDown', 'ArrowDown'], ['ok', 'Enter'], ['start', inMenu ? 'Enter' : 'Escape'], ['back', 'Escape']])
     if (st[k] && !padPrev[k] && (inMenu || k === 'start')) onKeyPress(code);
   padPrev = st; return st;
@@ -6165,7 +6387,7 @@ function readPlayerInput(dt) {
     const headingOut = (Math.sin(k.yaw) * q.rx + Math.cos(k.yaw) * q.rz) * out;
     if (over > 0 && headingOut > -0.08) axis = clamp(axis - out * clamp(over / 3, 0, 1) * 0.9, -1, 1);
   }
-  inp.steer = damp(inp.steer, axis, 16, dt);
+  inp.steer = damp(inp.steer, axis, 24, dt);
   if (race.state === 'race' && (itemQueued || (item && !k.itemHeld) || (item && k.item === 'flower' && k.itemActive))) useItem(k);
   itemQueued = false; k.itemHeld = !!item;
   rearView = !!keys.KeyC;
@@ -6175,23 +6397,25 @@ function onKeyPress(code) {
   if (UI.screen === 'maps') {
     if (code === 'Escape') { quitGame(); return; }
     if (!NET.isHost) return;
-    const i = MAPS.findIndex((m) => m.id === LOBBY.map);
-    if (code === 'ArrowLeft' || code === 'KeyA') hostSetLobby({ map: MAPS[(i + MAPS.length - 1) % MAPS.length].id });
-    else if (code === 'ArrowRight' || code === 'KeyD') hostSetLobby({ map: MAPS[(i + 1) % MAPS.length].id });
+    if (code === 'Tab' || code === 'ArrowUp' || code === 'ArrowDown') { const m = MODES.findIndex((q) => q.id === LOBBY.mode); hostSetLobby({ mode: MODES[(m + (code === 'ArrowUp' ? 2 : 1)) % 3].id }); return; }
+    const libre = LOBBY.mode === 'libre', L = libre ? MAPS : COUPES, i = L.findIndex((m) => m.id === (libre ? LOBBY.map : LOBBY.coupe)), va = (d) => hostSetLobby({ [libre ? 'map' : 'coupe']: L[(i + d + L.length) % L.length].id });
+    if (code === 'ArrowLeft' || code === 'KeyA') va(-1);
+    else if (code === 'ArrowRight' || code === 'KeyD') va(1);
     else if (code === 'Enter' || code === 'NumpadEnter') $('mapok').click();
     return;
   }
   if (UI.screen === 'chars') {
     if (code === 'ArrowLeft' || code === 'KeyA') moveSel(-1, 0); else if (code === 'ArrowRight' || code === 'KeyD') moveSel(1, 0);
     else if (code === 'ArrowUp' || code === 'KeyW') { if (sel.row === 'kt') sel.row = 'ch'; else moveSel(0, -1); }
-    else if (code === 'ArrowDown' || code === 'KeyS') { if (sel.row === 'ch' && sel.ch >= 4) sel.row = 'kt'; else moveSel(0, 1); }
+    else if (code === 'ArrowDown' || code === 'KeyS') { if (sel.row === 'ch' && sel.ch >= 6) sel.row = 'kt'; else moveSel(0, 1); }
     else if (code === 'Tab') setMyPick(sel.ch, (sel.kt + 1) % KARTS.length, false);
     else if (code === 'Enter' || code === 'NumpadEnter') { if (!$('charok').disabled) $('charok').click(); }
     else if (code === 'Escape' || code === 'Backspace') $('charback').click();
     return;
   }
   if (UI.screen === 'results' && SPEC.on) { if (code === 'ArrowLeft' || code === 'KeyA') specStep(-1); else if (code === 'ArrowRight' || code === 'KeyD') specStep(1); else if (code === 'Escape') specStop(); return; }
-  if (UI.screen === 'results') { if (NET.isHost && (code === 'Enter' || code === 'NumpadEnter')) ($('rnext') || $('rnew'))?.click(); else if (code === 'Escape') $('rquit').click(); return; }
+  if (UI.screen === 'results') { if (NET.isHost && (code === 'Enter' || code === 'NumpadEnter')) ($('rnext') || $('ragain') || $('rpod'))?.click(); else if (code === 'Escape') $('rquit').click(); return; }
+  if (UI.screen === 'podium') { if (code === 'Enter' || code === 'NumpadEnter') ($('pnew') || $('pclass'))?.click(); return; }
   if (code === 'KeyM') { const m = DDVolume.toggle(); toast(m ? 'Son coupé' : 'Son activé'); }
   if (code === 'KeyP') togglePixelMode();
   if (code === 'Escape' && UI.screen === 'race') { if (escOpen()) { $('escmenu').classList.add('hidden'); race.paused = false; } else openEscMenu(); }
@@ -6208,8 +6432,10 @@ function togglePixelMode() {
    ============================================================================= */
 const cam = { pos: new V3(), look: new V3(), yaw: 0, shake: 0, ti: -1, q: new TrackQuery(), light: 1 };
 function setFov(f) { if (Math.abs(camera.fov - f) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); updateParticleScale(); } }
+/** le kart suivi : le sien, ou le premier quand on est éliminé */
+const suivi = () => (player.out && ranked[0] ? ranked[0] : player);
 function chaseCamera(dt, snap = false) {
-  const k = player, P = k.rpos, sr = clamp(Math.abs(k.speedF) / CFG.TOP_SPEED, 0, 1.5), hv = Math.hypot(k.vel.x, k.vel.z);
+  const k = suivi(), P = k.rpos, sr = clamp(Math.abs(k.speedF) / CFG.TOP_SPEED, 0, 1.5), hv = Math.hypot(k.vel.x, k.vel.z);
   let target = k.ryaw;
   if (hv > 4 && k.speedF > 0) target = k.ryaw + wrapAngle(Math.atan2(k.vel.x, k.vel.z) - k.ryaw) * 0.65;
   if (k.hitT > 0 && hv > 2) target = Math.atan2(k.vel.x, k.vel.z);
@@ -6275,7 +6501,9 @@ function renderShowroom(dt) {
   const w = innerWidth, h = innerHeight; show.cam.aspect = w / h;
   show.cam.position.set(0, 2.4, 8.2); show.cam.lookAt(0, 0.9, 0);
   if (w > 900) show.cam.setViewOffset(w, h, -w * 0.2, 0, w, h); else show.cam.clearViewOffset();
-  show.cam.updateProjectionMatrix();
+  show.cam.updateProjectionMatrix(); dessinerVitrine();
+}
+function dessinerVitrine() {
   const env = show.scene.environment; show.scene.environment = scene.environment;
   renderPass.scene = show.scene; renderPass.camera = show.cam; composer.render(); renderPass.scene = scene; renderPass.camera = camera;
   show.scene.environment = env || scene.environment;
@@ -6300,7 +6528,7 @@ function beginLoading(R) {
   setTimeout(() => {   // laisse l'écran de chargement s'afficher
     if (RACE !== R) return;
     if (loadedMap !== R.map) { loadMap(R.map); loadedMap = R.map; } else { placeBoxes(typeof MAP.boxes === 'function' ? MAP.boxes() : MAP.boxes); }
-    setupRacers(R); resetRace();
+    setupRacers(R); resetRace(); for (const i of R.outs || []) if (karts[i] && !karts[i].out) sortir(karts[i]);
     renderer.compile(scene, camera);
     loadedSet.add(NET.myId);
     if (NET.isHost) { UI.refresh(); hostCheckLoaded(); } else NET.toHost({ t: 'loaded' });
@@ -6319,13 +6547,14 @@ function setupRacers(R) {
   });
   player = karts.find((k) => k.isPlayer) || karts[0];
   const lv = AI_LEVELS[R.level] || AI_LEVELS.normal;
-  const rival = karts.filter((k) => !k.human).sort((a, b) => a.slot - b.slot)[0];
-  if (NET.isHost) for (const k of karts) if (!k.human) ais.push(new AIDriver(k, k === rival ? lv[1] + 0.02 : rnd(lv[0], lv[1]), k.idx + 1));
+  const rival = karts.find((k) => R.racers[k.idx].rival) || karts.filter((k) => !k.human)[0]; if (rival) rival.rival = !!R.racers[rival.idx].rival;
+  if (NET.isHost) for (const k of karts) if (!k.human) ais.push(new AIDriver(k, k === rival ? lv[1] + 0.025 : rnd(lv[0], lv[1]), k.idx + 1));
   buildRanking();
 }
 function resetRace() {
-  karts.forEach((k) => k.reset(k.slot));
+  ranked = []; karts.forEach((k) => k.reset(k.slot));
   ais.forEach((a) => { a.driftCool = 0; a.trickState = 0; a.rocket = rng() < 0.45; });
+  for (const k of karts) k.fete = false;
   autoPilot = null; race.time = -5.4; race.t = 0; race.finishOrder = []; race.cdShown = -1; race.goDone = false; race.endSent = false; race.finishT = 0; race.cupFinal = false; race.resT = 0;
   sparks.clear(); smoke.clear(); bubbles.clear(); skids.clear(); clearItems(); setStartLights(0, false);
   lastRank = 0; computeRanks(); cam.ti = -1; cam.shake = 0; music.setRate(1);
@@ -6345,8 +6574,33 @@ function endRaceLocal(keepMusic = false) {
   autoPilot = null; inkC.style.opacity = 0; hud.starfx.style.opacity = 0; drawSpeedLines(0);
 }
 function computeRanks() {
+  if (RACE && LOBBY.cup && LOBBY.cup.doneSeed === RACE.seed && ranked.length === karts.length) return;   // points comptés : le classement ne bouge plus
+  if (RACE && RACE.elim) {
+    ranked = karts.slice().sort((a, b) => (a.out && b.out ? b.out - a.out : a.out ? 1 : b.out ? -1 : b.progress - a.progress));
+    ranked.forEach((k, i) => (k.rank = i + 1)); return;
+  }
   ranked = karts.slice().sort((a, b) => { if (a.finished && b.finished) return a.finishTime - b.finishTime; if (a.finished !== b.finished) return a.finished ? -1 : 1; return b.progress - a.progress; });
   ranked.forEach((k, i) => (k.rank = i + 1));
+}
+/* --- Élimination : le dernier sort toutes les quelques secondes (l'hôte décide, message « out ») --- */
+const enPiste = () => karts.filter((k) => !k.out);
+/** heure (temps de course) de la prochaine sortie : la première laisse le temps de se placer */
+function prochaineSortie() { const n = karts.length, sortis = n - enPiste().length; return 26 + sortis * clamp(84 / Math.max(1, n - 1), 11, 20); }
+function sortir(k) {
+  k.out = karts.filter((o) => o.out).length + 1; k.finished = true; k.finishTime = race.time; k.item = null; k.count = 0;
+  if (RACE.outs && !RACE.outs.includes(k.idx)) RACE.outs.push(k.idx);
+  burst(k.rpos, [COL.fire[0], [3, 3, 3], [3, 0.6, 0.4]], 44, 9); sfx.noise(0.5, k.isPlayer ? 0.4 : 0.15, 700);
+  for (let n = 0; n < 16; n++) smoke.emit(k.rpos.x, k.rpos.y + 1, k.rpos.z, fxr(-4, 4), fxr(1, 5), fxr(-4, 4), fxr(0.7, 1.3), 0.8, 3, COL.tyre[0], COL.tyre[1], 0.6, -0.5, 1);
+  k.group.visible = false; k.pos.set(0, -900, -9000); k.prev.copy(k.pos); k.rpos.copy(k.pos); k.vel.set(0, 0, 0); k.speedF = 0; skids.cut(k.idx * 2); skids.cut(k.idx * 2 + 1);
+  const reste = enPiste();
+  if (reste.length === 1) { reste[0].finished = true; reste[0].finishTime = race.time; reste[0].fete = true; }
+  if (!k.isPlayer && UI.screen === 'race' && reste.length > 1) toast(`${k.name} est éliminé · ${reste.length} en piste`, 1800);
+  computeRanks();
+}
+function stepElim() {
+  if (!RACE.elim || !NET.isHost || race.cupFinal) return;
+  const reste = enPiste(); if (reste.length < 2 || race.time < prochaineSortie()) return;
+  computeRanks(); const k = ranked[reste.length - 1]; sortir(k); NET.broadcast({ t: 'out', i: k.idx });
 }
 function updateRace(dt) {
   const rt = raceClock();
@@ -6365,9 +6619,10 @@ function updateRace(dt) {
       if (NET.isHost) ais.forEach((a) => { if (a.rocket) a.k.boost(0.8 + rnd(0, 0.3)); else a.k.stallT = a.react; });
     }
   }
+  if (['race', 'finished', 'results'].includes(race.state)) stepElim();
   if (race.state === 'race' && player.finished) {
-    race.state = 'finished'; race.finishT = 0; showMsg('ARRIVÉE !', 'final');
-    [523, 659, 784, 1047].forEach((f, i) => sfx.tone(f, 0.2, 'square', 0.2, 0, i * 0.16));
+    race.state = 'finished'; race.finishT = 0; showMsg(player.out ? 'ÉLIMINÉ !' : RACE.elim ? 'DERNIER EN PISTE !' : 'ARRIVÉE !', player.out ? 'sorti' : 'final');
+    (player.out ? [392, 330, 262] : [523, 659, 784, 1047]).forEach((f, i) => sfx.tone(f, 0.2, 'square', 0.2, 0, i * 0.16)); player.fete = !player.out;
     autoPilot = new AIDriver(player, 1, 99); autoPilot.items = false;
   }
   if (race.state === 'finished') {
@@ -6375,7 +6630,7 @@ function updateRace(dt) {
     // l'hôte termine la course quand tous les humains ont passé la ligne (ou 60 s après le premier)
     if (NET.isHost && !race.endSent) {
       const hs = karts.filter((k) => k.human), allDone = hs.every((k) => k.finished);
-      if ((allDone && race.finishT > 3.2) || race.finishT > 60) { race.endSent = true; NET.broadcast({ t: 'end', order: ranked.map((k) => k.idx) }); hostScoreCup(); showResultsScreen(); }
+      if ((allDone && race.finishT > 3.2) || race.finishT > (RACE.elim ? 120 : 45)) { race.endSent = true; NET.broadcast({ t: 'end', order: ranked.map((k) => k.idx) }); hostScoreCup(); showResultsScreen(); }
     }
   }
 }
@@ -6383,13 +6638,13 @@ function updateRace(dt) {
 function hostFinalizeRace(dt) {
   if (!NET.isHost || race.state !== 'results' || race.cupFinal) return;
   race.resT += dt;
-  if (karts.every((k) => k.finished) || race.resT > 20) { race.cupFinal = true; computeRanks(); hostScoreCup(true); reportResult(); }
+  if (karts.every((k) => k.finished) || race.resT > (RACE.elim ? 5 : 12)) { race.cupFinal = true; computeRanks(); hostScoreCup(true); reportResult(); }
 }
 function showResultsScreen() { if (race.state === 'results') return; race.state = 'results'; UI.show('results'); music.play('results', true); }
 function reportResult() {
   if (!H.embedded || !NET.isHost) return;
   try {
-    H.report({ id: 'kart-' + Math.round(RACE.goAt) + '-' + karts.map((k) => k.ownerId ?? 'b').join(''), mode: MAP.name,
+    H.report({ id: 'kart-' + Math.round(RACE.goAt) + '-' + karts.map((k) => k.ownerId ?? 'b').join(''), mode: (LOBBY.cup && LOBBY.cup.total > 1 ? LOBBY.cup.name + ' · ' : '') + MAP.name + (RACE.elim ? ' (élimination)' : ''),
       players: ranked.map((k, i) => ({ id: k.human ? k.ownerId : null, name: k.human ? k.name : k.ch.name, color: k.color, bot: !k.human, rank: i + 1, score: POINTS[i] ?? 0 })) });
   } catch (e) { console.warn(e); }
 }
@@ -6402,9 +6657,9 @@ function simulate(h) {
   computeRanks();
   if (NET.isHost) {
     const leadP = Math.max(...karts.filter((k) => k.human).map((k) => k.progress));
-    for (const a of ais) { if (a.k.remote) continue; a.k.aiScale = a.skill * (1 + clamp((leadP - a.k.progress) / 260, -0.06, 0.09)); a.update(h, race.time); }
+    for (const a of ais) { if (a.k.remote || a.k.out) continue; a.k.aiScale = a.skill * (1 + clamp((leadP - a.k.progress) / 260, -0.06, 0.09)); a.update(h, race.time); }
   }
-  if (autoPilot) autoPilot.update(h, race.time);
+  if (autoPilot && !player.out) autoPilot.update(h, race.time);
   if (player.rocketT > 0 && !autoPilot) { if (!player.rocketAI) { player.rocketAI = new AIDriver(player, 1, 77); player.rocketAI.items = false; } player.rocketAI.update(h, race.time); }
   else player.rocketAI = null;
   for (const k of karts) if (!k.remote) k.step(h);
@@ -6422,7 +6677,7 @@ function simulate(h) {
   }
   // contacts entre karts : chaque machine ne déplace que ses karts locaux
   for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) {
-    const a = karts[i], b = karts[j]; if (a.remote && b.remote) continue;
+    const a = karts[i], b = karts[j]; if (a.out || b.out || a.remote && b.remote) continue;
     const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d2 = dx * dx + dz * dz, R = CFG.KART_R * ((a.shrinkT > 0 ? 0.6 : 1) + (b.shrinkT > 0 ? 0.6 : 1));
     if (d2 >= R * R || d2 < 1e-6 || Math.abs(a.pos.y - b.pos.y) > 1.8) continue;
     const bully = (x, y) => (x.starT > 0 || x.rocketT > 0) && !(y.starT > 0 || y.rocketT > 0);
@@ -6441,8 +6696,8 @@ function simulate(h) {
       if (!b.remote) { b.vel.x += ix / mb; b.vel.z += iz / mb; }
       const side = Math.abs(nL) > 0.2 ? Math.sign(nL) : b.q2.lateral >= a.q2.lateral ? 1 : -1, kick = clamp(2.5 + close * 0.6, 2.5, 9);
       const a2 = ma * ma, b2 = mb * mb;   // le plus lourd pousse nettement plus le plus léger
-      if (!a.remote) { const k = kick * (b2 / (a2 + b2)); a.pushX -= rx * side * k; a.pushZ -= rz * side * k; a.yaw += side * 0.03; }
-      if (!b.remote) { const k = kick * (a2 / (a2 + b2)); b.pushX += rx * side * k; b.pushZ += rz * side * k; b.yaw -= side * 0.05; }
+      if (!a.remote) { const k = kick * (b2 / (a2 + b2)); a.pushX -= rx * side * k; a.pushZ -= rz * side * k; a.choque(-nx, -nz, close, mb / ma); }
+      if (!b.remote) { const k = kick * (a2 / (a2 + b2)); b.pushX += rx * side * k; b.pushZ += rz * side * k; b.choque(nx, nz, close, ma / mb); }
       if ((a.isPlayer || b.isPlayer) && close > 2) { cam.shake = Math.max(cam.shake, 0.1); sfx.noise(0.1, 0.22, 1100); sfx.tone(180, 0.12, 'square', 0.08, 110); }
     }
   }
@@ -6455,7 +6710,7 @@ const P = new V3(), SIDE = new V3();
 function kartFX(k, dt) {
   const sr = clamp(Math.abs(k.speedF) / CFG.TOP_SPEED, 0, 1.4), boosting = k.boostT > 0, fx = Math.sin(k.yaw), fz = Math.cos(k.yaw), mw = k.group.matrixWorld;
   const near = k.rpos.distanceToSquared(camera.position) < 170 * 170, me = k.isPlayer;
-  if (!k.group.visible && !near) return;
+  if (k.out || (!k.group.visible && !near)) return;
   k.exAcc = Math.min(k.exAcc + dt, 0.25);
   // eau : 0 = au sec, 1 = roues dans l'eau, 2 = sous l'eau (le tube de verre est au sec)
   const wy = MAP.waterY, wet = wy === undefined || (k.q2.S && k.q2.S.glass) ? 0 : k.rpos.y + 0.9 < wy ? 2 : k.rpos.y < wy + 0.12 ? 1 : 0;
@@ -6539,7 +6794,7 @@ function kartFX(k, dt) {
   if (F.rocket) { if (me) { showPop('FUSÉE !', 'c4'); sfx.tone(160, 0.8, 'sawtooth', 0.18, 600); } F.rocket = false; }
   if (F.cannon) { if (me) { showPop('CANON STELLAIRE !', 'c4'); sfx.tone(200, 1.2, 'sawtooth', 0.16, 1200); cam.shake = 0.2; } F.cannon = false; }
   if (F.hop) { if (me) sfx.tone(520, 0.08, 'square', 0.1, 760); F.hop = false; }
-  if (F.lap) { if (me) music.setRate(MUSIC.lapRate[clamp(k.lap - 1, 0, MUSIC.lapRate.length - 1)]); if (me && !k.finished) { if (k.lap === race.laps) { showMsg('DERNIER TOUR !', 'final'); [659, 880, 1047].forEach((f, i) => sfx.tone(f, 0.18, 'square', 0.2, 0, i * 0.16)); } else { showPop(`TOUR ${k.lap}/${race.laps}`, 'c3'); sfx.tone(784, 0.2, 'square', 0.16); } } F.lap = false; }
+  if (F.lap) { if (me) music.setRate(MUSIC.lapRate[clamp(k.lap - 1, 0, MUSIC.lapRate.length - 1)]); if (me && !k.finished) { if (k.lap === race.laps && race.laps > 1) { showMsg('DERNIER TOUR !', 'final'); [659, 880, 1047].forEach((f, i) => sfx.tone(f, 0.18, 'square', 0.2, 0, i * 0.16)); } else { showPop(`TOUR ${k.lap}/${race.laps}`, 'c3'); sfx.tone(784, 0.2, 'square', 0.16); } } F.lap = false; }
 }
 function waterfallFX(dt) {
   for (const w of waterfalls) {
@@ -6563,6 +6818,7 @@ function tick(dt, render) {
   time += dt; skyUniforms.time.value = time; windUniform.value = time;
   netTick(dt);
   if (UI.screen === 'chars') { readPad(); if (render) renderShowroom(dt); return; }
+  if (UI.screen === 'podium' && POD.g) { readPad(); if (render) renderPodium(dt); return; }
   if (!track) return;
   const racing = ['intro', 'countdown', 'race', 'finished', 'results'].includes(race.state) && karts.length;
   if (UI.screen === 'title' || UI.screen === 'maps' || UI.screen === 'loading' || !racing) {
@@ -6591,8 +6847,8 @@ function tick(dt, render) {
   else if (SPEC.on && race.state === 'results') specCamera(dt);
   else chaseCamera(dt, !!window.__game?.snap);
   sky.position.copy(camera.position);
-  const focus = SPEC.on && race.state === 'results' && karts[SPEC.idx] ? karts[SPEC.idx] : player;
-  if (focus !== player) _v2.set(0, 0, 0); else _v2.set(Math.sin(cam.yaw) * 42, 0, Math.cos(cam.yaw) * 42);
+  const focus = SPEC.on && race.state === 'results' && karts[SPEC.idx] ? karts[SPEC.idx] : suivi();
+  if (SPEC.on) _v2.set(0, 0, 0); else _v2.set(Math.sin(cam.yaw) * 42, 0, Math.cos(cam.yaw) * 42);
   updateSun(focus.rpos, _v2);
   updateLamps(_v3.copy(focus.rpos).addScaledVector(_v2, 0.25), time);
   track.query(camera.position.x, camera.position.z, cam.ti, cam.q, camera.position.y); cam.light = damp(cam.light, WORLD.tunnelLight[cam.q.index], 3, dt); setLightLevel(cam.light);
@@ -6605,7 +6861,7 @@ function tick(dt, render) {
   if (SPACE_TEX.road) SPACE_TEX.road.offset.y = (SPACE_TEX.road.offset.y - dt * 0.25) % 1;
   for (const w of waterfalls) w.mat.uniforms.time.value = time;
   for (const m of crowdMats) m.map.offset.x = (race.state === 'race' || race.state === 'finished') && Math.sin(time * 9) > 0 ? 0.5 : 0;
-  pagodaT -= dt; if (pagodaT <= 0) { pagodaT = 1; if (pagoda.canvas) updatePagoda(ranked); const lead = ranked[0]; drawGantry('CYBER KART GP', lead && race.time > 0 ? `TOUR ${clamp(lead.lap, 1, race.laps)}/${race.laps}` : MAP.name.toUpperCase()); }
+  pagodaT -= dt; if (pagodaT <= 0) { pagodaT = 1; if (pagoda.canvas) updatePagoda(ranked); const lead = ranked[0]; drawGantry('CYBER KART GP', RACE && RACE.elim && race.time > 0 ? `${enPiste().length} EN PISTE` : lead && race.time > 0 && race.laps > 1 ? `TOUR ${clamp(lead.lap, 1, race.laps)}/${race.laps}` : MAP.name.toUpperCase()); }
   updateHUD(dt);
   const boostI = player.boostT > 0 ? clamp(player.boostT * 2, 0, 1) : player.rocketT > 0 ? 1 : 0;
   drawSpeedLines(Math.max(boostI, race.state === 'race' ? clamp((player.speedF - 30) / 12, 0, 0.5) : 0));
@@ -6625,6 +6881,7 @@ function adaptQuality(dt) {
   if (pr !== AQ.pr) { AQ.pr = pr; AQ.cool = 3; renderer.setPixelRatio(pr); composer.setPixelRatio(pr); onResize(); }
 }
 function onResize() {
+  document.documentElement.style.setProperty('--z', clamp(Math.min(innerWidth / 1280, innerHeight / 720), 0.6, 1.6).toFixed(3));
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); bloomPass.resolution.set(innerWidth / 2, innerHeight / 2);
   sl.width = innerWidth; sl.height = innerHeight; updateParticleScale();
@@ -6646,7 +6903,7 @@ bootNet(() => {
 });
 requestAnimationFrame((t) => { last = t; frame(t); });
 window.__game = { renderer, composer, sanitizePass, smoke, sparks, camera, race, LOBBY, NET, get RACE() { return RACE; }, get karts() { return karts; }, get player() { return player; }, get track() { return track; }, CFG, tick, ents, boxes, useItem,
-  loadMap, hostStartRace, hostSetLobby, setMyPick, UI, MAPS, WORLD, SPEC, specStart, specSelect, music,
+  loadMap, hostStartRace, hostSetLobby, setMyPick, montrerPodium, COUPES, UI, MAPS, WORLD, SPEC, specStart, specSelect, music,
   setAuto: (on) => { autoPilot = on ? new AIDriver(player, 1, 99) : null; }, manual: false };
 </script>
 </body>

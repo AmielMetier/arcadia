@@ -1717,9 +1717,10 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     for (const a of half ? [-1, -0.36, 0.36, 1] : [-0.85, 0.85]) { const u = -Math.cos(a) * (half ? 1.75 : 1.5), v = Math.sin(a) * (half ? 1.75 : 1.75), [x, z] = T.at(u, v); T.chairs.push([x, 0, z, T.ry + Math.PI / 2 + (half ? a : a * 0.7)]); }
   }
   pitPlace(BJ, true); pitPlace(HE, false);
-  const FULL = pitTable(3);
+  const FULL = pitTable(3), BA = VIP ? null : pitTable(2); // baccara : grande salle seulement
   for (const k of [2, 3, 4]) {
     const T = k === 3 ? FULL : pitTable(k); pitPlace(T, true); chairsAt.push(...T.chairs);
+    if (BA && k === 2) { BA.chairs = T.chairs; continue; }
     const [x, z] = T.at(...(T === FULL ? [-0.2, 0.8] : [-0.55, 0])); place(sign(T === FULL ? 'TABLE COMPLÈTE' : 'TABLE FERMÉE', null, '', 0.5, 0.13), x, 1.02, z, T.ry - Math.PI / 2); // pancarte posée sur le tapis
   }
   piece('table_demi', halves); piece('table_ovale', ovals); piece('sabot', shoes, { max: 14 });
@@ -1729,6 +1730,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   round(PIT.x, PIT.z, 0.75);
   put(MD + 'Chandelier_02.glb', [[PIT.x, 0, PIT.z, 0, 0.95]], { hang: 4.7 });
   spot({ id: ID + 'blackjack', kind: 'blackjack', title: 'Blackjack', x: BJ.x, z: BJ.z, reach: 3.2, stand: { x: BJ.at(-2.7, 0)[0], z: BJ.at(-2.7, 0)[1], yaw: BJ.ry - Math.PI / 2 }, pose: VIP ? pose(BJ, -1.45, 1.5, -0.78) : pose(BJ, -1.74, 1.72, -0.6), ready: true });
+  if (BA) spot({ id: 'baccara', kind: 'baccara', title: 'Baccara', x: BA.x, z: BA.z, reach: 3.2, stand: { x: BA.at(-2.7, 0)[0], z: BA.at(-2.7, 0)[1], yaw: BA.ry - Math.PI / 2 }, pose: pose(BA, -1.74, 1.78, -0.6), ready: true });
   spot({ id: ID + 'poker', kind: 'poker', title: "Casino Hold'em", x: HE.x, z: HE.z, reach: 3.2, stand: { x: HE.at(-2.6, 0)[0], z: HE.at(-2.6, 0)[1], yaw: HE.ry - Math.PI / 2 }, pose: VIP ? pose(HE, -1.25, 1.5, -0.72) : pose(HE, -1.46, 1.76, -0.62), ready: true });
 
   // ---- cartes en 3D sur les tables : chaque carte part du sabot, glisse jusqu'à sa place sur le tapis et se retourne.
@@ -1754,10 +1756,15 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
       return [0.02, -0.44 + n * 0.22];
     } },
   };
+  if (BA) TABLES.baccara = { ...BA, shoe: [-0.2, -0.75], bet: [-0.97, -0.5], zones: { j: [-0.9, -0.44], e: [-0.99, 0], b: [-0.9, 0.44] }, tray: [-0.06, 0], guests: [], ring: [1, 1], slot(s) {
+    const d = s[0] === 'd', n = +(d ? s.slice(1) : s.split('.')[1]);
+    return [-0.47, d ? 0.19 + n * 0.205 : -0.6 + n * 0.205];
+  } };
   TABLES.complet = { ...TABLES.blackjack, ...FULL, guests: [-1, -0.36, 0.36] };
   if (!VIP) { const mise = (T) => T.guests.map((a) => [-Math.cos(a) * T.ring[0] * 0.66, Math.sin(a) * T.ring[1] * 0.66]);
     scene.add(cards.printBlackjack(BJ, 0.9365, [TABLES.blackjack.bet, ...mise(TABLES.blackjack)]), cards.printBlackjack(FULL, 0.9365, mise(TABLES.complet)));
-    for (const k of [2, 4]) scene.add(cards.printBlackjack(pitTable(k), 0.9365, [-1, -0.36, 0.36, 1].map((a) => [-Math.cos(a), Math.sin(a)])));
+    scene.add(cards.printBaccara(BA, 0.9365, TABLES.baccara.zones, ['p0.0', 'p0.1', 'p0.2', 'd0', 'd1', 'd2'].map((s) => TABLES.baccara.slot(s))));
+    for (const k of [4]) scene.add(cards.printBlackjack(pitTable(k), 0.9365, [-1, -0.36, 0.36, 1].map((a) => [-Math.cos(a), Math.sin(a)])));
     const he = TABLES.poker; scene.add(cards.printHoldem(HE, 0.9365, he.bet, ['c0', 'c1', 'c2', 'c3', 'c4', 'd0', 'd1', 'p0', 'p1'].map((s) => he.slot(s)))); }
   // la place g<client>.<carte> : devant sa chaise, tournée vers lui ; `r` rapproche du centre (les jetons)
   const guestAt = (T, g, n = 0, r = 1) => { const a = T.guests[g], d = (n - 0.5) * 0.11; return [-Math.cos(a) * T.ring[0] * r - Math.sin(a) * d, Math.sin(a) * T.ring[1] * r - Math.cos(a) * d]; };
@@ -1789,6 +1796,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
         for (const [s, grp] of st.cards) if (s[0] === 'p') { const [u, v] = T.slot(s, st); grp.position.copy(tablePos(id, u, v, grp.position.y)); }
       } else if (ev.k === 'bet') {
         for (const c of st.chips) scene.remove(c);
+        if (T.zones && Object.hasOwn(T.zones, ev.z)) T.bet = [T.zones[ev.z][0] - 0.03, T.zones[ev.z][1]]; // baccara : le camp choisi
         st.chips = VIP ? plainStack(id, Math.max(1, Math.min(12, Math.round(ev.a / 2500))), T.bet[0], T.bet[1], (i) => Math.floor(i / 3)) : stack(id, toChips(ev.a), T.bet[0], T.bet[1]);
         onSound(VIP ? 'chip' : 'jetons', T.x, T.z);
       }
@@ -1842,6 +1850,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   }
   // un joueur est à la table : les clients reçoivent leurs cartes après lui, et sont réglés quand la banque retourne les siennes
   function withGuests(id, st, events) {
+    if (!TABLES[id].guests.length) return;
     const T = TABLES[id], n = T.guests.length, has = (k, s) => events.some((e) => e.k === k && (!s || (e.s && e.s[0] === s)));
     const list = (s) => [...st.codes].filter(([k]) => k[0] === s).map(([, c]) => c);
     if (has('clear') && has('card', 'd')) {
@@ -1868,6 +1877,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
   // la table est libre (ni joueur assis, ni donne en cours) et quelqu'un la regarde : les clients jouent entre eux
   function idleTables(now) {
     for (const [id, st] of tableState) {
+      if (!TABLES[id].guests.length) continue;
       const T = TABLES[id], place = seatSpots.get(id), busy = place && (place.tag || (seat.id && seat.to === spots.find((o) => o.id === ID + id).pose));
       if (busy) { st.next = now + 5000; continue; }
       if (st.next === Infinity) st.next = now + 5000; // le joueur vient de se lever
@@ -1902,7 +1912,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     }
   }
   // les places des tables et de la borne des caisses, pour les noms au-dessus
-  const seatSpots = new Map([['blackjack', { x: BJ.x, z: BJ.z, tag: null, tagY: 2.1 }], ['poker', { x: HE.x, z: HE.z, tag: null, tagY: 2.1 }], ['cases', { x: VIP ? -8.3 : 6, z: -17.5, tag: null, tagY: 3.0 }]]);
+  const seatSpots = new Map([...(BA ? [['baccara', { x: BA.x, z: BA.z, tag: null, tagY: 2.1 }]] : []), ['blackjack', { x: BJ.x, z: BJ.z, tag: null, tagY: 2.1 }], ['poker', { x: HE.x, z: HE.z, tag: null, tagY: 2.1 }], ['cases', { x: VIP ? -8.3 : 6, z: -17.5, tag: null, tagY: 3.0 }]]);
 
   // =============================================================== nord : tableau des scores et caisses
   const boardCanvas = document.createElement('canvas'); boardCanvas.width = 1024; boardCanvas.height = 480;
@@ -1994,7 +2004,7 @@ export function createCasino(stage, { onLost, onTick, onSound = () => {}, onReac
     const TALK = ['parle', 'ecoute'], IDLE = ['attend', 'patiente', 'regarde'], SEAT = ['assis', 'attable2'], TABLE = ['attable', 'attable2'];
     // croupiers derrière leur table, face aux joueurs
     const dealer = (id, code, T, u) => { const [x, z] = T.at(u, 0), [tx, tz] = T.at(-2, 0); who(id, code, ['attend', 'patiente'], x, z, look(x, z, tx, tz)); round(x, z, 0.25); };
-    dealer('edouard', 'm005', BJ, 0.5); dealer('victoria', 'f014', HE, 1.0); dealer('marcel', 'm020', FULL, 0.5);
+    dealer('edouard', 'm005', BJ, 0.5); dealer('victoria', 'f014', HE, 1.0); dealer('marcel', 'm020', FULL, 0.5); if (BA) dealer('eugenie', 'f016', BA, 0.5);
     { const [x, z] = rlAt(0.3, 2.2); who('anselme', 'm016', IDLE, x, z, RL.ry, { y: 0.25 }); }
     { const [x, z] = [BAR.x + 1.5, BAR.z + 0.15]; who('gaspard', 'm025', IDLE, x, z, look(x, z, BAR.x + 9, BAR.z + 0.4)); }
     // clients assis

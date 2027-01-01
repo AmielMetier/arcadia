@@ -5,7 +5,7 @@ import { jetons, meter, solde, outils, rond } from './barre.js';
 import { fmt } from '../engine/economy.js';
 
 // chaque action a sa couleur et son dessin, les mêmes à toutes les tables
-const LOOK = { deal: ['go', 'play'], hit: ['go', 'plus'], call: ['go', 'check'], stand: ['no', 'hand'], fold: ['no', 'cross'], double: ['or', 'two'], split: ['bleu', 'split'], insure: ['bleu', 'shield'], noinsure: ['no', 'cross'] };
+const LOOK = { deal: ['go', 'play'], hit: ['go', 'plus'], call: ['go', 'check'], stand: ['no', 'hand'], fold: ['no', 'cross'], double: ['or', 'two'], split: ['bleu', 'split'], insure: ['bleu', 'shield'], noinsure: ['no', 'cross'], joueur: ['bleu', 'j'], banque: ['no', 'b'], egalite: ['or', 'egal'] };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -32,6 +32,7 @@ export function mountTable(root, { title, chips, chip: chip0, actions, help, sfx
     for (const b of root.querySelectorAll('[data-chip]')) { b.setAttribute('aria-checked', +b.dataset.chip === chip); b.disabled = chipLocked; }
     for (const b of root.querySelectorAll('[data-a]')) {
       const on = enabled.has(b.dataset.a), first = b.dataset.a === actions[0].id; b.disabled = !on;
+      if (actions[0].keep) continue; // baccara : les trois camps restent affichés
       if (enabled.size) b.hidden = !on; else if (first) b.hidden = chipLocked; else if (!chipLocked) b.hidden = true; // pendant que les cartes tombent, les boutons restent en place
     }
   }

@@ -65,6 +65,26 @@
     "gros": "Oh ! Une main pareille, ça ne me passe pas souvent dessus !"
    }
   },
+  "eugenie": {
+   "nom": "Eugénie",
+   "role": "Croupière de baccara",
+   "voix": "test0c3c4f64",
+   "l": {
+    "bonjour": "Bienvenue au baccara. Joueur ou banque, il suffit de choisir son camp.",
+    "bonjour2": "Bonsoir. Asseyez-vous, ici on perd avec élégance.",
+    "1": "Le baccara, c'est comme le mariage. On choisit un camp, et après on ne décide plus de rien.",
+    "2": "Mon ex misait toujours sur l'égalité. Au lit aussi, il attendait que ça vienne tout seul.",
+    "3": "Neuf, c'est le maximum. Au-delà, on repart de zéro. Comme mon deuxième mari.",
+    "4": "Un client est mort à cette table. Il avait neuf. On a quand même payé la veuve.",
+    "mise": "Joueur, banque, ou égalité ?",
+    "sabot": "Je prépare un nouveau sabot.",
+    "naturel": "C'est un naturel. On ne tire plus.",
+    "tire": "Une carte de plus.",
+    "joueur": "Le joueur l'emporte.",
+    "banque": "La banque l'emporte.",
+    "egal": "Égalité ! Les mises sont rendues."
+   }
+  },
   "marcel": {
    "nom": "Marcel",
    "role": "Croupier, table complète",

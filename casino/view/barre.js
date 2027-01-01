@@ -13,7 +13,7 @@ export const ICO = {
   split: svg('<path d="M12 4v16M8.500 8 4.500 12l4 4M15.500 8l4 4-4 4"/>'), shield: svg('<path d="M12 3.500 5 6v5.500c0 4.300 2.900 7.200 7 9 4.100-1.800 7-4.700 7-9V6z"/>'), check: svg('<path d="m5 12.500 4.800 4.800L19.500 7.500"/>'),
   info: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 11.200v5M12 7.800v.1"/>'), door: svg('<path d="M14 4H6v16h8M11 12h9M17 9l3 3-3 3"/>'),
   undo: svg('<path d="M8.500 5 4 9.500 8.500 14M4.500 9.500H14a5 5 0 0 1 0 10H9"/>'), trash: svg('<path d="M5 7h14M9.500 7V4.500h5V7M7 7l1 12.500h8L17 7"/>'),
-  two: '<em>×2</em>',
+  two: '<em>×2</em>', j: '<em>J</em>', b: '<em>B</em>', egal: '<em>=</em>',
 };
 // jetons : la couleur suit le rang du jeton dans la barre ; au salon VIP les montants sont plus gros, pas les jetons
 const CHIP = ['#7d8794', '#e0243f', '#2467e0', '#0f9a53', '#23202b', '#8a35c9'];

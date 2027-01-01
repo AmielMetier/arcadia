@@ -14,6 +14,7 @@
 <div id="hud">
   <div class="wallet"><span class="purse"><b id="cap">0,00 €</b></span>
     <button id="wheel" class="pill" title="Aller à la grande roue"></button>
+    <button id="defis" class="pill" title="Défis du jour (J)"></button>
     <span id="next" class="pill" title="Prochain bonus du jour"></span></div>
   <div class="tr">
     <button id="btnGo" title="Aller à un jeu (Tab)" aria-label="Aller à un jeu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></button>
@@ -37,10 +38,11 @@
 <script type="importmap">{ "imports": { "three": "../shared/vendor/three/three.module.min.js" } }</script>
 <!-- précharge -->
 <link rel="modulepreload" href="engine/economy.js">
+<link rel="modulepreload" href="engine/defis.js">
+<link rel="modulepreload" href="engine/rng.js">
 <link rel="modulepreload" href="engine/games/slots.js">
 <link rel="modulepreload" href="engine/vip.js">
 <link rel="modulepreload" href="engine/games/wheel.js">
-<link rel="modulepreload" href="engine/rng.js">
 <link rel="modulepreload" href="engine/games/mine.js">
 <link rel="modulepreload" href="view/mine-ui.js">
 <link rel="modulepreload" href="view/barre.js">
@@ -89,6 +91,8 @@
 <link rel="modulepreload" href="engine/games/cases.js">
 <link rel="modulepreload" href="play/blackjack.js">
 <link rel="modulepreload" href="view/table-ui.js">
+<link rel="modulepreload" href="play/baccara.js">
+<link rel="modulepreload" href="engine/games/baccara.js">
 <link rel="modulepreload" href="play/holdem.js">
 <link rel="modulepreload" href="play/cabaret.js">
 <link rel="modulepreload" href="play/cases.js">

@@ -156,14 +156,14 @@ window.HUB_GAMES = [
     id: 'kart',
     pc: true, // clavier, souris ou manette, aucune commande tactile : désactivé sur mobile, voir HUB_MOBILE en bas
     title: 'Cyber Kart GP',
-    pitch: 'Du kart en 3D : drifts, mini-turbos et objets sur sept circuits.', // une phrase courte : vignette et vitrine (la fiche montre desc)
+    pitch: 'Tournois de kart en 3D, avec un T-Rex qui traverse la piste.', // une phrase courte : vignette et vitrine (la fiche montre desc)
     tag: 'Grand Prix',
-    desc: 'Du kart en 3D avec drifts, mini-turbos et objets sur sept circuits déjantés.',
+    desc: 'Du kart en 3D sur sept circuits vivants : un T-Rex traverse la jungle, un dragon crache son feu sur le château, un kraken frappe les abysses. Coupes avec podium et médailles, élimination ou course libre, 12 pilotes.',
     url: 'kart/',
     minPlayers: 1, maxPlayers: 6,
     accent: '#5ff3ff',
     icon: '🏎️', score: 'Meilleurs points',
-    cover: 'kart/img/affiche.jpg?v=5', // affiche 960 × 540 : scène Blender (tools/affiches/)
+    cover: 'kart/img/affiche.jpg?v=6', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
     id: 'convoy',
@@ -357,9 +357,9 @@ window.HUB_GAMES = [
   {
     id: 'casino',
     title: 'Arcadia Casino',
-    pitch: 'Machines à sous, roulette et blackjack, avec de l\'argent pour de faux.',
+    pitch: 'Machines à sous, roulette, blackjack et baccara, avec de l\'argent pour de faux.',
     tag: 'Casino 3D, argent fictif',
-    desc: 'Entre dans un grand casino en 3D avec tes 5 € fictifs du jour : machines à sous, roulette sur grand écran avec tout le salon, blackjack, Casino Hold\'em, caisses à ouvrir, grande roue gratuite toutes les 3 h, et un classement du gain net entre potes.',
+    desc: 'Entre dans un grand casino en 3D avec tes 5 € fictifs du jour : machines à sous, roulette sur grand écran avec tout le salon, blackjack, Casino Hold\'em, baccara, caisses à ouvrir, trois défis par jour, grande roue gratuite toutes les 3 h, et un classement du gain net entre potes.',
     url: 'casino/',
     minPlayers: 1, maxPlayers: 6,
     big: true, // « Gros jeux » : un jeu beaucoup plus complet, rangé à part à l'accueil et dans le salon
@@ -419,7 +419,7 @@ window.HUB_GAMES = [
 window.HUB_GAME_INFO = {
   casino: { genre: 'party', time: '10–30 min',
     keys: [['ZQSD + souris', 'Se déplacer, regarder'], ['E', 'Jouer devant toi, ou parler à quelqu\'un'], ['Tab', 'Aller directement à un jeu'], ['L', 'Classement'], ['C', 'Tes statistiques'], ['Échap', 'Quitter la table']],
-    tips: ['Tu reçois 5 € fictifs chaque jour : rien ne s\'achète, rien ne se gagne pour de vrai.', 'La grande roue est gratuite toutes les 3 heures.', 'Tab ouvre la liste des jeux : pas besoin de traverser la salle.', 'Les gens de la salle ont tous quelque chose à raconter : E pour leur parler.'] },
+    tips: ['Tu reçois 5 € fictifs chaque jour : rien ne s\'achète, rien ne se gagne pour de vrai.', 'La grande roue est gratuite toutes les 3 heures.', 'Touche J : les trois défis du jour rapportent jusqu\'à quelques euros fictifs.', 'Tab ouvre la liste des jeux : pas besoin de traverser la salle.', 'Les gens de la salle ont tous quelque chose à raconter : E pour leur parler.'] },
   backrooms: { genre: 'action', time: 'Plusieurs heures', // un niveau après l'autre : il y en a pour des heures
     keys: [['ZQSD / Flèches', 'Se déplacer'], ['Souris', 'Regarder autour de soi'], ['Maj (Shift)', 'Courir (bruyant, et ça donne soif)'], ['1', 'Allumer / Éteindre la lampe torche'], ['2 3 puis E', 'Choisir une case, utiliser son objet'], ['F', 'Ramasser, actionner, se cacher (échange si l\'inventaire est plein)'], ['T', 'Siffler (trop, et l\'entité arrive)'], ['G', "Poser l'objet de la case choisie"], ['Espace', 'Sauter'], ['C', "S'accroupir / se relever : plus lent, mais silencieux"], ['V', 'Sortir / ranger le caméscope (molette : zoom)'], ['R (maintenu)', 'Radio : parler à ceux qui sont loin (à plusieurs)'], ['Échap', 'Pause'], ['⚙ Réglages', 'Mode Sans souris : les flèches tournent la vue'], ['🎮 Manette', 'Stick gauche : bouger · stick droit : regarder · A : ramasser · X : utiliser · Y : lampe · RB : objet · B : siffler · LB : courir · Menu : pause']],
     // astuces sans rien dévoiler de ce qui attend plus loin : la surprise fait partie du jeu
@@ -445,9 +445,9 @@ window.HUB_GAME_INFO = {
   filrouge: { genre: 'party', time: '5–15 min',
     keys: [['Glisser', 'Tourner la bombe'], ['Molette', 'Zoom'], ['Z/S · Q/D · A/E', 'Pivoter au clavier'], ['Clic', 'Couper, tourner, appuyer'], ['🎮 Manette', 'Stick : curseur · A : couper, appuyer · stick droit : tourner la bombe']],
     tips: ['Décrivez exactement ce que vous voyez, sans interpréter.', 'Les règles du manuel changent à chaque partie.', 'Regardez aussi l\'extérieur de la bombe : lot, tampons, vis.'] },
-  kart: { genre: 'course', time: '10–20 min',
+  kart: { genre: 'course', time: '5–15 min',
     keys: [['Flèches / ZQSD', 'Conduire'], ['Maj en tournant', 'Drift (mini-turbo)'], ['E', 'Utiliser l\'objet'], ['↓ + E', 'Lancer vers l\'arrière'], ['🎮 Manette', 'Stick pour conduire, gâchettes pour accélérer et freiner']],
-    tips: ['Alterne Q et D pendant un drift : le mini-turbo charge deux fois plus vite.', 'Colle-toi derrière un kart pour profiter de l\'aspiration.', 'Une figure en sautant donne un petit turbo à l\'atterrissage.'] },
+    tips: ['Alterne Q et D pendant un drift : le mini-turbo charge deux fois plus vite.', 'Colle-toi derrière un kart pour profiter de l\'aspiration.', 'Une figure en sautant donne un petit turbo à l\'atterrissage.', 'Retombe dans le sens de la pente : tu gardes ta vitesse.', 'Un bandeau rouge annonce la créature qui arrive : elle traverse toujours au même endroit.'] },
   fief: { genre: 'action', time: '10–20 min',
     keys: [['ZQSD + souris', 'Se déplacer, tourner la caméra'], ['Clic', 'Coup de hache'], ['E', 'Ramasser, ranger, charger un brasero · tenir pour relever'], ['F', 'Capacité du métier'], ['Espace · Ctrl', 'Sauter · marcher'], ['Molette', 'Zoom'], ['Échap', 'Pause'], ['🎮 Manette', 'Stick gauche : bouger · stick droit : caméra · RT : hache · X : utiliser · Y : capacité · A : sauter']],
     tips: ['Un bûcheron abat un arbre en trois coups de hache.', 'Chaque arbre donne deux bûches : on n\'en porte qu\'une à la fois.', 'Charge les braseros avant la nuit : un squelette tombé dans leur lumière ne se relève pas.', 'Le guerrier pare de face avec son bouclier : prends-le de côté ou de dos.', 'E devant l\'entrepôt reprend une bûche du stock pour un brasero.', 'Tiens E près d\'un équipier à terre pour le relever.', 'Les chênes donnent des poutres : prends un bout avec E, un équipier prend l\'autre.', 'Le prêtre soigne tous ceux qui restent près de lui : groupez-vous la nuit.', 'F lance la capacité de ton métier : la fusée de la chasseuse éclaire assez pour que les morts restent à terre.', 'Dans la crypte, les deux leviers se tiennent ensemble : il faut être deux.', 'Quand le Roi souffle les torches, rallume-les avec E : leur lumière soigne.', 'Les lueurs dorées dans les bois sont des coffres : bois, vivres, huile ou élixir, mais des morts dorment autour.', 'On porte trois bûches à la fois : E près d\'une autre pour l\'empiler.', 'Prêts avant l\'heure ? Sonnez la cloche du feu de camp pour faire tomber la nuit.'] },

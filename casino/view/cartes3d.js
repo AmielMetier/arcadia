@@ -86,6 +86,17 @@ export function createCards({ std, screenMat, canvasTex, aniso }) {
       g.font = `500 ${0.024 * k}px ${UI}`; g.fillText('LA BANQUE SE QUALIFIE AVEC UNE PAIRE DE 4', X(0), Y(-0.3));
     });
   }
+  function printBaccara(T, y, zones, slots) {
+    return print(T, y, [-1.24, -0.02, -1.24, 1.24], (g, X, Y, k) => {
+      const frame = (u, v) => { g.lineWidth = 0.0025 * k; g.beginPath(); g.roundRect(X(v) - (CARD_W / 2 + 0.006) * k, Y(u) - (CARD_H / 2 + 0.006) * k, (CARD_W + 0.012) * k, (CARD_H + 0.012) * k, 0.018 * k); g.stroke(); };
+      for (const [u, v] of slots) frame(u, v);
+      for (const [key, name] of [['j', 'JOUEUR'], ['e', 'ÉGALITÉ 8 : 1'], ['b', 'BANQUE']]) {
+        const [u, v] = zones[key], w = key === 'e' ? 0.3 : 0.42; g.lineWidth = 0.004 * k; g.beginPath(); g.roundRect(X(v) - w / 2 * k, Y(u) - 0.1 * k, w * k, 0.2 * k, 0.03 * k); g.stroke();
+        g.font = `600 ${(key === 'e' ? 0.034 : 0.05) * k}px ${SERIF}`; g.fillText(name, X(v), Y(u + 0.058));
+      }
+      g.font = `600 ${0.05 * k}px ${SERIF}`; g.fillText('Baccara', X(0), Y(-0.25));
+    });
+  }
   // rampe à jetons devant le croupier
   function tray(T, y, u) {
     const grp = new THREE.Group(), [x, z] = T.at(u, 0); grp.position.set(x, y, z); grp.rotation.y = T.ry - Math.PI / 2;
@@ -97,7 +108,7 @@ export function createCards({ std, screenMat, canvasTex, aniso }) {
     });
     return grp;
   }
-  return { card, show: (mesh, code) => { mesh.geometry = geo(code); }, geo, chip, printBlackjack, printHoldem, tray, mats };
+  return { card, show: (mesh, code) => { mesh.geometry = geo(code); }, geo, chip, printBlackjack, printHoldem, printBaccara, tray, mats };
 }
 
 // les cartes du sous-sol VIP, dessinées à la main

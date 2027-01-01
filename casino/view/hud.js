@@ -1,9 +1,10 @@
 // Arcadia Casino : l'interface par-dessus la salle (solde, bonus du jour, invite, fenêtres).
 import { fmt, fmtPct, stats, STATUS_LABEL, DAILY } from '../engine/economy.js';
+import { BONUS } from '../engine/defis.js';
 
 const $ = (s) => document.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const GAME_NAME = { slots: 'Machine à sous', bonus: 'Bonus du jour', wheel: 'Grande roue', blackjack: 'Blackjack', poker: 'Hold\'em', holdem: 'Hold\'em', roulette: 'Roulette', cases: 'Caisses', cabaret: 'Cabaret', defile: 'Défilé', vip: 'Carte VIP' };
+const GAME_NAME = { slots: 'Machine à sous', bonus: 'Bonus du jour', wheel: 'Grande roue', blackjack: 'Blackjack', baccara: 'Baccara', defi: 'Défi du jour', poker: 'Hold\'em', holdem: 'Hold\'em', roulette: 'Roulette', cases: 'Caisses', cabaret: 'Cabaret', defile: 'Défilé', vip: 'Carte VIP' };
 
 const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -16,6 +17,7 @@ const ICON = {
   cases: ico('<path d="M4 9h16v10H4zM4 9l1.500-4h13L20 9M12 9v4M10 13h4"/>'),
   stage: ico('<path d="M4 4h16M5 4c0 7-.500 11-1 16 3-1 5-5 5.500-16M19 4c0 7 .500 11 1 16-3-1-5-5-5.500-16M8.500 20h7"/>'), lift: ico('<rect x="5" y="3.500" width="14" height="17" rx="1.500"/><path d="M9 10.500 12 7l3 3.500M9 13.500l3 3.500 3-3.500"/>'),
   bar: ico('<path d="M5 5h14l-7 8zM12 13v6M8.5 19h7M8 8.400h8"/>'),
+  defi: ico('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
   board: ico('<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 14v4M8.5 20h7M10 18h4"/>'),
 };
 export function countdown(ms) {
@@ -26,7 +28,7 @@ export function countdown(ms) {
 const put = (el, html) => { if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } };
 export class HUD {
   constructor() {
-    this.cap = $('#cap'); this.next = $('#next'); this.wheel = $('#wheel'); this.prompt = $('#prompt'); this.toastEl = $('#toast'); this.saysEl = $('#says'); this.panel = $('#panel');
+    this.cap = $('#cap'); this.next = $('#next'); this.wheel = $('#wheel'); this.defi = $('#defis'); this.prompt = $('#prompt'); this.toastEl = $('#toast'); this.saysEl = $('#says'); this.panel = $('#panel');
     this.toastT = 0; this.shown = null;
   }
 
@@ -38,6 +40,8 @@ export class HUD {
     this.wheel.classList.toggle('ready', ready);
     put(this.wheel, `${ICON.wheel}${ready ? 'Tourne la roue' : countdown(wheelAt - now)}`);
   }
+
+  defis(list) { put(this.defi, `${ICON.defi}Défis ${list.filter((d) => d.paid).length}/${list.length}`); }
 
   hint(html) {
     if (html === this.shown) return;
@@ -117,13 +121,22 @@ export function brokeHtml(nextAt, wheelAt = 0) {
   </div>`;
 }
 
-const TP = { place: ['door', 'Le hall, sous les lustres'], slots: ['slots', 'Fruit Royal, 5 rouleaux'], mine: ['slots', 'Le loup, les cochons et la roue'], wheel: ['wheel', 'Gratuite toutes les 3 h'], blackjack: ['cards', 'Table de cartes'], poker: ['cards', 'Table de cartes'], roulette: ['roulette', 'Manches de 35 secondes'], cases: ['cases', 'Un lot à chaque fois'], bar: ['bar', 'Boire un verre'], board: ['board', 'Les joueurs du salon'], cabaret: ['stage', 'La revue du Velours'], defile: ['stage', 'Dix tenues sur le podium'], lift: ['lift', 'Prendre l\'ascenseur'] };
+const TP = { place: ['door', 'Le hall, sous les lustres'], slots: ['slots', 'Fruit Royal, 5 rouleaux'], mine: ['slots', 'Le loup, les cochons et la roue'], wheel: ['wheel', 'Gratuite toutes les 3 h'], blackjack: ['cards', 'Table de cartes'], poker: ['cards', 'Table de cartes'], baccara: ['cards', 'Joueur, Banque ou Égalité'], roulette: ['roulette', 'Manches de 35 secondes'], cases: ['cases', 'Un lot à chaque fois'], bar: ['bar', 'Boire un verre'], board: ['board', 'Les joueurs du salon'], cabaret: ['stage', 'La revue du Velours'], defile: ['stage', 'Dix tenues sur le podium'], lift: ['lift', 'Prendre l\'ascenseur'] };
 const tpOf = (s) => TP[s.machine] || TP[s.kind] || ['', ''];
 export function teleportHtml(spots) {
   return `<div class="card wide">
     <h2>Où veux-tu aller ?</h2>
     <div class="tp">${spots.map((s) => `<button data-tp="${s.id}" ${s.ready ? '' : 'class="soon"'}>${ICON[tpOf(s)[0]] || ''}<span>${esc(s.title)}<small>${s.ready ? tpOf(s)[1] : 'bientôt'}</small></span></button>`).join('')}</div>
     <button data-act="close">Fermer</button>
+  </div>`;
+}
+
+export function defisHtml(list, nextAt) {
+  return `<div class="card defis">
+    <h2>Défis du jour</h2>
+    <ul>${list.map((d) => `<li class="${d.paid ? 'ok' : ''}"><div><b>${esc(d.text)}</b><p><i style="width:${Math.min(100, d.have / d.n * 100)}%"></i></p></div><span>${d.paid ? 'Réussi' : `${Math.min(d.have, d.n)}/${d.n}`}</span><em>+${fmt(d.prize)}</em></li>`).join('')}</ul>
+    <p>Les trois réussis : <b>+${fmt(BONUS)}</b> de plus. Nouveaux défis dans ${countdown(nextAt - Date.now())}.</p>
+    <button class="primary" data-act="close">Fermer</button>
   </div>`;
 }
 

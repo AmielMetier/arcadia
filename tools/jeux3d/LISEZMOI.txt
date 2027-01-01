@@ -5,4 +5,5 @@ Modèles 3D de Bastion Clash, Cyber Kart GP et CRS vs Manifs, faits par script d
 
 Un modèle = des morceaux de couleur ; la matière « equipe » prend la couleur du joueur dans le jeu ; part(nom, pivot) sépare une partie
 mobile (tourelle, roue, tête). Après un changement, monter le ?v= de pieces.bin là où le jeu le charge s'il en a un.
+kart.py réunit les modèles de kart_pilotes.py (les 12 pilotes), kart_decors.py (décor des circuits) et kart_creatures.py (créatures et public articulés).
 Tout est modelé dans ces scripts : aucune ressource extérieure.

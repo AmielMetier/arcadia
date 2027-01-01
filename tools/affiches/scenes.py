@@ -274,6 +274,7 @@ def kart():
         v = [(X(y) + (i - 3.5 + q) * w, y, Zz(y)) for y in [-7 + k * 0.4 for k in range(n)] for q in (0, 1)]; mesh(v, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(n - 1)], M(c, 0.12, glow=0.55, coat=1))
     for s in (-1, 1): tube([(X(y) + s * 4.35, y, Zz(y) + 0.42) for y in [-7 + k * 1.2 for k in range(50)]], 0.09, M('#eaf6ff', glow=5)); [cyl(0.05, 0.5, M('#c9b8ff', 0.2, 1), (X(y) + s * 4.35, y, Zz(y) + 0.2)) for y in [-6 + k * 2 for k in range(28)]]
     kart_((-0.75, 0.3, 0.02), 0.32, 'comete', 'nonnon', '#ff2348', 0.84, (0, 0.03)); kart_((2.45, 2.9, 0.02), -0.12, 'fleche', 'runner', '#1f7dff', 0.84); kart_((-2.9, 4.8, 0.03), 0.18, 'buggy', 'leapfrog', '#2fc95a', 0.84)
+    n0 = set(bpy.data.objects); piece('kart', 'trex', (0, 0, 0), 0, 1, '#58a83a'); groupe(n0, (2.6, 19, 0.6), (0, 0, 0.45), 1.45) # le T-Rex qui traverse, derrière le peloton
     for k, (x, y, z) in enumerate(((1.0, 8.5, 1.3), (-0.9, 8.7, 1.3), (2.9, 8.8, 1.3))): y0 = y; box(0.85, 0.85, 0.85, M('#ffd23f', 0.04, glass=0.75, glow=0.5, coat=1), (X(y) + x, y, Zz(y) + z), (0.5, 0.4, k), 0.09); text('?', 0.7, M('#ffffff', glow=6), (X(y) + x, y - 0.1, Zz(y) + z), (PI / 2, 0, 0), 0.05)
     for x, y, r in ((-0.2, 1.75, 0.2), (0.05, 2.0, 0.26), (-1.55, 1.7, 0.2)): ball(r * 0.5, M('#ff8a2a', glow=24), (x, y, 0.25), seg=12)
     for k in range(34): a = random.uniform(-0.6, 0.6); tube([(-0.45 + random.gauss(0, 0.5), 1.6, 0.1), (-0.45 + random.gauss(0, 0.7) + a, 1.6 + random.uniform(0.2, 1), random.uniform(0.15, 0.7))], 0.009, M('#ffb03a', glow=26))

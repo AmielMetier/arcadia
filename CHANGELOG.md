@@ -1,5 +1,17 @@
 # Journal des versions — Arcadia
 
+## 5.207 — 1er janvier 2027
+- **Cyber Kart GP** — place aux tournois : des coupes de plusieurs circuits avec points, podium et médailles, et un mode Élimination où les derniers sortent un par un. La course libre reste là.
+  - Un circuit de coupe se court en un seul tour, à peu près deux minutes
+  - Une coupe interrompue se reprend là où tu l'avais laissée
+- **Cyber Kart GP** — les circuits vivent : un T-Rex et des brachiosaures dans la jungle, un dragon qui crache son feu sur le château, un yéti qui lance des boules de neige, un crabe géant à la plage, un kraken dans les abysses, des moutons sur la route…
+  - Un bandeau rouge prévient quand une grosse créature arrive
+  - Du public au bord de la piste, et des cônes, pneus et caisses à faire voler
+- **Cyber Kart GP** — nouvelle conduite : le kart a du poids, il glisse différemment selon le sol, un choc fait pivoter, et bien retomber d'un saut garde la vitesse.
+- **Cyber Kart GP** — 12 pilotes entièrement refaits, circuits redécorés, menus et images des circuits tout neufs.
+- **Arcadia Casino** — nouvelle table de baccara, tenue par Eugénie : Joueur, Banque ou Égalité.
+- **Arcadia Casino** — trois défis par jour (touche J), avec un petit lot pour chacun et un de plus si tu réussis les trois.
+
 ## 5.206 — 1er janvier 2027
 - **Arcadia Casino** — Lord Jean-Régis de Bordemer a retrouvé l'inspiration : six nouvelles confidences très grivoises, et deux conversations où il se fait remettre à sa place.
 - **Arcadia Casino** — Didier a cinq nouvelles répliques, entre humour noir et mauvaise foi, et de quoi se chamailler avec Nicolas.

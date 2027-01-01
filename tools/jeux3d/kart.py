@@ -1,4 +1,4 @@
-"""Modèles de Cyber Kart GP : les quatre karts, leurs roues, les huit pilotes. Lancer :
+"""Modèles de Cyber Kart GP : les quatre karts, leurs roues, les douze pilotes (kart_pilotes.py). Lancer :
 blender -b --factory-startup -P tools/jeux3d/kart.py            -> kart/models/pieces.bin
 blender -b --factory-startup -P tools/jeux3d/kart.py -- image.png [noms]   -> image de contrôle
 Repère de l'atelier : x vers l'avant du kart, y vers la gauche, z en haut ; mêmes cotes que buildKart / buildDriver de kart/index.html
@@ -120,73 +120,9 @@ def mastodonte():
         cyl(0.075, 0.075, 0.03, (-1.33, s * 0.54, 0.62), 'feu', 16, R(-PI / 2, 'Y')); box(0.34, 0.26, 0.05, (0.95, s * 0.86, 0.86), 'peint', 0.02)
     moteur(-0.98, 1.0, 0.44, 0.56, 0.44); siege(-0.3, 0.96, 0.4); volant(0.45, 1.3); macaron(1.02, 1.17, 0.14, 0.2); train(0.95, 0.84, 0.42, 0.42); train(-0.95, 0.86, 0.5, 0.56); fin(portee=0.8)
 
-# ------------------------------------------------------------------ pilotes : origine = siège, la tête tourne autour de (0.02, 0, 1.08)
-def buste(col, plastron=None, manche=None, gant='gant', jambe='tissu', botte='noir'):
-    if plastron: ball(0.25, (0.15, 0, 0.46), plastron, (0.55, 0.95, 1.2), 20)
-    for s in (-1, 1):
-        sh = Vector((0.0, s * 0.3, 0.68)); co = Vector((0.26, s * 0.4, 0.5)); hd = Vector((0.6, s * 0.21, 0.57)); m = manche or col; ball(0.125, sh, m, seg=14); tube([sh, sh.lerp(co, 0.5) + Vector((0, s * 0.03, 0)), co, co.lerp(hd, 0.6), hd], [0.1, 0.1, 0.092, 0.08, 0.07], m, 14); lathe([(0.075, 0), (0.095, 0.02), (0.095, 0.06), (0.075, 0.08)], gant, hd - Vector((0.07, 0, 0)), 16, R(PI / 2, 'Y')); ball(0.105, hd + Vector((0.03, 0, 0)), gant, (1.1, 0.95, 1), 14); [tube([hd + Vector((0.06, s * (-0.05 + i * 0.045), 0.06)), hd + Vector((0.13, s * (-0.05 + i * 0.045), 0.03)), hd + Vector((0.12, s * (-0.05 + i * 0.045), -0.05))], 0.03, gant, 8) for i in range(3)]
-        tube([(0.06, s * 0.15, 0.2), (0.4, s * 0.2, 0.3), (0.62, s * 0.2, 0.18)], [0.13, 0.115, 0.095], jambe, 14)
-def tete(): part('tete', (0.02, 0, 1.08))
-C = lambda x, y, z: (0.02 + x, y, 1.08 + z)      # coordonnées dans la tête
-def oeil_(x, y, z, r, iris, dir=(1, 0, 0), haut=1.12):
-    """œil brillant : blanc, iris, pupille, reflet ; dir = où il regarde"""
-    d = Vector(dir).normalized(); q = d.to_track_quat('Z', 'Y').to_matrix().to_4x4(); c = Vector(C(x, y, z)); ball(r, c, 'oeil', (1, 1, haut), 18)
-    for a, k, col in ((0.62, 0.0, iris), (0.38, 0.018, 'pupille')): ball(r * (1.0 + k), c, col, (1.03 + k, 1.03 + k, 1.03 + k), 18, q, math.cos(math.asin(a)), 1.0)
-    u = (q @ Vector((0.0, 0.0, 1))) ; ball(r * 0.17, c + d * r * 0.98 + Vector((0, r * 0.28, r * 0.36)), 'oeil', seg=8)
-def casque_boulons(r, z, n, col): [ball(0.018, C(math.cos(i * TAU / n) * r, math.sin(i * TAU / n) * r, z), col, seg=6) for i in range(n)]
-def robot(rouge):
-    buste('peint', None, 'acier', 'gris', 'gris'); prism([(0, 0), (0.05, 0), (0.05, 0.2), (0, 0.24)], 0.34, 'blanc', (0.25, 0, 0.44), None, 0.02); cyl(0.06, 0.06, 0.02, (0.3, 0, 0.55), 'cyan', 20, R(PI / 2, 'Y')); ring(0.075, 0.014, (0.305, 0, 0.55), 'chrome', 22, 6, R(PI / 2, 'Y')); cyl(0.13, 0.15, 0.12, (0, 0, 0.82), 'acier', 20); [ring(0.145, 0.014, (0, 0, 0.85 + i * 0.035), 'noir', 22, 6) for i in range(3)]
-    for s in (-1, 1): lathe([(0.17, 0), (0.17, 0.05), (0.12, 0.13), (0, 0.16)], 'peint', (0, s * 0.31, 0.68), 20, R(-s * 0.75, 'X'))
-    tete(); coque([(0.02 + x, w, 1.08 + a, 1.08 + b, e) for x, w, a, b, e in lisse_([(-0.4, 0.22, -0.2, 0.24, 3), (-0.32, 0.38, -0.32, 0.36, 3.4), (0.0, 0.45, -0.36, 0.41, 3.6), (0.26, 0.42, -0.34, 0.38, 3.6), (0.38, 0.33, -0.27, 0.31, 3.4)])], 'peint', 34)
-    coque([(0.02 + x, w, 1.08 + a, 1.08 + b, 3.6) for x, w, a, b in ((0.3, 0.37, -0.17, 0.27), (0.415, 0.355, -0.16, 0.26), (0.43, 0.33, -0.14, 0.24))], 'chrome', 32); coque([(0.02 + x, w, 1.08 + a, 1.08 + b, 3.6) for x, w, a, b in ((0.38, 0.32, -0.13, 0.23), (0.45, 0.31, -0.12, 0.22), (0.475, 0.26, -0.08, 0.18))], 'visiere', 32)
-    for s in (-1, 1): ball(0.072, C(0.462, s * 0.14, 0.08), 'cyan', (0.35, 1, 1.5), 16); lathe([(0.13, 0), (0.15, 0.02), (0.15, 0.06), (0.1, 0.09), (0.06, 0.09), (0.05, 0.12), (0, 0.12)], 'chrome', C(0, s * 0.43, 0.02), 24, R(-s * PI / 2, 'X')); cyl(0.05, 0.05, 0.02, C(0, s * 0.545, 0.02), 'cyan', 16, R(-s * PI / 2, 'X'), 0)
-    tube([C(0.475, y, -0.045 - 0.03 * math.cos(y * 14)) for y in [-0.1 + i * 0.025 for i in range(9)]], 0.013, 'cyan', 6)
-    coque([(0.02 + x, 0.055, 1.08 + a, 1.08 + b, 3) for x, a, b in ((-0.36, 0.1, 0.34), (-0.1, 0.2, 0.46), (0.2, 0.2, 0.43), (0.34, 0.15, 0.33))], 'blanc', 14); lathe([(0.05, 0), (0.05, 0.04), (0.018, 0.07), (0.014, 0.3), (0, 0.3)], 'chrome', C(-0.05, 0.2, 0.36), 14, R(-0.2, 'X')); ball(0.062, C(-0.05, 0.27, 0.7), 'feu' if rouge else 'dore', seg=14); fin(portee=0.45)
-def cybertype():
-    buste('plomb', None, 'chrome', 'plomb', 'gris'); prism([(0, 0), (0.09, 0.05), (0.1, 0.28), (0, 0.36)], 0.5, 'chrome', (0.2, 0, 0.36), None, 0.03); cyl(0.085, 0.085, 0.02, (0.3, 0, 0.56), 'orange', 22, R(PI / 2, 'Y')); ring(0.11, 0.02, (0.305, 0, 0.56), 'violet', 28, 8, R(PI / 2, 'Y')); cyl(0.13, 0.15, 0.12, (0, 0, 0.82), 'gris', 20); [ring(0.145, 0.014, (0, 0, 0.85 + i * 0.035), 'violet' if i == 1 else 'noir', 22, 6) for i in range(3)]
-    for s in (-1, 1): [lathe([(0.2 - i * 0.02, 0), (0.2 - i * 0.02, 0.03), (0.13, 0.12), (0, 0.15)], 'chrome', (0, s * (0.33 + i * 0.03), 0.72 - i * 0.09), 22, R(-s * 0.75, 'X')) for i in range(2)]; tube([(-0.2, s * 0.14, 0.4), (-0.28, s * 0.16, 0.66), (-0.14, s * 0.14, 0.9)], 0.03, 'noir', 8)
-    tete(); ball(0.43, C(-0.02, 0, 0.05), 'chrome', (1.04, 1, 1.02), 32); lathe([(0.37, -0.3), (0.4, -0.27), (0.4, -0.2), (0.36, -0.17)], 'plomb', C(0, 0, 0), 32)
-    coque([(0.02 + x, w, 1.08 + a, 1.08 + b, 3) for x, w, a, b in ((0.25, 0.33, -0.06, 0.19), (0.4, 0.29, -0.05, 0.18), (0.425, 0.25, -0.02, 0.15))], 'visiere', 28)
-    for s in (-1, 1): ball(0.07, C(0.41, s * 0.13, 0.065), 'violet', (0.35, 1.5, 0.62), 16, R(s * 0.2, 'X')); lathe([(0.14, 0), (0.16, 0.02), (0.16, 0.06), (0.1, 0.1), (0, 0.1)], 'plomb', C(0, s * 0.39, 0.02), 26, R(-s * PI / 2, 'X')); ring(0.1, 0.02, C(0, s * 0.49, 0.02), 'violet', 26, 8, R(PI / 2, 'X')); [tube([C(0.36, s * (0.03 + i * 0.05), -0.13), C(0.34, s * (0.03 + i * 0.05), -0.23)], 0.012, 'noir', 6) for i in range(3)]
-    for k in range(6): a = 0.55 - k * 0.32; prism([(-0.07, -0.05), (0.06, -0.05), (0.03, 0.17 + 0.07 * math.sin(k / 5 * PI)), (-0.1, 0.2 + 0.07 * math.sin(k / 5 * PI))], 0.05, 'chrome' if k % 2 else 'violet', C(math.sin(a) * 0.43 - 0.02, 0, 0.05 + math.cos(a) * 0.42), R(a, 'Y'), 0.012)
-    fin(portee=0.45)
-def protontype():
-    buste('blanc', None, 'blanc', 'gris', 'gris'); ball(0.25, (0.13, 0, 0.5), 'peint', (0.6, 0.95, 1.0), 22); coque(lisse_([(0.27, 0.15, 0.36, 0.44, 3), (0.3, 0.14, 0.37, 0.43, 3)], 2), 'menthe', 18); [lathe([(0.15, 0), (0.15, 0.03), (0.1, 0.1), (0, 0.13)], 'peint', (0, s * 0.31, 0.69), 20, R(-s * 0.75, 'X')) for s in (-1, 1)]
-    tete(); lathe([(0.34, -0.42), (0.4, -0.4), (0.41, -0.3), (0.38, -0.26), (0, -0.24)], 'gris', C(0, 0, 0), 32); ring(0.385, 0.035, C(0, 0, -0.26), 'peint', 36, 10); ring(0.36, 0.014, C(0, 0, -0.215), 'menthe', 36, 6)
-    lathe([(0.12, -0.24), (0.1, -0.18), (0.05, -0.13), (0.03, -0.08), (0, -0.08)], 'chrome', C(0, 0, 0), 20); ball(0.15, C(0, 0, 0.06), 'menthe', seg=20)
-    for col, r, a, b in (('rose', 0.28, 0.6, 0.4), ('menthe', 0.25, -0.7, -0.5), ('rose', 0.31, 1.4, 0.9)): q = R(a, 'X') @ R(b, 'Y'); ring(r, 0.012, C(0, 0, 0.06), col, 44, 6, q); ball(0.035, Vector(C(0, 0, 0.06)) + q @ Vector((r, 0, 0)), 'dore', seg=10)
-    [ball(0.028, C(0.17, s * 0.06, 0.1), 'pupille', (0.5, 1, 1.7), 10) for s in (-1, 1)]; ball(0.46, C(0, 0, 0.05), 'verre_', seg=32, z0=-0.62)
-    lathe([(0.05, 0), (0.05, 0.03), (0.016, 0.05), (0.012, 0.3), (0, 0.3)], 'chrome', C(-0.05, 0.16, 0.46), 12, R(-0.3, 'X')); ball(0.05, C(-0.05, 0.26, 0.76), 'rose', seg=12); fin(portee=0.4)
-def leapfrog():
-    buste('fourp', 'ventre', 'fourp', 'patte', 'tissu', 'foulard'); tete(); coque([(0.02 + x, w, 1.08 + a, 1.08 + b, 2.3) for x, w, a, b, e in lisse_([(-0.42, 0.18, -0.2, 0.12, 2), (-0.3, 0.42, -0.34, 0.27, 2), (0.0, 0.56, -0.39, 0.34, 2), (0.26, 0.48, -0.36, 0.22, 2), (0.42, 0.28, -0.26, 0.06, 2), (0.47, 0.1, -0.18, -0.02, 2)])], 'fourp', 36, angle=70)
-    ball(0.42, C(0.07, 0, -0.2), 'ventre', (0.92, 1.1, 0.42), 26)
-    for s in (-1, 1): ball(0.2, C(0.08, s * 0.24, 0.29), 'fourp', seg=20); oeil_(0.15, s * 0.245, 0.33, 0.15, 'iris_b', (1, s * 0.12, 0.1)); ball(0.205, C(0.08, s * 0.24, 0.3), 'fourf', (1.0, 1.0, 1.0), 20, R(-0.55, 'Y'), 0.42, 1); ball(0.06, C(0.33, s * 0.36, -0.12), 'rosep', (0.45, 1, 0.75), 12); ball(0.014, C(0.47, s * 0.05, 0.0), 'bouche', seg=6)
-    P = [C(0.44 * math.cos(a * 0.9) + 0.03, math.sin(a) * 0.4, -0.16 + 0.12 * a * a) for a in [-1.1 + i * 0.137 for i in range(17)]]; tube(P, 0.018, 'bouche', 8); [ball(0.025, C(-0.1 + 0.1 * i, s * 0.3, 0.27 - 0.05 * i), 'fourf', (1, 1, 0.4), 8) for i in range(2) for s in (-1, 1)]
-    corps(); ring(0.25, 0.07, (0, 0, 0.8), 'foulard', 28, 10, aplat=0.8); [tube([(0.2, 0.06 * i, 0.76), (0.32, 0.08 * i + 0.03, 0.66), (0.33, 0.1 * i + 0.05, 0.52)], [0.04, 0.06, 0.02], 'foulard', 8) for i in (0, 1)]; fin(portee=0.45)
-def nonnon():
-    buste('fourn', 'fourb', 'fourn', 'fourn', 'fourn', 'fourn'); tete(); ball(0.46, C(0, 0, 0), 'fourb', (0.99, 1.08, 0.95), 32); [ball(0.2, C(0.28, s * 0.22, -0.13), 'fourb', (0.8, 1, 0.85), 18) for s in (-1, 1)]
-    for s in (-1, 1): ball(0.155, C(-0.04, s * 0.34, 0.36), 'fourn', (0.6, 1, 1), 18); ball(0.09, C(0.03, s * 0.34, 0.36), 'gris', (0.5, 1, 1), 14); ball(0.13, C(0.35, s * 0.18, 0.06), 'fourn', (0.55, 1.0, 1.35), 18, R(s * -0.5, 'X')); oeil_(0.39, s * 0.165, 0.075, 0.08, 'iris_n', (1, s * 0.1, 0.05))
-    ball(0.17, C(0.37, 0, -0.14), 'fourb', (0.75, 1.15, 0.8), 18); ball(0.06, C(0.5, 0, -0.08), 'pupille', (0.7, 1.35, 0.85), 14); tube([C(0.5, 0, -0.12), C(0.5, 0, -0.18)], 0.012, 'bouche', 6); [tube([C(0.5, 0, -0.18), C(0.49, s * 0.05, -0.21), C(0.47, s * 0.1, -0.19)], 0.013, 'bouche', 6) for s in (-1, 1)]
-    ring(0.42, 0.045, C(-0.02, 0, 0.21), 'foulard', 40, 10, R(-0.2, 'Y') @ Matrix.Diagonal((0.97, 1.05, 1, 1)), 1.3); ball(0.09, C(-0.46, 0, 0.25), 'foulard', seg=14); [tube([C(-0.47, s * 0.03, 0.24), C(-0.62, s * 0.1, 0.12), C(-0.66, s * 0.14, -0.12)], [0.05, 0.07, 0.025], 'foulard', 8) for s in (-1, 1)]; fin(portee=0.45)
-def runner():
-    buste('bleu', 'gant', 'bleu', 'fourn', 'tissu', 'foulard'); tete(); ball(0.44, C(-0.02, 0, 0.02), 'fourp', (0.98, 1.06, 0.95), 32)
-    coque([(0.02 + x, w, 1.08 + a, 1.08 + b, 2.1) for x, w, a, b, e in lisse_([(0.2, 0.3, -0.3, 0.14, 2), (0.4, 0.17, -0.23, 0.04, 2), (0.56, 0.09, -0.17, -0.02, 2), (0.66, 0.045, -0.13, -0.05, 2)])], 'fourp', 24, angle=70); coque([(0.02 + x, w, 1.08 + a, 1.08 + b, 2.1) for x, w, a, b, e in lisse_([(0.16, 0.34, -0.33, -0.06, 2), (0.38, 0.19, -0.25, -0.075, 2), (0.56, 0.092, -0.18, -0.08, 2), (0.65, 0.05, -0.14, -0.08, 2)])], 'fourb', 24, angle=70); ball(0.062, C(0.67, 0, -0.06), 'pupille', (0.85, 1.1, 0.8), 14)
-    for s in (-1, 1):
-        with pose(T(C(-0.04, s * 0.24, 0.3)) @ R(-s * 0.28, 'X') @ R(-0.1, 'Y')): lathe([(0.16, 0), (0.155, 0.1), (0.1, 0.27), (0.055, 0.36)], 'fourp', seg=18, rot=Matrix.Diagonal((0.6, 1, 1, 1)), angle=70); lathe([(0.055, 0.36), (0.02, 0.45), (0, 0.47)], 'fourn', seg=18, rot=Matrix.Diagonal((0.6, 1, 1, 1)), angle=70); ball(0.1, (0.07, 0, 0.13), 'rosep', (0.3, 0.9, 1.7), 14)
-        ball(0.17, C(0.13, s * 0.33, -0.12), 'fourb', (0.9, 0.75, 0.85), 16); [tube([C(0.1, s * 0.4, -0.14 + i * 0.06), C(0.0, s * 0.53, -0.2 + i * 0.09)], [0.05, 0.005], 'fourb', 8) for i in range(3)]; oeil_(0.33, s * 0.17, 0.09, 0.105, 'iris_v', (1, s * 0.15, 0.0)); ball(0.112, C(0.325, s * 0.172, 0.095), 'fourp', (1, 1, 1.12), 18, R(-0.62, 'Y') @ R(s * 0.35, 'X'), 0.45, 1); tube([C(0.42, s * 0.08, 0.235), C(0.36, s * 0.2, 0.275), C(0.28, s * 0.28, 0.25)], [0.012, 0.026, 0.01], 'fourn', 8)
-    [tube([C(0.32, 0.03 * i, 0.4), C(0.24 - 0.06 * abs(i), 0.09 * i, 0.55), C(0.12, 0.12 * i, 0.56)], [0.06, 0.045, 0.006], 'fourp', 8) for i in (-1, 0, 1)]
-    corps(); ring(0.24, 0.085, (0, 0, 0.82), 'echarpe', 28, 10, aplat=0.85); [tube([(-0.2, 0.05 + 0.08 * i, 0.82), (-0.45, 0.12 + 0.1 * i, 0.84), (-0.7, 0.12 + 0.14 * i, 0.76), (-0.92, 0.2 + 0.14 * i, 0.82)], [0.05, 0.07, 0.07, 0.03], 'echarpe', 10) for i in (0, 1)]
-    P = [(-0.3, 0, 0.3), (-0.46, 0, 0.38), (-0.62, 0, 0.56), (-0.72, 0, 0.8), (-0.74, 0, 1.02)]; tube(P, [0.08, 0.13, 0.19, 0.21, 0.165], 'fourp', 16); tube([(-0.74, 0, 1.0), (-0.72, 0, 1.14), (-0.66, 0, 1.28)], [0.168, 0.12, 0.01], 'fourb', 16); fin(portee=0.45)
-def draftpunk():
-    buste('peint', None, 'peint', 'plomb', 'gris', 'plomb'); prism([(0, 0), (0.08, 0.1), (0.1, 0.3), (0.02, 0.42)], 0.46, 'peint', (0.2, 0, 0.36), None, 0.04); prism([(-0.02, 0), (0.02, 0), (0.02, 0.26), (-0.02, 0.26)], 0.05, 'or_', (0.31, 0, 0.44), None, 0.008); prism([(-0.02, 0), (0.02, 0), (0.02, 0.05), (-0.02, 0.05)], 0.22, 'or_', (0.31, 0, 0.58), None, 0.008); ring(0.3, 0.035, (-0.02, 0, 0.3), 'or_', 32, 8, Matrix.Diagonal((0.92, 1.1, 1, 1)))
-    for s in (-1, 1): [(lathe([(0.21 - i * 0.02, 0), (0.21 - i * 0.02, 0.025), (0.14, 0.12), (0, 0.15)], 'peint', (0, s * (0.33 + i * 0.035), 0.73 - i * 0.1), 22, R(-s * 0.75, 'X')), ring(0.205 - i * 0.02, 0.013, (0, s * (0.33 + i * 0.035), 0.73 - i * 0.1), 'or_', 24, 6, R(-s * 0.75, 'X'))) for i in range(2)]
-    tete(); lathe([(0.3, -0.42), (0.38, -0.38), (0.42, -0.2), (0.44, 0.0), (0.43, 0.18), (0.36, 0.34), (0.22, 0.44), (0.0, 0.47)], 'peint', C(0, 0, 0), 36, None, 30); ring(0.4, 0.03, C(0, 0, -0.35), 'or_', 36, 8); prism([(0.2, -0.34), (0.5, -0.22), (0.52, 0.0), (0.44, 0.02), (0.2, 0.02)], 0.5, 'peint', C(0, 0, 0), None, 0.05)
-    prism([(0.2, 0.0), (0.475, 0.0), (0.475, 0.1), (0.2, 0.1)], 0.6, 'visiere', C(0, 0, 0), None, 0.02); prism([(0.15, 0.1), (0.5, 0.09), (0.46, 0.18), (0.3, 0.3), (0.15, 0.3)], 0.56, 'peint', C(0, 0, 0), None, 0.05); [ball(0.034, C(0.468, s * 0.12, 0.05), 'dore', (0.5, 1.7, 0.8), 12) for s in (-1, 1)]; [cyl(0.014, 0.014, 0.02, C(0.5, s * (0.07 + 0.06 * (i % 3)), -0.17 + 0.06 * (i // 3)), 'noir', 8, R(PI / 2, 'Y'), 0) for i in range(6) for s in (-1, 1)]
-    for s in (-1, 1): cyl(0.09, 0.09, 0.04, C(0.05, s * 0.42, 0.06), 'or_', 20, R(-s * PI / 2, 'X')); [ball(0.016, C(0.18 - i * 0.12, s * 0.44, -0.22), 'or_', seg=8) for i in range(4)]
-    coque([(0.02 + x, 0.032, 1.08 + a, 1.08 + b, 3) for x, a, b in ((0.42, 0.14, 0.24), (0.24, 0.32, 0.46), (0.0, 0.4, 0.55), (-0.26, 0.3, 0.46), (-0.4, 0.1, 0.24))], 'or_', 12)
-    for i in range(5): a = i * 0.24; tube([C(-0.02 - 0.05 * i, 0, 0.5 - 0.01 * i), C(-0.14 - 0.09 * i, 0.03 * (-1) ** i, 0.76 - 0.04 * i), C(-0.36 - 0.08 * i, 0.05 * (-1) ** i, 0.72 - 0.12 * i), C(-0.5 - 0.05 * i, 0.03 * (-1) ** i, 0.44 - 0.13 * i)], [0.05, 0.12, 0.12, 0.015], 'foulard' if i % 2 == 0 else 'jaune_', 10)
-    fin(portee=0.45)
-PAL['jaune_'] = ('sombre', '#ffb52e'); PAL['verre_'] = ('verre', '#ffffff')
+from kart_pilotes import PILOTES, fondre   # les pilotes sont dans kart_pilotes.py
+from kart_decors import HABITS             # le bord des circuits, dans kart_decors.py
+from kart_creatures import CREATURES
 # ------------------------------------------------------------------ décors : arbres et montagnes (mètres ; la montagne a un rayon et une hauteur de 1)
 import random
 PAL.update(f1=('feuille', '#4f8f2a'), f2=('feuille', '#66a834'), f3=('feuille', '#7fbd40'), f0=('feuille', '#254a16'), g0=('feuille', '#6a2a0a'), g1=('feuille', '#d9731c'), g2=('feuille', '#e8982a'), g3=('feuille', '#c9501a'), j0=('feuille', '#143813'), j1=('feuille', '#2f7d28'), j2=('feuille', '#4a9a30'), j3=('feuille', '#69b338'), p1=('aiguille', '#2c5c30'), p2=('aiguille', '#386f38'), p3=('aiguille', '#1f4526'), neige=('aiguille', '#f4f8ff'), ecorce=('tronc', '#6b4c34'), ecorce2=('tronc', '#8a6a4a'), palme=('palme', '#5fa52c'), palme2=('palme', '#7dbb3a'), nervure=('palme', '#a8b852'), noix=('tronc', '#5a3b1c'), roc=('mont', '#8d8a86'), roc2=('mont', '#6f6e70'), sapinm=('mont', '#4c6b3c'), pre=('mont', '#7d9a55'), neigem=('mont', '#f2f6fc'))
@@ -239,9 +175,10 @@ def montagne(g):
         _cur['f'].append([b + i for i in q]); _cur['fm'].append('mont'); _cur['ft'].append(PAL[col][1]); _cur['fp'].append(0); _cur['fs'].append((True, 42))
     fin(portee=0.35, force=0.8)
 ROUES = dict(comete=((0.36, 0.32, 0), (0.45, 0.44, 0)), fleche=((0.33, 0.28, 0), (0.48, 0.5, 0)), buggy=((0.5, 0.42, 1), (0.56, 0.5, 1)), mastodonte=((0.42, 0.4, 0), (0.56, 0.58, 0)))
-TOUT = dict(comete=comete, fleche=fleche, buggy=buggy, mastodonte=mastodonte, jordan=lambda: robot(True), marine=lambda: robot(False), cybertype=cybertype, protontype=protontype, leapfrog=leapfrog, nonnon=nonnon, runner=runner, draftpunk=draftpunk,
+TOUT = dict(comete=comete, fleche=fleche, buggy=buggy, mastodonte=mastodonte, **{f.__name__: f for f in PILOTES},
     chene=chene, chene_or=lambda: chene(('g1', 'g2', 'g3'), 'g0', 2), peuplier=peuplier, buisson=buisson, buisson_j=lambda: buisson(('j1', 'j2', 'j3'), 'j0'), geant=geant, moyen=moyen, sapin=sapin, sapin_neige=lambda: sapin(True), palmier0=lambda: palmier(10.5, 1.6, 3), palmier1=lambda: palmier(12.5, 2.8, 4), montagne0=lambda: montagne(1), montagne1=lambda: montagne(4))
-DECORS = 'chene chene_or peuplier buisson buisson_j geant moyen sapin sapin_neige palmier0 palmier1 montagne0 montagne1'.split()
+TOUT.update({f.__name__: f for f in HABITS + CREATURES})
+DECORS = [f.__name__ for f in HABITS + CREATURES] + 'chene chene_or peuplier buisson buisson_j geant moyen sapin sapin_neige palmier0 palmier1 montagne0 montagne1'.split()
 for k, (a, b) in ROUES.items(): TOUT['roue_av_' + k] = lambda a=a: roue(*a); TOUT['roue_ar_' + k] = lambda b=b: roue(*b)
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; noms = a[1:] or list(TOUT)

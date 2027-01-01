@@ -5,6 +5,8 @@ import * as S from '../casino/engine/games/slots.js';
 import { randInt, seeded } from '../casino/engine/rng.js';
 import * as W from '../casino/engine/games/wheel.js';
 import * as RL from '../casino/engine/games/roulette.js';
+import * as BA from '../casino/engine/games/baccara.js';
+import * as DF from '../casino/engine/defis.js';
 import * as BJ from '../casino/engine/games/blackjack.js';
 import * as HO from '../casino/engine/games/holdem.js';
 import * as CA from '../casino/engine/games/cases.js';
@@ -177,6 +179,47 @@ for (const m of Object.values(S.MACHINES)) {
   ok(seen.size === 37, 'le tirage sort tous les numéros de 0 à 36');
 }
 
+// --- baccara
+{
+  const r = seeded(77);
+  ok(BA.total(['9H', '8S']) === 7 && BA.total(['KH', 'TS', 'AC']) === 1 && BA.total(['5H', '5S']) === 0, 'baccara : valeur des mains');
+  ok(BA.bankDraws(5, null) && !BA.bankDraws(6, null) && !BA.bankDraws(3, 8) && BA.bankDraws(3, 9) && BA.bankDraws(4, 2) && !BA.bankDraws(4, 1) && BA.bankDraws(6, 6) && !BA.bankDraws(6, 5) && !BA.bankDraws(7, 6), 'baccara : troisième carte de la banque');
+  ok(BA.payout('joueur', 'joueur', 100) === 200 && BA.payout('banque', 'banque', 100) === 195 && BA.payout('egalite', 'egalite', 100) === 900 && BA.payout('banque', 'egalite', 100) === 100 && BA.payout('egalite', 'banque', 100) === 0, 'baccara : paiements');
+  let sh = null, bad = 0; const n = { joueur: 0, banque: 0, egalite: 0 }, N = 60000;
+  for (let i = 0; i < N; i++) {
+    const g = BA.deal(sh, r); sh = g.shoe; n[g.out]++;
+    const p = BA.total(g.p), b = BA.total(g.b);
+    if ((p > b ? 'joueur' : p < b ? 'banque' : 'egalite') !== g.out || g.p.length > 3 || g.b.length > 3 || (g.natural && (g.p.length > 2 || g.b.length > 2)) || (!g.natural && (BA.total(g.p.slice(0, 2)) <= 5) !== (g.p.length === 3))) bad++;
+  }
+  ok(!bad, 'baccara : chaque donne suit les règles');
+  ok(Math.abs(n.banque / N - 0.4586) < 0.01 && Math.abs(n.joueur / N - 0.4462) < 0.01 && Math.abs(n.egalite / N - 0.0952) < 0.006, `baccara : fréquences (${Object.values(n).map((v) => (v / N * 100).toFixed(1)).join(' / ')} %)`);
+  ok(VP.isSeat('baccara') && VP.isTable('baccara') && !VP.isSeat('vbaccara'), 'baccara : une table de la grande salle seulement');
+}
+// --- défis du jour
+{
+  const t = new Date(2027, 0, 5, 12).getTime(), day = E.dayKey(t);
+  const days = Array.from({ length: 400 }, (_, i) => DF.pick(E.dayKey(t + i * 86400000)));
+  ok(days.every((d) => d.length === 3 && new Set(d).size === 3 && d.every((id) => DF.DEFIS.some((x) => x.id === id))), 'défis : trois différents chaque jour');
+  ok(new Set(days.flat()).size === DF.DEFIS.length, 'défis : tous finissent par sortir');
+  ok(JSON.stringify(DF.pick(day)) === JSON.stringify(DF.pick(day)), 'défis : les mêmes pour tout le monde');
+  for (const d of DF.DEFIS) { // chacun se réussit, le jour où il sort
+    let k = 0; while (!DF.pick(E.dayKey(t + k * 86400000)).includes(d.id)) k++;
+    const at = t + k * 86400000, w = E.newWallet(); w.capital = 1e6;
+    for (let i = 0; i < d.n; i++) {
+      if (d.on === 'bet') E.wager(w, 100, d.games[0], at);
+      else if (d.on === 'kind') E.wager(w, 100, ['slots', 'blackjack', 'roulette'][i], at);
+      else if (d.on === 'win') E.credit(w, 200, d.games[0], { bet: 100, t: at });
+      else if (d.on === 'big') E.credit(w, 500, 'slots', { bet: 100, t: at });
+      else if (d.on === 'who') { E.did(w, { on: 'who', who: 'p' + i }, at); E.did(w, { on: 'who', who: 'p' + i }, at); } else E.did(w, { on: 'do', what: d.what }, at);
+    }
+    const net = E.stats(w).netProfit, won = E.payDefis(w, at);
+    ok(won.some((x) => x.text === d.text && x.prize === d.prize) && E.stats(w).netProfit === net && !E.payDefis(w, at).length, `défi « ${d.text} » : réussi, payé une fois, hors du gain net`);
+  }
+  const w = E.newWallet(); E.defis(w, t); w.defis.n = [99, 99, 99]; const won = E.payDefis(w, t);
+  ok(won.length === 4 && w.capital === won.reduce((a, x) => a + x.prize, 0), 'défis : un lot de plus pour les trois');
+  ok(!E.payDefis(E.load(JSON.parse(JSON.stringify(w)), t), t).length, 'défis : une sauvegarde relue ne paie pas deux fois');
+  ok(E.defis(w, t + 86400000).every((d) => !d.have && !d.paid) && E.load({ defis: { day: 'x' } }).defis === null, 'défis : remis à zéro le lendemain, sauvegarde abîmée ignorée');
+}
 // --- cartes, blackjack
 {
   const s6 = shoe(seeded(2), 6);

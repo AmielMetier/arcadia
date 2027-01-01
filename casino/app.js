@@ -14,6 +14,7 @@ import * as RL from './engine/games/roulette.js';
 import * as CA from './engine/games/cases.js';
 import { isCard } from './engine/cards.js';
 import { playBlackjack } from './play/blackjack.js';
+import { playBaccara } from './play/baccara.js';
 import { playHoldem } from './play/holdem.js';
 import { playCabaret, DEFILE } from './play/cabaret.js';
 import { playCases } from './play/cases.js';
@@ -21,7 +22,7 @@ import { Sfx } from './view/sfx.js';
 import * as RA from './engine/radio.js';
 import * as VP from './engine/vip.js';
 import { loadTracks, RadioPlayer, mountRadio } from './view/radio.js';
-import { HUD, welcomeHtml, brokeHtml, teleportHtml, statsHtml, boardHtml, vipHtml, countdown } from './view/hud.js';
+import { HUD, welcomeHtml, brokeHtml, teleportHtml, statsHtml, defisHtml, boardHtml, vipHtml, countdown } from './view/hud.js';
 import { createParoles } from './view/paroles.js';
 
 const H = window.HubBridge;
@@ -217,6 +218,7 @@ function closePanel() { hud.close(); S.mode = 'walk'; }
 
 function showBroke() { openPanel(brokeHtml(E.nextClaimAt(), E.canWheel(S.wallet) ? 0 : E.wheelReadyAt(S.wallet)), 'dim'); }
 function showStats() { openPanel(statsHtml(S.wallet)); }
+function showDefis() { openPanel(defisHtml(E.defis(S.wallet), E.nextClaimAt())); }
 function showBoard() { openPanel(boardHtml(sortedRows(), S.sort, S.myId)); }
 function showTeleport() { if (casino) openPanel(teleportHtml(casino.spots.filter((s) => s.tp !== false))); }
 
@@ -274,11 +276,12 @@ $('#btnBoard').addEventListener('click', () => { sfx.unlock(); showBoard(); });
 $('#btnStats').addEventListener('click', () => { sfx.unlock(); showStats(); });
 $('#btnGo').addEventListener('click', () => { sfx.unlock(); showTeleport(); });
 hud.wheel.addEventListener('click', () => { sfx.unlock(); if (S.mode === 'walk' && casino) { const s = casino.spots.find((x) => x.id === 'wheel'); casino.teleport(s); if (E.canWheel(S.wallet)) interact(s); } });
+hud.defi.addEventListener('click', () => { sfx.unlock(); showDefis(); });
 $('#btnExit').addEventListener('click', () => exit());
 $('#prompt').addEventListener('click', () => { sfx.unlock(); act(); });
 
 // ------------------------------------------------------------------ jeux
-const act = () => (S.who ? paroles.talkTo(S.who) : interact(S.near)); // touche E : la personne qu'on regarde, sinon le lieu de jeu
+const act = () => { if (!S.who) return interact(S.near); E.did(S.wallet, { on: 'who', who: S.who }); save(); paroles.talkTo(S.who); }; // touche E : la personne qu'on regarde, sinon le lieu de jeu
 function interact(s) {
   if (!s) return;
   if (s.kind === 'board') return showBoard();
@@ -286,7 +289,7 @@ function interact(s) {
   if (s.kind === 'lift') return useLift();
   if (isVip() && ['slots', 'roulette', 'blackjack', 'poker', 'cases'].includes(s.kind) && !E.isBroke(S.wallet) && S.wallet.capital < VP.VIP_MIN) { hud.toast(`Ici, on joue à partir de <b>${E.fmt(VP.VIP_MIN)}</b>. L'ascenseur te ramène au grand casino.`, 5); sfx.play('deny'); return; }
   if (s.kind === 'wheel') return spinBigWheel();
-  if (s.kind === 'bar') { sfx.play('verre'); say('gaspard', S.served === S.level ? ['b0', 'b1', 'b2', 'b3', '1', '2', '3'] : 'bonjour'); S.served = S.level; return; }
+  if (s.kind === 'bar') { E.did(S.wallet, { on: 'do', what: 'drink' }); save(); sfx.play('verre'); say('gaspard', S.served === S.level ? ['b0', 'b1', 'b2', 'b3', '1', '2', '3'] : 'bonjour'); S.served = S.level; return; }
   if (s.kind === 'cabaret') return openCabaret(s);
   if (!s.ready) { hud.toast(`<b>${s.title}</b> ouvre bientôt !`); sfx.play('deny'); return; }
   if (s.kind === 'slots') openSlots(s);
@@ -373,7 +376,7 @@ function spinBigWheel() {
   const now = Date.now();
   if (!E.canWheel(S.wallet, now)) { hud.toast(`La grande roue revient dans <b>${countdown(E.wheelReadyAt(S.wallet) - now)}</b>`, 3); sfx.play('deny'); return; }
   const res = spinWheel(randInt), k = isVip() ? VP.WHEEL_K : 1; res.amount *= k;
-  E.claimWheel(S.wallet, res.amount, now);
+  E.claimWheel(S.wallet, res.amount, now); E.did(S.wallet, { on: 'do', what: 'wheel' }, now);
   S.disp = S.wallet.capital - res.amount; S.wheelSpin = true;
   save();
   sfx.play('lever');
@@ -634,14 +637,14 @@ function openCabaret(s) {
   S.tbl = playCabaret({
     root, sfx, ...(isVip() ? { show: DEFILE } : {}), can: () => E.canBet(S.wallet, cost),
     tip: () => { E.wager(S.wallet, cost, isVip() ? 'defile' : 'cabaret'); S.disp -= cost; S.dirty = true; save(); if (isVip() && paroles && randInt(3) === 0) paroles.say('garance', 'bouquet', { mine: false, micro: true }); },
-    cheer: (tip) => casino.cheer(tip), onClose: () => closeTable(),
+    cheer: (tip) => { casino.cheer(tip); E.did(S.wallet, { on: 'do', what: 'clap' }); save(); }, onClose: () => closeTable(),
   });
 }
 
 // ------------------------------------------------------------------ tables de cartes et caisses
 // Blackjack et Hold'em : une place par table, les cartes posées sur le tapis 3D partent au salon (message `tv`, relayé
 // par l'hôte si l'envoyeur est bien assis à cette table). Caisses : un gros lot (rouge ou or) est annoncé à tous (`drop`).
-const PLAY = { blackjack: playBlackjack, poker: playHoldem, cases: playCases, cabaret: playCabaret };
+const PLAY = { blackjack: playBlackjack, baccara: playBaccara, poker: playHoldem, cases: playCases, cabaret: playCabaret };
 let tablePend = 0; // gains déjà crédités mais pas encore montrés (cartes ou carrousel en cours)
 function openTable(s) {
   if (!casino) return;
@@ -670,7 +673,7 @@ function openTable(s) {
     // la table 3D : pastilles, cartes déjà visibles, jetons gagnés ou ramassés ; le croupier et les voisins parlent
     where: (u, v) => casino.tableScreen(id, u, v), at: (s) => casino.slotAt(id, s), shown: () => casino.shownCards(id), settle: (staked, back) => casino.settleBet(id, staked, back),
     gain: (net) => hud.gain(net, net >= 2000 * (isVip() ? VP.K : 1)),
-    say: (key) => say(s.kind === 'poker' ? 'victoria' : 'edouard', key),
+    say: (key) => say(s.kind === 'poker' ? 'victoria' : s.kind === 'baccara' ? 'eugenie' : 'edouard', key),
     table2: (key) => { const who = (s.kind === 'poker' ? ['bernard', 'chloe'] : ['nadia', 'karim'])[randInt(2)]; setTimeout(() => { if (S.tableId === id) say(who, key); }, 1900); },
     announce: (c, it) => netSend({ t: 'drop', c: c.id, i: c.items.indexOf(it) }),
     onClose: () => closeTable(),
@@ -689,7 +692,7 @@ function closeTable() {
 }
 const TV_SLOT = /^(d\d{1,2}|p[01](\.\d{1,2})?|c[0-4])$/;
 const validTv = (m) => VP.isTable(m.m) && Array.isArray(m.evs) && m.evs.length <= 24 && m.evs.every((e) => e && (
-  e.k === 'clear' || e.k === 'split' || (e.k === 'bet' && Number.isInteger(e.a) && e.a >= 0 && e.a < 1e7)
+  e.k === 'clear' || e.k === 'split' || (e.k === 'bet' && Number.isInteger(e.a) && e.a >= 0 && e.a < 1e7 && (e.z === undefined || ['j', 'b', 'e'].includes(e.z)))
   || ((e.k === 'card' || e.k === 'flip') && typeof e.s === 'string' && TV_SLOT.test(e.s) && (e.c === 'XX' || isCard(e.c)))));
 function dropToast(pid, m) {
   const c = CA.CASES[m.c], it = c && c.items[m.i];
@@ -829,6 +832,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || e.code === 'Enter') { act(); return; }
   if (e.code === 'KeyL') { showBoard(); return; }
   if (e.code === 'KeyC') { showStats(); return; }
+  if (e.code === 'KeyJ') { showDefis(); return; }
   S.keys.add(e.code);
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
@@ -949,6 +953,12 @@ function tick() {
     if (S.mode === 'panel' && hud.panel.querySelector('.broke')) closePanel();
     S.ui && S.ui.refresh();
   }
+  // un défi réussi est payé quand le solde affiché a rattrapé le vrai : jamais avant la fin d'une carte ou d'un rouleau
+  if (S.disp === S.wallet.capital && !S.wheelSpin && !(S.ui && S.ui.busy)) {
+    const won = E.payDefis(S.wallet, now);
+    if (won.length) { S.disp = S.wallet.capital; S.dirty = true; save(); sfx.play('chime'); hud.toast(won.map((d) => `Défi réussi : ${esc(d.text)} <b>+${E.fmt(d.prize)}</b>`).join('<br>'), 6); S.ui && S.ui.refresh(); }
+  }
+  hud.defis(E.defis(S.wallet, now));
   hud.wallet(S.disp, E.nextClaimAt(now), now, E.wheelReadyAt(S.wallet));
   const cd = hud.panel.querySelector('[data-countdown]');
   if (cd) cd.textContent = countdown(+cd.dataset.countdown - now);

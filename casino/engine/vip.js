@@ -7,9 +7,9 @@ export const TIP = 1000;     // un bouquet lancé au défilé : 10 €
 
 // places de jeu, les mêmes noms aux deux étages ; celles du sous-sol commencent par « v »
 export const isVipId = (id) => typeof id === 'string' && id[0] === 'v';
-export const isSeat = (id) => typeof id === 'string' && /^v?(slot\d{1,2}|blackjack|poker|cases)$/.test(id);
+export const isSeat = (id) => typeof id === 'string' && /^(v?(slot\d{1,2}|blackjack|poker|cases)|baccara)$/.test(id);
 export const isMachine = (id) => typeof id === 'string' && /^v?slot\d{1,2}$/.test(id);
-export const isTable = (id) => typeof id === 'string' && /^v?(blackjack|poker)$/.test(id);
+export const isTable = (id) => typeof id === 'string' && /^(v?(blackjack|poker)|baccara)$/.test(id);
 export const isMine = (id) => /^v?slot1[2-4]$/.test(id); // les trois grandes bornes de chaque étage
 export const scale = (list, vip) => (vip ? list.map((c) => c * K) : list);
 
