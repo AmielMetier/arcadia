@@ -200,7 +200,7 @@ for (const sd of ['L', 'R']) {
 const SEAT_Y = 0.43; // assis au poste : hauteur du bassin (le fauteuil du poste)
 const ease = (k, want, dt, rate) => k + (want - k) * Math.min(1, dt * rate);
 
-function animate(a, Q, dt, time) {
+function animate(a, Q, dt, time, steps = null) {
   const B = a.bones;
   const st = a.anim;
   // la vitesse se mesure sur la position affichée (lissée) : les pieds suivent le sol, ils ne glissent pas
@@ -222,7 +222,9 @@ function animate(a, Q, dt, time) {
   const si = st.sit;
   // un cycle = deux pas : 1,45 m en marchant, 2,5 m en courant, plus court accroupi
   const cycle = (1.45 + (2.5 - 1.45) * run) * (1 - 0.4 * cr);
-  st.ph += (dt * st.spd * Math.PI * 2) / cycle;
+  // (ses propres jambes : la phase de ses pas, celle qu'on entend ; le pied se pose devant quand elle tombe juste)
+  if (steps !== null) st.ph = (steps + 0.5) * Math.PI;
+  else st.ph += (dt * st.spd * Math.PI * 2) / cycle;
   const ph = st.ph;
   const pitch = Q.pitch || 0;
   const breath = Math.sin(time * 1.7);
@@ -689,7 +691,7 @@ export function createPlayerAvatars(scene, lamps = LAMPS) {
         a.anim.pz = Q.z;
       }
       a.anim.look = ease(a.anim.look, Math.max(-1.25, Math.min(1.25, look)), dt, 12);
-      animate(a, Q, dt, time);
+      animate(a, Q, dt, time, fp ? fp.steps : null);
       a.bones.Head.scale.setScalar(1);
       // les doigts : la lampe dans la main droite ; à gauche, en vue subjective, l'objet de la case choisie
       poseHand(a, 'R', Q.hasLamp ? 'torch' : null, dt);
@@ -800,10 +802,11 @@ export function createPlayerAvatars(scene, lamps = LAMPS) {
     // ({ R, L } : la lampe, l'objet de la case choisie ; null : main libre). Les bras vont les chercher (aussi loin
     // qu'ils portent) ; renvoie où chaque main est arrivée (le creux de la main), ou null tant que le modèle manque.
     // Sa lampe à lui reste éteinte : c'est celle de la caméra qui éclaire.
-    firstPerson(Q, y, light, dt, time, cam, frame, grips) {
+    // steps : la phase de ses pas (view/camlife.js), null si on ne la connaît pas
+    firstPerson(Q, y, light, dt, time, cam, frame, grips, steps = null) {
       const a = get(Q);
       if (!a.bones) return null;
-      place(a, Q, y, light, dt, time, { cam, frame, grips });
+      place(a, Q, y, light, dt, time, { cam, frame, grips, steps });
       return a.reached;
     },
     // ceux qui ne sont plus dans la partie (partis, déconnectés) : sinon ils restent figés sur place, lampe allumée.

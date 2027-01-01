@@ -5,8 +5,10 @@ import { installMallSfx } from './view/mallAudio.js';
 import { floorKey as mallFloorKey } from './view/mall.js';
 import { hasLineOfSight } from './engine/nav.js';
 import { bfs, CELL_SIZE, cellsOnSeg, T } from './engine/map.js';
-import { createBackroomsScene, setMonsterMode, setSceneOptions, onGlContext, sceneGl } from './view/scene.js';
-import { LEVELS, PRESET_LEVELS } from './view/gfx.js';
+import { createBackroomsScene, setMonsterMode, setSceneOptions, onGlContext, sceneGl, wetField } from './view/scene.js';
+import { PRESET_LEVELS } from './view/gfx.js';
+import { stridePhase } from './view/camlife.js';
+import { setLife } from './view/life.js';
 import { createSlideRide } from './view/slide.js';
 import { MOUTH, SLIDES } from './engine/poolrooms.js';
 import { BackroomsSfx } from './view/sfx.js';
@@ -44,7 +46,8 @@ let boardedAt = -1; // quand ce joueur-ci s'est glissé dans un toboggan (temps 
 const ENTRY_T = 1.1;
 let sfx = null;
 let hud = null;
-let stepDist = 0;
+const stride = stridePhase(); // la phase de ses pas : le bruit, le balancement de la tête et les jambes la partagent
+const roomEar = { t: 0, space: 0.3 }; // l'espace autour de l'oreille, pour l'écho (quelques fois par seconde)
 let stalkCryT = 12; // Level 1 : le prochain cri lointain de l'entité qui rôde
 let callT = 6; // prochaine fois que la voix qui appelle se fait entendre (Level 1, mode VIP)
 let letterN = 0; // lettres ramassées à l'hôtel (pour le registre)
@@ -184,7 +187,7 @@ onGlContext((ok) => {
 // Réglages du joueur (sur cet appareil) : souris, image, accessibilité
 // (tape : « tout au caméscope », l'image entière en 4:3 avec la seule incrustation du caméscope : 'auto' = au Level 17
 // seulement, 'on' = partout, 'off' = jamais)
-const OPT_DEFAULT = { sens: 1, invertY: false, fov: 72, motion: 1, blur: 1, bright: 1, reduceFlashes: false, subs: false, layout: 'auto', quality: 'auto', gfx: {}, mic: 'on', voiceVol: 1, clone: 'off', cloneAsked: false, tape: 'auto' };
+const OPT_DEFAULT = { sens: 1, invertY: false, fov: 72, motion: 1, blur: 1, bright: 1, reduceFlashes: false, subs: false, layout: 'auto', quality: 'auto', gfx: {}, life: {}, mic: 'on', voiceVol: 1, clone: 'off', cloneAsked: false, tape: 'auto' };
 const OPTS = { ...OPT_DEFAULT, ...store.get('backrooms_opts', {}) };
 // anciens réglages : « appuyer pour parler » et « micro ouvert » ne font plus qu'un (la voix de proximité est toujours ouverte)
 if (OPTS.mic !== 'off') OPTS.mic = 'on';
@@ -192,6 +195,7 @@ let detectedQwerty = false;
 const qwerty = () => OPTS.layout === 'qwerty' || (OPTS.layout === 'auto' && detectedQwerty);
 const tapeOn = () => OPTS.tape === 'on' || (OPTS.tape === 'auto' && !!sim && sim.level === MALL_LEVEL);
 function applyOpts() {
+  setLife(OPTS.life);
   setSceneOptions({ fov: OPTS.fov, motion: OPTS.motion, blur: OPTS.blur, brightness: OPTS.bright, reduceFlashes: OPTS.reduceFlashes, quality: OPTS.quality, gfx: OPTS.gfx, tape: tapeOn() });
   if (hud) {
     hud.qwerty = qwerty();
@@ -343,6 +347,14 @@ function askMic(force = false) {
 // toucher une passe en « Perso », les autres gardant ce qu'elles montraient
 const LINES_OF = { auto: 'auto', low: 480, medium: 600, high: 2880, ultra: 2880 };
 const gfxLevels = () => (OPTS.quality === 'custom' ? { ...PRESET_LEVELS.high, lines: 'auto', ...OPTS.gfx } : { ...(PRESET_LEVELS[OPTS.quality] || PRESET_LEVELS.high), lines: LINES_OF[OPTS.quality] || 'auto' });
+// la vie du lieu (view/life.js) : un curseur par système, de 0 (coupé) à 150 %
+const lifeItem = (k, label) => ({
+  label,
+  get: () => OPTS.life[k] ?? 1,
+  set: (v) => setOpt('life', { ...OPTS.life, [k]: +v }),
+  range: [0, 1.5, 0.1],
+  format: (v) => (+v === 0 ? 'coupé' : `${Math.round(v * 100)} %`),
+});
 const gfxItem = (k, label, options) => ({
   label,
   get: () => gfxLevels()[k],
@@ -830,8 +842,16 @@ function stepKind(P) {
     const k = mallFloorKey(m.roomAt(P.x, P.z), P.floor || 0, m.shops, Math.floor(P.x / CELL_SIZE), Math.floor(P.z / CELL_SIZE));
     return k === 'cine' ? 'hotelCarpet' : /carpet/.test(k) ? false : /terrazzo|checker|quarry|annexTile|faience/.test(k) ? 'marble' : true;
   }
-  // Level 1 : le béton de l'entrepôt, une semelle discrète
-  if (sim.level === 1) return 'concrete';
+  // Level 1 et Tuyauteries : le béton, ses flaques (là où le sol les dessine), et la fonte des plaques d'égout
+  if (sim.level === 1 || sim.level === PIPES_LEVEL) {
+    if (scene && scene.metalAt && scene.metalAt(P.x, P.z)) return 'metal';
+    return wetField(P.x, P.z) > (sim.level === 1 ? 0.72 : 0.68) ? 'puddle' : 'concrete';
+  }
+  // Level 7 : les planches des maisons et des pontons ; ailleurs, le sable
+  if (sim.level === OCEAN_LEVEL) {
+    const on = (r) => P.x > r[0] && P.z > r[1] && P.x < r[2] && P.z < r[3];
+    return (sim.fm(0).houses || []).some((h) => h.rooms.some(on) || (h.porch && on([h.porch.x0, h.porch.z0, h.porch.x1, h.porch.z1]))) ? 'wood' : false;
+  }
   // Level 5 : le marbre du hall, la moquette épaisse partout ailleurs
   if (sim.level === HOTEL_LEVEL) {
     const L = sim.fm(0).lobby;
@@ -839,7 +859,7 @@ function stepKind(P) {
     const cz = Math.floor(P.z / CELL_SIZE);
     return L && cx >= L.x0 && cx <= L.x1 && cz >= L.z0 && cz <= L.z1 ? 'marble' : 'hotelCarpet';
   }
-  return sim.level === 1;
+  return false;
 }
 
 // Tuyauteries : les six machines les plus proches de l'oreille (à moins de 24 m), pour sfx.machines. Un brûleur se tait
@@ -1172,7 +1192,6 @@ function startRun({ seed, difficulty, players, run, level, vip = false, from = l
   sfx.setVoiceMode(monstersVip);
   applyOpts();
 
-  stepDist = 0;
   letterN = 0;
   otState.level = -1;
   otState.last = false;
@@ -2253,7 +2272,6 @@ function handleEvent(ev, me) {
       scene = null;
       stageEl.innerHTML = '';
       sim.spectate = 0;
-      stepDist = 0;
       if (hud) {
         // (au milieu d'un toboggan : pas de titre, le seul est celui de l'arrivée ; « LOADING » seulement si ça dure)
         hud.fade(ride ? '' : `LEVEL ${levelName(ev.level)}`, 'LOADING THE TAPE…', 0);
@@ -2667,7 +2685,7 @@ function frame(currentTime) {
     act.struggle = 0;
     act.qte = undefined;
 
-    // Détection de pas pour le son de marche sur moquette
+    // Les pas : le bruit part au moment où le pied se pose (view/camlife.js)
     if (sim.state === 'playing') {
       const moved = Math.hypot(sim.player.x - oldX, sim.player.z - oldZ);
       // un saut : pas de pas en l'air, un choc sourd à la réception
@@ -2675,13 +2693,10 @@ function frame(currentTime) {
       if (airborne && !up && sfx) {
         sfx.step(stepKind(sim.player));
         setTimeout(() => sfx && sfx.step(stepKind(sim.player)), 45);
-        stepDist = 0;
+        stride.land();
       }
       airborne = up;
-      if (!up) stepDist += moved;
-      const stepInterval = sim.player.running ? 1.25 : 0.85;
-      if (stepDist >= stepInterval) {
-        stepDist = 0;
+      if (stride.add(up || moved > 1 ? 0 : moved, sim.player.running)) { // (plus d'un mètre en un pas : un saut de position)
         if (sfx) sfx.step(stepKind(sim.player));
         // l'écho : un pas derrière toi, une fraction de seconde après le tien (il s'arrête quand tu t'arrêtes)
         if (sfx && echoT > 0) {
@@ -2911,7 +2926,10 @@ function frame(currentTime) {
       try {
         // la descente en toboggan prend l'image (le moteur est le même) ; sinon, la scène du niveau
         if (ride && ride.active) ride.render(delta, currentTime / 1000, sim.departT > 0 ? sim.departT : null);
-        else scene.render(sim, currentTime / 1000); // en arrière-plan : la partie tourne, sans image
+        else {
+          scene.setGait(stride.at(a), Math.min(1, runT / 30));
+          scene.render(sim, currentTime / 1000); // en arrière-plan : la partie tourne, sans image
+        }
       } finally {
         if (lerp) {
           Pl.x = cx;
@@ -2919,7 +2937,10 @@ function frame(currentTime) {
         }
       }
     }
-    if (sfx) sfx.setHum(scene.lightHere); // le grésillement des néons autour de soi
+    if (sfx) {
+      sfx.setHum(scene.lightHere); // le grésillement des néons autour de soi
+      sfx.tube(paused || (ride && ride.active) ? null : scene.tube); // et le tube abîmé d'à côté, avec l'éclat qu'on lui voit
+    }
     // le clavier de la porte de secours montre ce qu'on tape (view/hotelExit.js)
     if (hud && sim.level === HOTEL_LEVEL) {
       hotelUi.code = hud.keypadOpen ? hud.keypadCode : null;
@@ -2930,6 +2951,12 @@ function frame(currentTime) {
       const V = sim.viewPlayer(sim.spectate || 0);
       sfx.setListener(V.x, V.z, V.yaw);
       sfx.setRoom(sim.level);
+      sfx.setLevels();
+      if ((roomEar.t -= delta) <= 0) {
+        roomEar.t = 0.25;
+        roomEar.space = spaceAt(sim.fm(V.floor || 0), V.x, V.z);
+        sfx.setSpace(roomEar.space, sim.level === HOTEL_LEVEL && stepKind(V) === 'marble');
+      }
       // Level 17 : les roulettes de la poupée, le projecteur et la bande-son du film, l'écho de la salle où l'on est
       // (installé dès que le son existe : la descente de l'escalier de secours s'en sert depuis le Level 5)
       mallAudio().update(sim.level === MALL_LEVEL ? sim : null, V, delta, { occ: entEar.occ, paused });
@@ -2999,6 +3026,24 @@ if (/[?&]debug(&|=|$)/.test(location.search)) {
     const g = (window.__br.gfx = createGfxDebug(() => scene, () => sim, () => OPTS.quality));
     addEventListener('keydown', (e) => { if (g.key(e.code)) e.preventDefault(); });
   });
+  // la vie du lieu, système par système : F8 (view/lifedebug.js) ; ouverte, elle prend les chiffres au jeu
+  import('./view/lifedebug.js').then(({ createLifeDebug }) => {
+    const g = (window.__br.life = createLifeDebug(() => {
+      const L = (scene && scene.lifeNow) || {};
+      const n = (v, d = 1) => (v || 0).toFixed(d);
+      const T = scene && scene.tube;
+      return {
+        bob: `pas ${n(stride.at())}, tête ${n(L.y * 100)} cm`,
+        sway: `retard ${n(L.lagYaw * 57.3)}° ; ${n(L.lagPitch * 57.3)}°`,
+        breath: `essoufflement ${Math.round(Math.min(1, runT / 30) * 100)} %`,
+        kick: `+${n(L.fov)}°`,
+        neons: T ? `éclat ${Math.round(T.k * 100)} % à ${n(T.d)} m${T.weak ? ' (fatigué)' : ' (mourant)'}` : 'aucun tube abîmé à portée',
+        echo: `espace ${n(roomEar.space, 2)}, grande salle ${Math.round((sfx && sfx.roomPart || 0) * 100)} %`,
+        steps: `sol : ${stepKind(sim && sim.player) || 'moquette'}`,
+      };
+    }));
+    addEventListener('keydown', (e) => { if (g.key(e.code)) e.preventDefault(), e.stopImmediatePropagation(); }, true);
+  });
 }
 
 // Réglages (bouton ⚙ commun aux jeux) : son, et choix Souris / Sans souris
@@ -3026,8 +3071,6 @@ if (window.DDVolume && btnSet) {
         { label: 'Tout au caméscope', get: () => OPTS.tape, set: (v) => setOpt('tape', v), options: [['auto', 'Level 17'], ['on', 'Partout'], ['off', 'Non']] },
         { label: 'Champ de vision', get: () => OPTS.fov, set: (v) => setOpt('fov', +v), range: [60, 100, 2], format: (v) => `${v}°` },
         { label: 'Luminosité', get: () => OPTS.bright, set: (v) => setOpt('bright', +v), range: [0.6, 1.6, 0.05], format: (v) => `${Math.round(v * 100)} %` },
-        { label: 'Caméra à l\'épaule', get: () => OPTS.motion, set: (v) => setOpt('motion', +v), range: [0, 1, 0.1], format: (v) => (+v === 0 ? 'stable' : `${Math.round(v * 100)} %`) },
-        { label: 'Flou de course', get: () => OPTS.blur, set: (v) => setOpt('blur', +v), range: [0, 1, 0.1], format: (v) => (+v === 0 ? 'coupé' : `${Math.round(v * 100)} %`) },
       ], hint: 'Luminosité : réglez-la pour que le carré de gauche soit à peine visible. « Tout au caméscope » : toute la partie est filmée (image 4:3, champ plus serré), l\'interface s\'efface quand rien ne change ; V sort le viseur (zoom, mode nuit).' },
       { title: 'Graphismes', items: [
         { label: 'Qualité', get: () => OPTS.quality, set: (v) => { if (v === 'custom') OPTS.gfx = gfxLevels(); setOpt('quality', v); }, options: [['auto', 'Auto'], ['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute'], ['ultra', 'Ultra'], ['custom', 'Perso']] },
@@ -3042,6 +3085,22 @@ if (window.DDVolume && btnSet) {
         gfxItem('halo', 'Halo des lampes', ['Non', 'Léger', 'Normal', 'Fort']),
         gfxItem('grain', 'Grain de l\'image', ['Non', 'Normal', 'Fort', 'Très fort']),
       ], hint: '« Auto » part de Haute et allège l\'image si l\'ordinateur peine. Toucher une ligne passe en « Perso » : vos choix restent, seule la définition « Auto » s\'adapte encore. Si l\'image saccade, baissez d\'abord la définition, puis les ombres portées et les reflets. Ombres portées : quelques secondes pour apparaître ou disparaître en pleine partie.' },
+      { title: 'Mouvement', items: [
+        { label: 'Caméra à l\'épaule', get: () => OPTS.motion, set: (v) => setOpt('motion', +v), range: [0, 1, 0.1], format: (v) => (+v === 0 ? 'stable' : `${Math.round(v * 100)} %`) },
+        lifeItem('bob', 'Balancement des pas'),
+        lifeItem('sway', 'Inertie des bras'),
+        lifeItem('breath', 'Respiration'),
+        lifeItem('kick', 'Élan en course'),
+        { label: 'Flou de course', get: () => OPTS.blur, set: (v) => setOpt('blur', +v), range: [0, 1, 0.1], format: (v) => (+v === 0 ? 'coupé' : `${Math.round(v * 100)} %`) },
+      ], hint: '« Caméra à l\'épaule » dose tout le reste : à 0, la caméra est stable. Mal au cœur ? Baissez d\'abord le balancement des pas, puis l\'élan (le champ qui s\'ouvre quand on court).' },
+      { title: 'Ambiance', items: [
+        lifeItem('neons', 'Néons fatigués'),
+        lifeItem('low', 'Vapeur au sol'),
+        lifeItem('tubes', 'Grésillement des néons'),
+        lifeItem('amb', 'Bruits du lieu'),
+        lifeItem('echo', 'Écho des salles'),
+        lifeItem('steps', 'Vos pas'),
+      ], hint: 'Les quatre derniers règlent le son, sous le volume général. L\'entité et les autres joueurs gardent toujours leur volume : on doit pouvoir les entendre venir.' },
       { title: 'Voix', items: [
         { label: 'Micro', get: () => OPTS.mic, set: (v) => { setOpt('mic', v); if (v !== 'off' && started) askMic(true); }, options: [['on', 'Activé'], ['off', 'Coupé']] },
         { label: 'Volume des voix', get: () => OPTS.voiceVol, set: (v) => setOpt('voiceVol', +v), range: [0, 2, 0.1], format: (v) => `${Math.round(v * 100)} %` },

@@ -12,6 +12,8 @@
 
 import { growlBuffer } from './entity.js';
 import { PIPES_LEVEL } from '../engine/level2.js';
+import { ROOMS, bigPart, impulse } from './acoustics.js';
+import { life } from './life.js';
 import { vault } from './vault.js'; // les voix d'origine du mode VIP, chiffrées dans data/
 // sons du jeu (backrooms/sfx/) : un dossier par niveau (cris de poursuite, ambiances jouées au hasard, le son de la
 // mort toute proche) ; ce qui est à la racine du dossier sert partout
@@ -160,19 +162,33 @@ export class BackroomsSfx {
     // à convolution, réglée par setRoom). L'ambiance et ton propre souffle restent secs (this.master).
     this.out = c.createGain();
     this.out.connect(this.master);
-    this.verb = c.createConvolver();
+    this.verb = c.createGain(); // l'envoi vers l'écho ; derrière, la petite salle et la grande (setRoom, setSpace)
+    this.verbS = c.createConvolver();
+    this.verbL = c.createConvolver();
+    this.verbSg = this.gainNode(0);
+    this.verbLg = this.gainNode(1);
     this.verbLp = c.createBiquadFilter();
     this.verbLp.type = 'lowpass';
     this.verbLp.frequency.value = 4200;
     this.wet = c.createGain();
-    this.out.connect(this.verb).connect(this.verbLp).connect(this.wet).connect(this.master);
+    this.wetDuck = this.gainNode(1);
+    this.out.connect(this.verb);
+    this.verb.connect(this.verbS).connect(this.verbSg).connect(this.verbLp);
+    this.verb.connect(this.verbL).connect(this.verbLg).connect(this.verbLp);
+    // les curseurs du joueur (life.js, posés par setLevels) : l'écho, les ambiances, ses pas
+    this.volEcho = this.gainNode(1);
+    this.volAmbW = this.gainNode(1);
+    this.volAmbD = this.gainNode(1);
+    this.volSteps = this.gainNode(1);
+    this.volSteps.connect(this.out);
+    this.verbLp.connect(this.wet).connect(this.wetDuck).connect(this.volEcho).connect(this.master);
     // les bus : sons hors du monde (secs), ambiance de la pièce (avec écho), ambiance sèche, musique
     this.ui = c.createGain();
     this.ui.connect(this.master);
     this.bedWet = c.createGain();
-    this.bedWet.connect(this.out);
+    this.bedWet.connect(this.volAmbW).connect(this.out);
     this.bedDry = c.createGain();
-    this.bedDry.connect(this.master);
+    this.bedDry.connect(this.volAmbD).connect(this.master);
     this.music = c.createGain();
     this.music.connect(this.master);
 
@@ -281,9 +297,35 @@ export class BackroomsSfx {
     return a > 0 ? 'right' : 'left';
   }
 
-  // L'écho des couloirs : une réponse impulsionnelle calculée (premières réflexions sur les murs proches, puis une
-  // longue queue qui s'éteint). Level 0 : moquette et faux plafond, un écho moyen ; Level 1 : béton, il traîne ;
-  // Tuyauteries : une galerie carrelée sous des tuyaux, qui sonne comme une cloche.
+  // les curseurs du joueur, à chaque image (l'interrupteur de ?debug aussi)
+  setLevels() {
+    if (!this.volEcho) return;
+    const t = this.ctx.currentTime;
+    this.volWas = this.volWas || {};
+    for (const [k, ns] of [['echo', [this.volEcho]], ['amb', [this.volAmbW, this.volAmbD]], ['steps', [this.volSteps]]]) {
+      const v = life(k);
+      if (this.volWas[k] === v) continue;
+      this.volWas[k] = v;
+      for (const n of ns) n.gain.setTargetAtTime(v, t, 0.05);
+    }
+  }
+
+  // L'espace autour de l'oreille (0 couloir étroit, 1 grande salle ; hard : le marbre du hall de l'hôtel) : les deux
+  // salles du niveau se fondent l'une dans l'autre en une demi-seconde, à force égale
+  setSpace(space, hard = false) {
+    if (!this.verbLg) return;
+    const level = WET(this.roomLevel);
+    const p = bigPart(level, space, hard);
+    if (Math.abs(p - (this.roomPart ?? -1)) < 0.02) return;
+    this.roomPart = p;
+    const R = ROOMS[level] || ROOMS[0];
+    const t = this.ctx.currentTime;
+    this.verbSg.gain.setTargetAtTime(Math.cos((p * Math.PI) / 2), t, 0.35);
+    this.verbLg.gain.setTargetAtTime(Math.sin((p * Math.PI) / 2), t, 0.35);
+    this.verbLp.frequency.setTargetAtTime(R.small.lp + (R.big.lp - R.small.lp) * p, t, 0.35);
+  }
+
+  // L'écho du niveau : ses deux salles (acoustics.js)
   setRoom(level = 0) {
     if (!this.ctx || this.roomLevel === level) return;
     this.roomLevel = level;
@@ -295,42 +337,27 @@ export class BackroomsSfx {
     if (this.phone) this.phone.stop(false);
     if (this.gramo) this.gramo.stop();
     const c = this.ctx;
-    const pipes = level === PIPES_LEVEL;
-    const mall = level === 5; // le Mall : de grands volumes carrelés, une longue queue douce (la salle où l'on est la dose : view/mallAudio.js)
-    // Poolrooms : salle carrelée immense et vide, une queue de 4,5 s et des échos plus francs
-    const len = level === 2 ? 4.5 : mall ? 3.9 : pipes ? 3.5 : level === 1 ? 3.4 : 2.3;
-    const n = Math.floor(c.sampleRate * len);
-    const ir = c.createBuffer(2, n, c.sampleRate);
-    const sr = c.sampleRate;
-    for (let ch = 0; ch < 2; ch++) {
-      const d = ir.getChannelData(ch);
-      const pre = Math.floor(sr * 0.018);
-      const curve = level === 2 ? 2.2 : pipes ? 2.4 : mall ? 2.5 : level === 1 ? 2.6 : 3.4;
-      for (let i = pre; i < n; i++) {
-        const k = (i - pre) / (n - pre);
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, curve) * (pipes ? 0.5 : 0.6);
+    // la salle change le temps d'un silence de l'écho : changer la réponse d'un convoluteur qui sonne claque
+    const R = ROOMS[level] || ROOMS[0];
+    const swap = () => {
+      for (const [cv, room] of [[this.verbS, R.small], [this.verbL, R.big]]) {
+        const [l, r] = impulse(c.sampleRate, room);
+        const ir = c.createBuffer(2, l.length, c.sampleRate);
+        ir.copyToChannel(l, 0);
+        ir.copyToChannel(r, 1);
+        cv.buffer = ir;
       }
-      // quelques échos francs sur les murs (décalés à gauche et à droite) ; la galerie renvoie aussi les plus lointains
-      const echoes = pipes
-        ? [[19, 0.8], [31, 0.75], [58, 0.6], [89, 0.5], [143, 0.42], [211, 0.33], [307, 0.26], [420, 0.18], [560, 0.12]]
-        : [[23, 0.9], [41, 0.6], [67, 0.45], [97, 0.35], [131, 0.25], [173, 0.18]];
-      for (const [ms, a] of echoes) {
-        const i = Math.floor((sr * (ms + (ch ? 7 : 0))) / 1000);
-        if (i < n) d[i] += (Math.random() < 0.5 ? -1 : 1) * a;
-      }
-      if (pipes) {
-        // les tuyaux qui résonnent : des modes métalliques qui sonnent longtemps (fréquence, amplitude, durée)
-        for (const [f, a, dec] of [[183, 0.05, 2.6], [266, 0.04, 2.2], [412, 0.035, 1.8], [589, 0.03, 1.4], [913, 0.02, 1.0], [1342, 0.014, 0.7], [2210, 0.008, 0.45]]) {
-          const w = (2 * Math.PI * f * (1 + (ch ? 0.004 : 0))) / sr;
-          const ph = Math.random() * 6.28;
-          const m = Math.min(n, Math.floor(sr * dec * 2.2));
-          for (let i = pre; i < m; i++) d[i] += Math.sin(w * i + ph) * a * Math.exp(-(i - pre) / (sr * dec * 0.45));
-        }
-      }
+      this.wetDuck.gain.setTargetAtTime(1, c.currentTime, 0.25);
+    };
+    this.roomPart = undefined;
+    this.setSpace(0.4);
+    clearTimeout(this.swapT);
+    if (!this.verbL.buffer) swap();
+    else {
+      this.wetDuck.gain.setTargetAtTime(0, c.currentTime, 0.03);
+      this.swapT = setTimeout(swap, 160);
     }
-    this.verb.buffer = ir;
-    this.wet.gain.setTargetAtTime(level === 2 ? 0.62 : pipes ? 0.55 : level === 1 ? 0.5 : mall ? 0.46 : 0.38, c.currentTime, 0.2);
-    this.verbLp.frequency.value = level === 2 ? 7000 : pipes ? 6000 : level === 1 || mall ? 5200 : 3600;
+    this.wet.gain.setTargetAtTime(R.wet, c.currentTime, 0.2);
     this.setPool(level === 2);
     this.levelBed(level);
     this.entRoom(level);
@@ -672,8 +699,11 @@ export class BackroomsSfx {
     const breathe = this.osc('sine', 0.07);
     const breatheG = this.gainNode(150);
     breathe.connect(breatheG).connect(buzzLp.frequency);
-    const buzzGain = this.gainNode(0.32);
+    const buzzGain = this.gainNode(0.28);
     buzz.connect(buzzLp).connect(buzzGain).connect(this.ambientGain);
+    // les tubes de la pièce ne sont pas accordés : un second, un rien plus haut, fait battre l'accord lentement
+    const buzz2 = this.osc('sawtooth', 120.7);
+    buzz2.connect(this.gainNode(0.55)).connect(buzzLp);
     // le 240 Hz qui grince par moments
     const harm = this.osc('square', 240);
     const harmBp = this.filt('bandpass', 1500, 2.5);
@@ -709,9 +739,9 @@ export class BackroomsSfx {
     const room = this.anyStart(buf);
     const roomLp = this.filt('lowpass', 380);
     this.roomGain = this.gainNode(0.05);
-    room.connect(roomLp).connect(this.roomGain).connect(this.master);
+    room.connect(roomLp).connect(this.roomGain).connect(this.volAmbD);
 
-    for (const o of [buzz, drift, breathe, harm, harmLfo, hum, whine, wob, room]) o.start();
+    for (const o of [buzz, buzz2, drift, breathe, harm, harmLfo, hum, whine, wob, room]) o.start();
   }
 
   // Ton souffle : il s'emballe quand tu sprintes, reste haletant tant que tu n'as pas récupéré, et la peur
@@ -779,17 +809,63 @@ export class BackroomsSfx {
       return;
     }
     this.ambientGain.gain.setTargetAtTime(HUM_DARK + Math.min(1, light) * HUM_LIT, t, 0.3);
-    if (this.humFlutterT === undefined) this.humFlutterT = t + rnd(8, 20);
-    if (light > 0.35 && t > this.humFlutterT) {
-      this.humFlutterT = t + rnd(7, 25);
-      const g = this.humFlutter.gain;
-      let k = t + 0.02;
-      for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) {
-        g.setTargetAtTime(rnd(0.25, 0.55), k, 0.006);
-        k += rnd(0.03, 0.12);
-        g.setTargetAtTime(1, k, 0.015);
-        k += rnd(0.04, 0.15);
+  }
+
+  // Le tube abîmé le plus proche (scene.tube : { l, x, z, k, d }, null si aucun) : on entend ce qu'on voit. k est l'éclat
+  // que la scène vient de lui donner : le bourdon le suit, se tait quand il s'éteint, et chaque saut fait craquer le
+  // ballast. Tout près, c'est tout le bourdonnement de la pièce qui papillote avec lui.
+  tube(T) {
+    if (!this.unlocked || !this.ctx) return;
+    const c = this.ctx;
+    const t = c.currentTime;
+    const on = life('tubes');
+    if (!T || this.dark || !(on > 0)) T = null;
+    let N = this.tubeN;
+    if (!N) {
+      if (!T) return;
+      N = this.tubeN = { l: null, k: 1, hum: this.gainNode(0), crack: this.gainNode(0), flut: 1 };
+      const at = this.place({ x: T.x, z: T.z, rolloff: 1.5, ref: 1.3 }, 1, 0, this.bedWet);
+      N.pan = at.panner;
+      // deux ballasts qui ne sont pas tout à fait d'accord : leur bourdon bat
+      const bp = this.filt('bandpass', 1100, 0.8);
+      for (const f of [120, 121.7]) {
+        const o = this.osc('sawtooth', f);
+        o.connect(bp);
+        o.start();
       }
+      bp.connect(N.hum).connect(at.input);
+      const n = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      const d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() < 0.03 ? Math.random() * 2 - 1 : (Math.random() * 2 - 1) * 0.12;
+      const s = this.anyStart(n);
+      s.connect(this.filt('highpass', 2400, 0.7)).connect(N.crack).connect(at.input);
+      s.start();
+    }
+    if (T && T.l !== N.l) {
+      // un autre tube : l'ancien s'efface, le nouveau prend la place
+      N.hum.gain.setTargetAtTime(0, t, 0.02);
+      if (!(N.moveAt > 0)) N.moveAt = t + 0.1;
+      if (t < N.moveAt) return;
+      N.moveAt = 0;
+      N.l = T.l;
+      N.k = T.k;
+      this.moveTo(N.pan, T.x, T.z);
+    } else N.moveAt = 0;
+    const k = T ? T.k : 0;
+    N.hum.gain.setTargetAtTime(T ? 0.05 * on * (k > 0.1 ? 0.55 + 0.45 * k : 0) : 0, t, T ? 0.008 : 0.15);
+    const jump = T ? Math.abs(k - N.k) : 0;
+    if (jump > 0.015) {
+      N.crack.gain.cancelScheduledValues(t);
+      N.crack.gain.setValueAtTime(0.22 * on * Math.min(1, 0.25 + jump), t);
+      N.crack.gain.setTargetAtTime(0, t + 0.015, 0.02 + 0.03 * jump);
+    }
+    N.k = k;
+    // le bourdonnement de la pièce, pris dans le même défaut (à moins de 5 m)
+    const w = T ? clamp01(1 - T.d / 5) * 0.8 : 0;
+    const f = 1 - w * (1 - k);
+    if (this.humFlutter && t > (this.flutterFree || 0) && Math.abs(f - N.flut) > 0.005) {
+      N.flut = f;
+      this.humFlutter.gain.setTargetAtTime(f, t, 0.008);
     }
   }
 
@@ -1086,13 +1162,36 @@ export class BackroomsSfx {
   // Un pas : étouffé et un peu spongieux sur la moquette humide, sec et claquant sur le béton (hard)
   // pos : { x, z, muffled } pour les pas d'un autre joueur (sinon ce sont les tiens) ; vol : plus bas pour les autres
   // hard : true sur le béton, false sur la moquette, 'tile' sur le carrelage mouillé et 'water' dans l'eau (Poolrooms),
-  // 'soak' sur la moquette noyée (Level 0), 'marble' sur le marbre du hall et 'hotelCarpet' dans les couloirs (Level 5)
+  // 'soak' sur la moquette noyée (Level 0), 'puddle' dans une flaque, 'metal' sur une plaque, 'wood' sur des planches,
+  // 'marble' sur le marbre du hall et 'hotelCarpet' dans les couloirs (Level 5)
   step(hard = false, pos = null, vol = 1) {
     if (!this.unlocked || !this.ctx) return;
     const c = this.ctx;
     const t = c.currentTime;
     const v = 0.8 + Math.random() * 0.4;
-    const dest = pos ? this.at(pos, vol) : this.out;
+    const dest = pos ? this.at(pos, vol) : this.volSteps;
+    if (hard === 'metal') {
+      // une plaque d'acier (grille d'égout, plancher de cabine) : le coup sourd, puis la tôle qui sonne un court instant
+      this.tone(dest, t, 'triangle', 130 * v, 60, 0.06, 0.045 * v);
+      this.burst(dest, t, 0.012, 'bandpass', 2600 * v, 1.5, 0.05 * v);
+      for (const [f, a, d] of [[412, 0.02, 0.22], [987, 0.012, 0.16], [1713, 0.007, 0.11]]) this.tone(dest, t + 0.001, 'sine', f * v, f * v * 0.995, d, a, 0.001);
+      return;
+    }
+    if (hard === 'wood') {
+      // les planches (maisons et pontons du Level 7) : creux dessous, et de temps en temps une lame qui grince
+      this.tone(dest, t, 'triangle', 118 * v, 62, 0.09, 0.06 * v, 0.002);
+      this.burst(dest, t + 0.002, 0.03, 'bandpass', 520 * v, 2.2, 0.05 * v);
+      if (Math.random() < 0.12) this.tone(dest, t + 0.05, 'sawtooth', 310 * v, 260 * v, 0.12, 0.004, 0.03);
+      return;
+    }
+    if (hard === 'puddle') {
+      // une flaque sur le béton : la semelle, puis une lame d'eau mince chassée sur les côtés
+      this.tone(dest, t, 'triangle', 92 * v, 38, 0.06, 0.025 * v);
+      this.burst(dest, t + 0.004, 0.09, 'bandpass', 1500 * v, 0.9, 0.05 * v);
+      this.burst(dest, t + 0.05, 0.12, 'highpass', 3200, 0.7, 0.012 * v);
+      if (Math.random() < 0.6) this.plop(t + rnd(0.09, 0.2), 0.014 * v, dest);
+      return;
+    }
     if (hard === 'water') {
       // pataugeage : l'eau fendue (bruit filtré qui monte et retombe) et deux ou trois gouttes qui retombent
       const n = Math.floor(c.sampleRate * 0.35);
@@ -1343,7 +1442,8 @@ export class BackroomsSfx {
 
   // Poolrooms : des gouttes lointaines, à intervalles irréguliers, d'un côté ou de l'autre
   drips(dt) {
-    if (!this.poolOn || !this.unlocked || !this.ctx) return;
+    const pipes = this.roomLevel === PIPES_LEVEL; // (aux Tuyauteries : la condensation, plus rare et plus loin)
+    if (!(this.poolOn || pipes) || !this.unlocked || !this.ctx) return;
     // près du bord : l'eau qui claque contre la margelle, d'autant plus souvent qu'on en est près
     if (this.lapK > 0.2 && this.lapPos && (this.lapT -= dt) <= 0) {
       this.lapT = rnd(0.5, 2.2) / this.lapK;
@@ -1355,8 +1455,8 @@ export class BackroomsSfx {
     }
     this.dripT -= dt;
     if (this.dripT > 0) return;
-    this.dripT = 0.7 + Math.random() * 3.3;
-    this.plop(this.ctx.currentTime, 0.05 + Math.random() * 0.05, this.at(this.around(6, 24), 1, 0, this.bedWet));
+    this.dripT = (pipes ? 2.5 : 0.7) + Math.random() * (pipes ? 6 : 3.3);
+    this.plop(this.ctx.currentTime, 0.05 + Math.random() * 0.05, this.at(this.around(pipes ? 9 : 6, 24), 1, 0, this.bedWet));
   }
 
   // Une cassette VHS (kind 'tape') : le boîtier qui claque, la cassette qu'on enfonce, le caméscope qui l'avale
@@ -4444,6 +4544,7 @@ export class BackroomsSfx {
         k += rnd(0.05, 0.15);
       }
       f.setValueAtTime(1, k);
+      this.flutterFree = k; // (d'ici là, les tubes abîmés n'y touchent pas : tube)
     }
     this.caption('[power returns]');
   }

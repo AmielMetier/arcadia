@@ -10,6 +10,7 @@ import { Z } from '../engine/level2.js';
 import { createKitInstancer, loadKit } from './kit.js';
 import { hasLineOfSight } from '../engine/nav.js';
 import { buildPlant } from './pipesPlant.js';
+import { life } from './life.js';
 
 const C = CELL_SIZE;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -1420,9 +1421,9 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
   steam.frustumCulled = false;
   steam.renderOrder = 3;
   group.add(steam);
-  const P_ = { x: new Float32Array(MAXP), y: new Float32Array(MAXP), z: new Float32Array(MAXP), vx: new Float32Array(MAXP), vy: new Float32Array(MAXP), vz: new Float32Array(MAXP), age: new Float32Array(MAXP), life: new Float32Array(MAXP), s0: new Float32Array(MAXP), s1: new Float32Array(MAXP), a: new Float32Array(MAXP), rot: new Float32Array(MAXP), spin: new Float32Array(MAXP) };
+  const P_ = { lift: new Float32Array(MAXP), x: new Float32Array(MAXP), y: new Float32Array(MAXP), z: new Float32Array(MAXP), vx: new Float32Array(MAXP), vy: new Float32Array(MAXP), vz: new Float32Array(MAXP), age: new Float32Array(MAXP), life: new Float32Array(MAXP), s0: new Float32Array(MAXP), s1: new Float32Array(MAXP), a: new Float32Array(MAXP), rot: new Float32Array(MAXP), spin: new Float32Array(MAXP) };
   let np = 0;
-  const emit = (x, y, z, vx, vy, vz, life, s0, s1, a) => {
+  const emit = (x, y, z, vx, vy, vz, dur, s0, s1, a, lift = 0.5) => { // lift : ce qui la fait monter (m/s²)
     if (np >= MAXP) return;
     const i = np++;
     P_.x[i] = x;
@@ -1432,7 +1433,8 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
     P_.vy[i] = vy;
     P_.vz[i] = vz;
     P_.age[i] = 0;
-    P_.life[i] = life;
+    P_.life[i] = dur;
+    P_.lift[i] = lift;
     P_.s0[i] = s0;
     P_.s1[i] = s1;
     P_.a[i] = a;
@@ -1452,6 +1454,8 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
   let exitSteam = 1;
 
   const view = {
+    // une plaque d'égout sous le pied (pour le bruit du pas)
+    metalAt: (x, z) => drains.some((d) => Math.hypot(d[0] - x, d[1] - z) < 0.42),
     onDrip: null, // une goutte de condensation tombe dans sa flaque près du joueur ({ x, z }) : la scène la fait entendre
     // le moteur de lumière : la flamme d'un brûleur lèche le sol devant sa lucarne ; un voyant de vanne ou de
     // disjoncteur teinte le mur autour de lui (rouge qui clignote quand le secteur est noir, vert une fois réarmé)
@@ -1563,6 +1567,18 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
         if (!near(l.x, l.z, 22)) continue;
         for (let k = rate('l' + i, 2.5, dt); k > 0; k--) emit(l.x, l.y, l.z, (Math.random() - 0.5) * 0.2, -0.15 - Math.random() * 0.2, (Math.random() - 0.5) * 0.2, 2.6, 0.08, 0.7, 0.22);
       }
+      // des plaques d'égout, une vapeur lente qui reste au ras du sol
+      const low = life('low');
+      if (low > 0) {
+        for (const [i, d] of drains.entries()) {
+          if (!near(d[0], d[1], 16)) continue;
+          for (let k = rate('d' + i, 5 * low, dt); k > 0; k--) {
+            const a = Math.random() * 6.28;
+            const v = 0.3 + Math.random() * 1.5; // (elle s'étale en nappe autour de la plaque avant de se dissiper)
+            emit(d[0] + Math.cos(a) * 0.2, 0.05, d[1] + Math.sin(a) * 0.2, Math.cos(a) * v, 0.08 + Math.random() * 0.12, Math.sin(a) * v, 5, 0.22, 1.05, 0.22, 0.03);
+          }
+        }
+      }
       // devant l'ascenseur : un épais nuage tant que les 4 vannes ne sont pas fermées
       exitSteam += ((sim.open ? 0 : 1) - exitSteam) * Math.min(1, dt * 0.6);
       if (E && exitSteam > 0.02 && near(E.x, E.z, 30)) {
@@ -1588,7 +1604,7 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
         const drag = Math.exp(-2.4 * dt);
         P_.vx[i] *= drag;
         P_.vz[i] *= drag;
-        P_.vy[i] = P_.vy[i] * drag + 0.5 * dt;
+        P_.vy[i] = P_.vy[i] * drag + P_.lift[i] * dt;
         let x = P_.x[i] + P_.vx[i] * dt;
         let z = P_.z[i] + P_.vz[i] * dt;
         const gx = Math.floor(x / C);

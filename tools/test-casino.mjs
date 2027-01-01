@@ -11,6 +11,9 @@ import * as CA from '../casino/engine/games/cases.js';
 import * as MI from '../casino/engine/games/mine.js';
 import * as GU from '../casino/engine/guests.js';
 import { shoe, isCard } from '../casino/engine/cards.js';
+import * as VL from '../casino/view/vie-lieu.js';
+import * as LIFE from '../backrooms/view/life.js';
+import { stridePhase } from '../backrooms/view/camlife.js';
 
 import * as RA from '../casino/engine/radio.js';
 import * as VP from '../casino/engine/vip.js';
@@ -381,6 +384,20 @@ ok(CA.CASES.risquee.items.at(-1).value === 2500 && CA.CASES.highroller.items.at(
   const app = readFileSync(new URL('../casino/app.js', import.meta.url), 'utf8'), body = app.slice(app.indexOf('function onMsg('));
   const self = body.indexOf('if (from === S.myId) return;'), first = body.indexOf("if (m.t === ");
   ok(self > 0 && self < first, 'réseau : le jeu ignore ses propres messages avant de les lire');
+}
+
+{ // réglages de l'image, de la caméra et du son du lieu
+  const keys = Object.keys(VL.LEVELS), app = readFileSync(new URL('../casino/app.js', import.meta.url), 'utf8');
+  ok(VL.PRESETS.every((p) => keys.every((k) => p[k] in VL.LEVELS[k])), 'graphismes : chaque qualité donne un niveau connu à chaque effet');
+  ok(VL.PRESETS.every((p) => VL.valuesOf(p).edges >= 2), 'graphismes : même la qualité la plus légère garde des bords lissés');
+  ok(keys.every((k) => { const row = app.match(new RegExp(`gfxItem\\('${k}'.*`)); return row && Object.keys(VL.LEVELS[k]).every((v) => row[0].includes(`['${v}',`)); }), 'graphismes : chaque niveau de chaque effet est dans le menu');
+  const g = VL.cleanGfx({ mirror: 'coupe', shade: 'zz', halo: 'constructor' });
+  ok(g.mirror === 'coupe' && g.shade === 'fine' && g.halo === 'plein' && VL.cleanGfx(null).def === 'ultra', 'graphismes : un choix abîmé reprend la qualité haute, le reste est gardé');
+  VL.setLife({ bob: 0, blur: 9, echo: 'x' }); ok(VL.life('bob') === 0 && VL.life('blur') === 1.5 && VL.life('echo') === 1, 'vie du lieu : curseurs bornés, valeur abîmée à 100 %');
+  VL.LIEU.cut('echo'); ok(VL.life('echo') === 0 && LIFE.life('echo') === 1, 'vie du lieu : couper un système ici ne touche pas celui des Backrooms'); VL.LIEU.cut('echo', true); VL.setLife(null);
+  ok(VL.marble(24.5) === 1 && VL.marble(13) === 0 && VL.marble(16.5) > 0.3 && VL.marble(16.5) < 0.7, 'écho : marbre dans le hall d\'entrée, moquette dans la salle, moitié sous l\'arche');
+  const st = stridePhase({ walk: 1.7, run: 2.1 }); let steps = 0; for (let i = 0; i < 600; i++) steps += st.add(3.4 / 60, false);
+  ok(steps === 19 || steps === 20, `marche : deux pas par seconde (${steps} en 10 s)`);
 }
 
 { // l'ouverture demande d'emblée tous les modules et les gros fichiers

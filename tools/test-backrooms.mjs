@@ -5079,6 +5079,10 @@ test("puits sans fond : l'entité ne marche plus au-dessus, elle les contourne ;
 // ------------------------------------------------------------------ les bugs relevés par l'audit (5.25)
 import { autoRes, RES_MIN, AUTO_MIN } from '../backrooms/view/autores.js';
 import { runBlur, RADIAL, TURN_MAX } from '../backrooms/view/runblur.js';
+import { KICK, LAG_MAX, STRIDE, camLife, stridePhase } from '../backrooms/view/camlife.js';
+import { TICK, isWeak, tickTube, tubeState } from '../backrooms/view/neons.js';
+import { ROOMS, bigPart, impulse } from '../backrooms/view/acoustics.js';
+import { SYSTEMS, cut, life, setLife } from '../backrooms/view/life.js';
 import { PRESETS, LEVELS, PRESET_LEVELS, presetOf, LOOKS, RELIEF, detailTex, gfxKey, litBy } from '../backrooms/view/gfx.js';
 
 test("à plusieurs : chaque action qu'un invité envoie est acceptée par l'hôte, et il en fait quelque chose (le saut était jeté)", () => {
@@ -6418,6 +6422,133 @@ test("Level 0 : l'hôte part entre l'ouverture de l'ascenseur et la traque — l
   assert.ok(Math.abs(guest.huntT - host.huntT) < 0.02, "l'invité connaît le temps qui reste");
   run(guest, HUNT_DELAY);
   assert.ok(guest.hunt, 'devenu hôte, il lance la traque');
+});
+
+const FULL = { bob: 1, sway: 1, breath: 1, kick: 1 };
+const NONE = { bob: 0, sway: 0, breath: 0, kick: 0 };
+const gaze = (o) => ({ who: 'a', yaw: 0, pitch: 0, moving: false, running: false, air: false, steps: null, tired: 0, ...o });
+
+test('les pas : un seul compteur pour le bruit, la tête et les jambes ; la tête est au plus bas quand un pied se pose', () => {
+  for (const [running, speed] of [[false, 2.1], [true, 4.4]]) {
+    const st = stridePhase();
+    const cam = camLife();
+    const ys = [];
+    const hits = [];
+    for (let i = 0; i < 600; i++) {
+      if (st.add(speed / 60, running)) hits.push(i);
+      ys.push(cam.step(1 / 60, gaze({ moving: true, running, steps: st.at() }), { ...NONE, bob: 1 }).y);
+    }
+    const want = (speed * 10) / (running ? STRIDE.run : STRIDE.walk);
+    assert.ok(Math.abs(hits.length - want) <= 1, `${hits.length} pas en 10 s pour ${want.toFixed(1)}`);
+    // à une image près, chaque pas tombe sur un creux de la tête
+    for (const i of hits.filter((h) => h > 60 && h < 590)) {
+      const lo = Math.min(...ys.slice(i - 6, i + 7));
+      assert.ok(ys.slice(i - 1, i + 2).includes(lo), `pas ${i} : la tête n'est pas au plus bas`);
+    }
+  }
+  // changer d'allure au milieu d'un pas ne fait ni saut de la tête ni double pas
+  const st = stridePhase();
+  st.add(0.8, false);
+  assert.equal(st.add(0.01, true), false);
+  st.land();
+  assert.equal(st.at() % 1, 0, 'retombé d\'un saut : les pieds au sol');
+});
+
+test("la caméra vivante : la tête s'arrête en douceur, les bras traînent sans jamais se perdre, tout à zéro ne bouge rien", () => {
+  const dt = 1 / 60;
+  const cam = camLife();
+  for (let i = 0; i < 100; i++) cam.step(dt, gaze({ moving: true }), FULL);
+  let y = cam.step(dt, gaze({ moving: true }), FULL).y;
+  for (let i = 0; i < 60; i++) {
+    const v = cam.step(dt, gaze(), FULL).y;
+    assert.ok(Math.abs(v - y) < 0.006, 'pas de saut de la tête à l\'arrêt');
+    y = v;
+  }
+  assert.ok(Math.abs(y) < 0.005, 'au repos, il ne reste que la respiration');
+  // tourner : les bras restent derrière, d'un écart borné, puis rattrapent (à 30 comme à 144 images par seconde)
+  const lags = [30, 144].map((hz) => {
+    const c = camLife();
+    let L;
+    c.step(1 / hz, gaze(), FULL);
+    for (let i = 1; i <= hz / 2; i++) L = c.step(1 / hz, gaze({ yaw: (i / hz) * 0.6 }), FULL).lagYaw;
+    for (let i = 0; i < hz; i++) assert.ok(Math.abs(c.step(1 / hz, gaze({ yaw: 40 }), FULL).lagYaw) <= LAG_MAX + 1e-9);
+    assert.ok(Math.abs(c.step(1 / hz, gaze({ yaw: 40 }), FULL).lagYaw) < 0.002, 'une seconde après, ils ont rattrapé');
+    return L;
+  });
+  assert.ok(lags[0] < -0.03, 'vers la gauche, la main est encore à droite');
+  assert.ok(Math.abs(lags[0] - lags[1]) < 0.003, `le même retard à toute cadence (${lags})`);
+  // passer de π à -π, ou changer de joueur regardé : pas d'élan
+  const w = camLife();
+  w.step(dt, gaze({ yaw: Math.PI - 0.01 }), FULL);
+  assert.ok(Math.abs(w.step(dt, gaze({ yaw: -Math.PI + 0.01 }), FULL).lagYaw) < 0.03);
+  assert.equal(w.step(dt, gaze({ who: 'b', yaw: 2 }), FULL).lagYaw, 0);
+  // l'élan
+  for (let i = 0; i < 60; i++) y = w.step(dt, gaze({ who: 'b', moving: true, running: true }), FULL).fov;
+  assert.equal(y, KICK);
+  // tout coupé : rien ne bouge
+  const z = w.step(dt, gaze({ who: 'b', yaw: 3, moving: true, running: true, tired: 1 }), NONE);
+  for (const k in z) if (k !== 'handY') assert.ok(Math.abs(z[k]) < 1e-12, k);
+});
+
+test('les réglages de la vie du lieu : une valeur abîmée vaut 1, un interrupteur de debug coupe sans rien changer', () => {
+  setLife({ bob: 0.4, sway: 'beaucoup', kick: -2, echo: 9 });
+  assert.deepEqual([life('bob'), life('sway'), life('kick'), life('echo')], [0.4, 1, 1, 1.5]);
+  cut('bob');
+  assert.equal(life('bob'), 0);
+  cut('bob', true);
+  assert.equal(life('bob'), 0.4);
+  setLife(null);
+  assert.ok(Object.keys(SYSTEMS).every((k) => life(k) === 1));
+});
+
+test('les néons fatigués : quelques-uns, 5 à 15 % de tremblement, une micro-coupure de temps en temps ; doux si on réduit les flashs', () => {
+  const lights = createLevel0(7).floors ? createLevel0(7).floors[0].lights : createLevel0(7)[0].lights;
+  const on = lights.filter((l) => l.state === 'on');
+  const part = on.filter(isWeak).length / on.length;
+  assert.ok(part > 0.05 && part < 0.2, `${Math.round(part * 100)} % des néons allumés`);
+  let s = 5;
+  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const life10 = (weak, o) => {
+    const f = tubeState(weak, rnd);
+    return Array.from({ length: Math.round(600 / TICK) }, () => (f.k = tickTube(f, { rnd, ...o })));
+  };
+  const w = life10(true, {});
+  const dips = w.filter((k) => k < 1 && k > 0.5);
+  assert.ok(Math.min(...dips) >= 0.85 - 1e-9 && dips.length / w.length > 0.05 && dips.length / w.length < 0.4, `il tremble ${Math.round((dips.length / w.length) * 100)} % du temps`);
+  const cuts = w.filter((k, i) => k < 0.5 && !(w[i - 1] < 0.5)).length;
+  assert.ok(cuts >= 5 && cuts <= 40, `${cuts} micro-coupures en 10 minutes`);
+  assert.ok(Math.min(...life10(true, { soft: true })) >= 0.95 - 1e-9 && Math.min(...life10(false, { soft: true })) >= 0.7, 'flashs réduits : plus rien ne s\'éteint');
+  assert.ok(life10(true, { amount: 0 }).every((k) => k === 1), 'réglage à zéro : il tient');
+  const f = life10(false, {});
+  assert.ok(f.includes(0) && f.filter((k) => k === 1).length / f.length > 0.6, 'le tube mourant claque comme avant');
+});
+
+test('acoustique : la moquette étouffe, le carrelage des Poolrooms traîne ; un couloir sonne plus court qu\'une halle', () => {
+  const sr = 12000;
+  let s = 9;
+  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  // la durée de réverbération : l'énergie qui reste (Schroeder), de -5 à -25 dB, prolongée à -60
+  const rt = (room) => {
+    const d = impulse(sr, room, rnd)[0];
+    const e = new Float64Array(d.length + 1);
+    for (let i = d.length - 1; i >= 0; i--) e[i] = e[i + 1] + d[i] * d[i];
+    const at = (db) => e.findIndex((v) => v <= e[0] * Math.pow(10, db / 10)) / sr;
+    return (at(-25) - at(-5)) * 3;
+  };
+  const T = ROOMS.map((R) => [rt(R.small), rt(R.big)]);
+  T.forEach(([a, b], i) => assert.ok(a < b * 0.75, `niveau ${i} : petite salle ${a.toFixed(2)} s, grande ${b.toFixed(2)} s`));
+  assert.ok(T[0][1] < 1 && T.every((r, i) => !i || r[1] > T[0][1] * 1.5), `Level 0 le plus sec (${T[0][1].toFixed(2)} s)`);
+  assert.ok(T.every((r, i) => i === 2 || r[1] < T[2][1]), `Poolrooms le plus long (${T[2][1].toFixed(2)} s)`);
+  for (let l = 0; l < ROOMS.length; l++) {
+    let was = -1;
+    for (let sp = 0; sp <= 1.001; sp += 0.05) {
+      const p = bigPart(l, sp);
+      assert.ok(p >= was && p >= 0 && p <= 1, 'plus grand, plus long');
+      was = p;
+    }
+  }
+  assert.equal(bigPart(4, 0.1, true), 1, 'le hall de marbre de l\'hôtel');
+  assert.ok(bigPart(4, 0.1) < 0.05, 'ses couloirs de moquette');
 });
 
 test('Flou de course : il monte en courant, s\'éteint au pas, reste borné, et se coupe net', () => {
