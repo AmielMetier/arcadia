@@ -179,15 +179,15 @@ export class Sfx {
   // le brouhaha de la salle : deux lectures qui se recouvrent en fondu, sans claquement au raccord
   // une voix dans la salle : { x, y, z, face } = la bouche et vers où elle parle. Tout suit la distance à chaque image (place) :
   // force, aigus mangés par l'air et par le dos tourné, part de la salle, direction (son binaural)
-  speak(buffer, at, dur, from, { vol = 1, close = 1.6 } = {}) {
+  speak(buffer, at, dur, from, { vol = 1, close = 1.6, carry = 1 } = {}) { // carry : sonorisée, la voix porte plus loin (0,35 = trois fois)
     const c = this.ctx, s = c.createBufferSource(), low = c.createBiquadFilter(), dry = c.createGain(), wet = c.createGain(), p = c.createPanner();
     s.buffer = buffer; low.type = 'lowpass'; low.Q.value = 0.4;
     p.panningModel = 'HRTF'; p.rolloffFactor = 0; // la direction seulement : la force est calculée ici
     s.connect(low); low.connect(dry).connect(p).connect(this.voice); low.connect(wet).connect(this.hallway);
     const o = { s, done: false, end: null };
     o.place = (m, first) => {
-      const l = this.ear || { x: m.x, z: m.z }, dx = l.x - m.x, dz = l.z - m.z, d = Math.hypot(dx, dz) || 0.01, t = c.currentTime, set = (q, v) => (first ? q.setValueAtTime(v, t) : q.setTargetAtTime(v, t, 0.07));
-      const front = 0.5 + 0.5 * (dx * Math.sin(m.face) + dz * Math.cos(m.face)) / d; // 1 : face à nous, 0 : de dos
+      const l = this.ear || { x: m.x, z: m.z }, dx = l.x - m.x, dz = l.z - m.z, r = Math.hypot(dx, dz) || 0.01, d = r * carry, t = c.currentTime, set = (q, v) => (first ? q.setValueAtTime(v, t) : q.setTargetAtTime(v, t, 0.07));
+      const front = carry < 1 ? 1 : 0.5 + 0.5 * (dx * Math.sin(m.face) + dz * Math.cos(m.face)) / r; // 1 : face à nous, 0 : de dos
       const far = Math.max(0, 1 - Math.max(0, d - 9) / 5), side = 0.55 + 0.45 * front;
       set(dry.gain, vol * Math.min(1.1, Math.pow(close / Math.max(d, 0.8), 1.25)) * side * far);
       set(wet.gain, vol * 0.2 * Math.min(1, 0.35 + d / 6) * Math.min(1, Math.pow(6 / Math.max(d, 1), 0.6)) * far);

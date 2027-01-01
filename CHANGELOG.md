@@ -1,5 +1,12 @@
 # Journal des versions — Arcadia
 
+## 5.205 — 1er janvier 2027
+- **Arcadia Casino** — les gens du salon VIP parlent aussi : 28 personnages, avec leur prénom, leur voix et leurs phrases.
+  - Garance présente le défilé au micro : elle annonce les tenues, le final, et te remercie parfois pour un bouquet
+  - Auguste au blackjack, Éléonore au Hold'em et Léopold à la roulette annoncent les totaux et les numéros
+  - Cyprien te sert au bar Le Diamant, et les clients discutent entre eux au premier rang, au bar et aux tables
+  - Approche-toi de quelqu'un et appuie sur E pour lui parler
+
 ## 5.204 — 1er janvier 2027
 - **Arcadia Casino** — on se promène enfin comme quelqu'un : la tête accompagne les pas, on respire, et le champ de vision s'ouvre un peu quand on court.
   - Chaque bruit de pas tombe quand le pied se pose

@@ -77,16 +77,16 @@ const gfxNow = () => S.gfx || (S.bloom ? PRESETS[S.q] : { ...PRESETS[S.q], halo:
 setLife(S.life);
 // force d'un son du salon VIP selon la distance : 1 à moins de 2 m, plus rien au-delà de 12 m (dans la grande salle, les sons sont placés dans l'espace)
 const hear = (x, z) => Math.max(0, Math.min(1, 1 - (Math.hypot(casino.pos.x - x, casino.pos.z - z) - 2.7) / 10)) ** 2;
-const BAR_LINES = ['🍸 Le barman te sert un cocktail sans alcool, offert par la maison.', '☕ Un café serré pour garder la tête froide.', '🥤 Un diabolo menthe, et la tête reste claire.', '🍋 Une citronnade bien fraîche : sans alcool, ici on joue lucide.']; // au salon VIP
-let paroles = null; // les gens de la grande salle parlent
-const say = (id, key, o) => paroles && paroles.say(id, key, o);
+let paroles = null; // les gens de la salle parlent
+const ici = (id) => (S.level === 'vip' ? VP.PERSONNEL[id] : id); // au sous-sol, d'autres tiennent les mêmes places
+const say = (id, key, o) => paroles && paroles.say(ici(id), key, o);
 function build(level) {
   const hall = level === 'hall';
   const c = createCasino($('#stage'), { level, gfx: valuesOf(gfxNow()), onFoot: (ground, run) => sfx.footstep(ground, run), onLost: () => hud.toast('Affichage 3D interrompu : recharge la page', 8), onTick: () => sfx.play('peg', hall ? { x: 0, z: 2 } : {}),
     onSound: (n, x, z, vol = 1) => sfx.play(n, hall ? { x, z, vol, game: true } : { vol: hear(x, z) }), onReact: (id, won) => paroles && paroles.react(id, won) });
   sfx.floor(level);
   if (paroles) paroles.dispose();
-  paroles = hall ? createParoles({ sfx, hud, gens: c.gens, pos: c.pos, opts: S }) : null;
+  paroles = createParoles({ sfx, hud, gens: c.gens, pos: c.pos, opts: S, dir: hall ? 'voix' : 'voix/vip' });
   return c;
 }
 try { casino = build(S.level); }
@@ -286,8 +286,7 @@ function interact(s) {
   if (s.kind === 'lift') return useLift();
   if (isVip() && ['slots', 'roulette', 'blackjack', 'poker', 'cases'].includes(s.kind) && !E.isBroke(S.wallet) && S.wallet.capital < VP.VIP_MIN) { hud.toast(`Ici, on joue à partir de <b>${E.fmt(VP.VIP_MIN)}</b>. L'ascenseur te ramène au grand casino.`, 5); sfx.play('deny'); return; }
   if (s.kind === 'wheel') return spinBigWheel();
-  if (s.kind === 'bar' && isVip()) { hud.toast(BAR_LINES[Math.floor(Math.random() * BAR_LINES.length)], 4); sfx.play('drink'); return; }
-  if (s.kind === 'bar') { sfx.play('verre'); say('gaspard', S.served ? ['b0', 'b1', 'b2', 'b3', '1', '2', '3'] : 'bonjour'); S.served = true; return; }
+  if (s.kind === 'bar') { sfx.play('verre'); say('gaspard', S.served === S.level ? ['b0', 'b1', 'b2', 'b3', '1', '2', '3'] : 'bonjour'); S.served = S.level; return; }
   if (s.kind === 'cabaret') return openCabaret(s);
   if (!s.ready) { hud.toast(`<b>${s.title}</b> ouvre bientôt !`); sfx.play('deny'); return; }
   if (s.kind === 'slots') openSlots(s);
@@ -525,7 +524,7 @@ function rlApply(st) {
 // Anselme annonce la manche à ceux qui sont assis à la roulette ou juste à côté
 function croupier(key) {
   if (!casino) return;
-  const a = casino.gens.people.find((p) => p.id === 'anselme');
+  const a = casino.gens.people.find((p) => p.id === ici('anselme'));
   if (S.mode === 'roulette') say('anselme', key); else if (S.mode === 'walk' && a && Math.hypot(a.root.position.x - casino.pos.x, a.root.position.z - casino.pos.z) < 9) say('anselme', key, { mine: false });
 }
 
@@ -634,7 +633,7 @@ function openCabaret(s) {
   const cost = isVip() ? VP.TIP : 100;
   S.tbl = playCabaret({
     root, sfx, ...(isVip() ? { show: DEFILE } : {}), can: () => E.canBet(S.wallet, cost),
-    tip: () => { E.wager(S.wallet, cost, isVip() ? 'defile' : 'cabaret'); S.disp -= cost; S.dirty = true; save(); },
+    tip: () => { E.wager(S.wallet, cost, isVip() ? 'defile' : 'cabaret'); S.disp -= cost; S.dirty = true; save(); if (isVip() && paroles && randInt(3) === 0) paroles.say('garance', 'bouquet', { mine: false, micro: true }); },
     cheer: (tip) => casino.cheer(tip), onClose: () => closeTable(),
   });
 }
@@ -892,7 +891,7 @@ function frame(now) {
   S.near = walking && casino ? casino.nearest() : null;
   // une personne qu'on regarde bien passe devant un lieu de jeu (la grande roue se tourne de loin : on y préfère les gens)
   const one = walking && paroles && casino ? casino.nearestPerson() : null, bar = S.near && S.near.kind === 'bar';
-  S.who = one && paroles.info(one.id) && !(bar && one.id === 'gaspard') && (!S.near || S.near.reach > 3 || one.aim > 0.965) ? one.id : null;
+  S.who = one && paroles.info(one.id) && !(bar && one.id === ici('gaspard')) && (!S.near || S.near.reach > 3 || one.aim > 0.965) ? one.id : null;
   const g = S.who && paroles.info(S.who);
   hud.hint(g ? `<kbd>E</kbd> Parler à ${esc(g.nom)} <small>${esc(g.role)}</small>` : S.near ? `<kbd>E</kbd> ${hintOf(S.near)}` : '');
   watchFps(now);
@@ -910,6 +909,13 @@ function watchFps(now) {
   if (FPS.bad < 3 || S.q >= 3 || S.qSet || S.gfx) return;
   FPS.bad = 0; S.q++; casino.setGfx(valuesOf(gfxNow()));
   if (S.q === 1) hud.toast('Affichage allégé pour que le jeu reste fluide sur ton PC.', 4);
+}
+// la présentatrice du défilé : une tenue sur deux à chaque tour, le final et le salut ; elle se tait pour ceux qui jouent
+function annonce() {
+  const st = casino && isVip() && casino.show.st, c = st && st.cue; if (!c) return;
+  st.cue = null;
+  if (!paroles || !(S.mode === 'walk' || (S.mode === 'table' && !S.tableId)) || (c.i !== undefined && (c.i + c.lap) % 2)) return;
+  paroles.say('garance', c.final ? 'final' : c.salut ? 'salut' : `p${c.i}`, { mine: false, micro: true });
 }
 function hintOf(s) {
   if (s.kind === 'board') return 'Voir le classement';
@@ -932,6 +938,7 @@ function tick() {
     const near = (x, z, r) => Math.max(0, 1 - Math.hypot(casino.pos.x - x, casino.pos.z - z) / r);
     sfx.place(near(casino.near.bar.x, casino.near.bar.z, 16), Math.max(...casino.near.slots.map(([x, z]) => near(x, z, 9))), casino.near.stage ? near(casino.near.stage.x, casino.near.stage.z + Math.max(-(casino.near.stage.half || 0), Math.min(casino.near.stage.half || 0, casino.pos.z - casino.near.stage.z)), 13) : 0, isVip() ? 0 : marble(casino.pos.z));
   }
+  annonce();
   paroles && paroles.step(S.mode === 'walk');
   if (S.rlui && RLC.phase === 'bets') rlRender();
   // minuit passé pendant qu'on joue : le bonus tombe tout seul

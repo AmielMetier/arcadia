@@ -296,7 +296,7 @@ export function createDefile(k) {
   const models = LOOKS.map((look, i) => ({ look, i, hold: HOLD + Math.sin(i * 2.4) * 0.5, phase: 'wait', d: 0, h: 0, go: 1, yaw: 0, lap: -1, lapF: -1 }));
   function advance(m, dt) {
     const lap = Math.floor((st.t - m.i * GAP) / TURN), lapF = Math.floor((st.t - FINAL - m.i * FG) / TURN);
-    if (m.phase === 'wait') { if (lap === m.lap && lapF === m.lapF) return; m.fin = lap === m.lap; if (m.fin) m.lapF = lapF; else m.lap = lap; m.phase = 'out'; m.d = 0; m.go = 1; m.mid = false; m.shown = false; }
+    if (m.phase === 'wait') { if (lap === m.lap && lapF === m.lapF) return; m.fin = lap === m.lap; if (m.fin) m.lapF = lapF; else m.lap = lap; if (!m.fin) st.cue = { i: m.i, lap }; else if (!m.i) st.cue = { final: true }; m.phase = 'out'; m.d = 0; m.go = 1; m.mid = false; m.shown = false; }
     if (m.phase === 'hold') { m.h += dt; m.go = Math.max(0, m.go - dt * 3); if (m.h > m.hold) { if (m.mid) { m.phase = 'out'; m.mid = false; } else { m.phase = 'back'; m.d = 0; } } }
     else {
       const len = m.phase === 'out' ? LO : LB, left = len - m.d, stop = m.phase === 'out' && !(m.fin && m.shown);
@@ -319,6 +319,7 @@ export function createDefile(k) {
     let e = want - m.yaw; e -= Math.round(e / TAU) * TAU; m.turn = e; m.yaw += e * Math.min(1, dt * (m.phase === 'hold' ? 2.4 : 4.2));
   }
   for (let i = 0; i < 900; i++) { st.t += 0.05; for (const m of models) advance(m, 0.05); } // le podium est déjà peuplé quand on arrive
+  st.cue = null; // ce que la présentatrice doit annoncer : { i, lap }, { final } ou { salut } ; app.js le lit et l'efface
 
   // ---------- les tenues
   const capes = capeGeo(), hats = hatGeo(), cuts = new Map(), stoles = stoleGeo(), wings = wingsGeo(), drops = dropGeo(), chokers = chokerGeo(), belts = beltGeo(), tiaras = tiaraGeo();
@@ -386,11 +387,13 @@ export function createDefile(k) {
     // le public suit des yeux la modèle la plus proche
     const focus = (v, p) => { let best = 1e9; for (const m of models) { const d = Math.hypot(m.x - p.root.position.x, m.z - p.root.position.z); if (m.phase !== 'wait' && m.z > BZ && d < best) { best = d; v.set(m.x, H + 1.5, m.z); } } return best < 12; };
     // au premier rang
-    for (const [i, code, suit] of [[2, 'm008', S.NAVY], [3, 'f016'], [6, 'm015', S.GREY], [9, 'f010'], [zs.length + 1, 'f020', S.WINE], [zs.length + 4, 'm020', S.BROWN], [zs.length + 5, 'f022'], [zs.length + 9, 'm005', S.NAVY]]) { const [x, , z, ry] = chairs[i]; who(code, S.SEAT, x, z, ry, { suit, focus }); }
+    for (const [i, code, suit, id] of [[2, 'm008', S.NAVY, 'hippolyte'], [3, 'f016', null, 'blanche'], [6, 'm015', S.GREY], [9, 'f010'], [zs.length + 1, 'f020', S.WINE], [zs.length + 4, 'm020', S.BROWN], [zs.length + 5, 'f022'], [zs.length + 9, 'm005', S.NAVY]]) { const [x, , z, ry] = chairs[i]; who(code, S.SEAT, x, z, ry, { id, suit, focus }); }
     // debout, une coupe à portée de main
-    for (const [t, dx, dz, code, suit] of [[1, 0.55, 0.25, 'm016', S.GREY], [1, 0.4, -0.5, 'f014', S.WINE], [2, -0.6, 0.1, 'm025', S.NAVY], [4, -0.45, 0.45, 'f015', null]]) { const [x, z] = highs[t]; who(code, S.IDLE, x + dx, z + dz, look(x + dx, z + dz, 0, z - 2), { suit, focus }); round(x + dx, z + dz, 0.25); }
+    for (const [t, dx, dz, code, suit, id] of [[1, 0.55, 0.25, 'm016', S.GREY, 'theodore'], [1, 0.4, -0.5, 'f014', S.WINE, 'iris'], [2, -0.6, 0.1, 'm025', S.NAVY], [4, -0.45, 0.45, 'f015', null]]) { const [x, z] = highs[t]; who(code, S.IDLE, x + dx, z + dz, look(x + dx, z + dz, 0, z - 2), { id, suit, focus }); round(x + dx, z + dz, 0.25); }
     // deux photographes au bout du podium
-    for (const [x, z, code, suit] of [[-1.35, 6.1, 'm015', S.BROWN], [1.45, 6, 'm008', S.GREY]]) { who(code, ['regarde', 'attend'], x, z, look(x, z, 0, 2), { suit, focus }); round(x, z, 0.28); }
+    for (const [x, z, code, suit, id] of [[-1.35, 6.1, 'm015', S.BROWN, 'zephyr'], [1.45, 6, 'm008', S.GREY, 'basile']]) { who(code, ['regarde', 'attend'], x, z, look(x, z, 0, 2), { id, suit, focus }); round(x, z, 0.28); }
+    // la présentatrice, au bout du podium, tournée vers ceux qui arrivent : sa voix sort des haut-parleurs (paroles.js, annonce)
+    who('f015', S.IDLE, -2.45, 5.1, look(-2.45, 5.1, 0, 11), { id: 'garance', suit: S.WINE, greets: 4.5, free: true }); round(-2.45, 5.1, 0.28);
   }
 
   // ---------- éclats des appareils photo : doux et rares, quand une modèle s'arrête au bout
@@ -479,7 +482,7 @@ export function createDefile(k) {
       const h = heat[i] + (k - heat[i]) * Math.min(1, dt * 5); if (Math.abs(h - heat[i]) > 0.002) { heat[i] = h; bulb.setColorAt(i, hue.setRGB(0.6 + h * 1.5, 0.42 + h * 1.15, 0.22 + h * 0.72)); warm = true; }
     }); if (warm) bulb.instanceColor.needsUpdate = true;
     if (raining > 0) fall(dt);
-    const bow = st.bow; st.bow = false; if (bow) { st.ex = 1; shower(); flashes.forEach((f, i) => { f.userData.t = 0.2 + (i % 3) * 0.07; }); } // le final : les lumières montent, la salle applaudit
+    const bow = st.bow; st.bow = false; if (bow) { st.cue = { salut: true }; st.ex = 1; shower(); flashes.forEach((f, i) => { f.userData.t = 0.2 + (i % 3) * 0.07; }); } // le final : les lumières montent, la salle applaudit
     if (!st.flowers.length && !bloom.count) return bow;
     let n = 0;
     st.flowers = st.flowers.filter((f) => {

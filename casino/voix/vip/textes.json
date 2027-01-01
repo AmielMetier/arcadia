@@ -1,0 +1,647 @@
+{
+ "gens": {
+  "garance": {
+   "nom": "Garance",
+   "role": "Présentatrice du défilé",
+   "voix": "developpeuse+1",
+   "l": {
+    "bonjour": "Bonsoir, et bienvenue au défilé Maison Arcadia.",
+    "1": "Dix tenues, toutes cousues à la main. Les finitions nous ont pris l'hiver.",
+    "2": "Il reste des places au premier rang. C'est de là qu'on voit le mieux les broderies.",
+    "3": "Vous pouvez lancer un bouquet, les modèles adorent. Évitez juste de viser la tête.",
+    "p0": "Pour ouvrir le défilé : le rouge rubis, et ses ailes rose poudré.",
+    "p1": "Noir et or, avec une longue traîne ouverte et des gants jusqu'au coude.",
+    "p2": "Tout en or : des paillettes posées une à une, et un boa ivoire.",
+    "p3": "Le bleu saphir, souligné de galons d'argent.",
+    "p4": "Le vert émeraude, sous une grande capeline.",
+    "p5": "Le blanc, avec sa traîne, son diadème et ses ailes de plumes.",
+    "p6": "Voici le rose tendre, avec de grandes ailes et des bottes claires.",
+    "p7": "Dentelle noire brodée d'or. Regardez bien les fleurs.",
+    "p8": "Voici la dentelle rouge, avec un boa de plumes et des bottes noires.",
+    "p9": "Et pour finir, la dentelle champagne et son diadème.",
+    "final": "Mesdames et messieurs, toute la collection revient pour le final !",
+    "salut": "Un grand bravo aux modèles, et à l'atelier !",
+    "bouquet": "Oh, un bouquet ! Merci pour elles."
+   }
+  },
+  "auguste": {
+   "nom": "Auguste",
+   "role": "Croupier de blackjack",
+   "voix": "4193_3103-1",
+   "l": {
+    "bonjour": "Bonsoir. Prenez place, la table est à vous.",
+    "bonjour2": "Bonsoir, et bienvenue. Voulez-vous jouer une main ?",
+    "1": "En haut, on joue des pièces. Ici, on compte en billets. Les cartes, elles, ne font pas la différence.",
+    "2": "La règle ne change pas avec l'étage : je tire jusqu'à dix-sept, et je m'arrête.",
+    "3": "Un joueur calme perd moins vite. C'est tout mon secret.",
+    "mise": "Votre mise, je vous prie.",
+    "mise2": "Quand vous voudrez.",
+    "sabot": "Permettez, je change le sabot.",
+    "bj": "Blackjack. Toutes mes félicitations.",
+    "saute": "Vous dépassez vingt et un. J'en suis navré.",
+    "as": "J'ai un as. Souhaitez-vous une assurance ?",
+    "banquesaute": "La banque dépasse. Vous êtes payé.",
+    "gagne": "La main est pour vous.",
+    "gagne2": "Très bien joué.",
+    "perd": "La banque l'emporte.",
+    "perd2": "Ce sera pour la prochaine.",
+    "egal": "Égalité. Votre mise reste à vous.",
+    "double": "Vous doublez. Une seule carte.",
+    "separe": "Je sépare vos deux cartes.",
+    "n4": "Cela vous fait quatre.",
+    "n5": "Cela vous fait cinq.",
+    "n6": "Cela vous fait six.",
+    "n7": "Cela vous fait sept.",
+    "n8": "Cela vous fait huit.",
+    "n9": "Cela vous fait neuf.",
+    "n10": "Cela vous fait dix.",
+    "n11": "Cela vous fait onze.",
+    "n12": "Cela vous fait douze.",
+    "n13": "Cela vous fait treize.",
+    "n14": "Cela vous fait quatorze.",
+    "n15": "Cela vous fait quinze.",
+    "n16": "Cela vous fait seize.",
+    "n17": "Cela vous fait dix-sept.",
+    "n18": "Cela vous fait dix-huit.",
+    "n19": "Cela vous fait dix-neuf.",
+    "n20": "Cela vous fait vingt. Très belle main.",
+    "n21": "Vingt et un, parfait."
+   }
+  },
+  "eleonore": {
+   "nom": "Éléonore",
+   "role": "Croupière de Hold'em",
+   "voix": "5830_4703-1",
+   "l": {
+    "bonjour": "Bonsoir. Une place vous attend à ma table.",
+    "bonjour2": "Installez-vous, je bats les cartes.",
+    "1": "Ici, on ne bluffe pas la banque. Elle ne regarde même pas votre visage.",
+    "2": "Il me faut au moins une paire de quatre pour jouer ma main.",
+    "3": "Se coucher au bon moment, c'est aussi une façon de gagner.",
+    "mise": "Je distribue.",
+    "flop": "Voici les trois premières cartes. Vous suivez ?",
+    "suivre": "Vous suivez. Découvrons la suite.",
+    "couche": "Vous vous couchez. C'est noté.",
+    "noqual": "La banque ne se qualifie pas.",
+    "gagne": "Votre main est la meilleure. Bravo.",
+    "perd": "Ma main est plus forte, je le crains.",
+    "egal": "Égalité parfaite.",
+    "gros": "Quelle main ! On en parlera longtemps."
+   }
+  },
+  "leopold": {
+   "nom": "Léopold",
+   "role": "Croupier de roulette",
+   "voix": "1406_1028-1",
+   "l": {
+    "bonjour": "Bonsoir. La roulette du salon vous attend.",
+    "1": "C'est la même bille pour les deux étages. Seuls les jetons changent de taille.",
+    "2": "Certains notent les numéros. D'autres notent leurs dettes.",
+    "3": "Écoutez-la rouler. C'est le plus beau bruit du monde.",
+    "mises": "Vos mises, s'il vous plaît.",
+    "mises2": "Faites vos jeux, mesdames et messieurs.",
+    "rien": "Les jeux sont faits, rien ne va plus.",
+    "rien2": "Rien ne va plus.",
+    "r0": "Le zéro est sorti.",
+    "r1": "Le un, rouge, impair et manque.",
+    "r2": "Le deux, noir, pair et manque.",
+    "r3": "Le trois, rouge, impair et manque.",
+    "r4": "Le quatre, noir, pair et manque.",
+    "r5": "Le cinq, rouge, impair et manque.",
+    "r6": "Le six, noir, pair et manque.",
+    "r7": "Le sept, rouge, impair et manque.",
+    "r8": "Le huit, noir, pair et manque.",
+    "r9": "Le neuf, rouge, impair et manque.",
+    "r10": "Le dix, noir, pair et manque.",
+    "r11": "Le onze, noir, impair et manque.",
+    "r12": "Le douze, rouge, pair et manque.",
+    "r13": "Le treize, noir, impair et manque.",
+    "r14": "Le quatorze, rouge, pair et manque.",
+    "r15": "Le quinze, noir, impair et manque.",
+    "r16": "Le seize, rouge, pair et manque.",
+    "r17": "Le dix-sept, noir, impair et manque.",
+    "r18": "Le dix-huit, rouge, pair et manque.",
+    "r19": "Le dix-neuf, rouge, impair et passe.",
+    "r20": "Le vingt, noir, pair et passe.",
+    "r21": "Le vingt-et-un, rouge, impair et passe.",
+    "r22": "Le vingt-deux, noir, pair et passe.",
+    "r23": "Le vingt-trois, rouge, impair et passe.",
+    "r24": "Le vingt-quatre, noir, pair et passe.",
+    "r25": "Le vingt-cinq, rouge, impair et passe.",
+    "r26": "Le vingt-six, noir, pair et passe.",
+    "r27": "Le vingt-sept, rouge, impair et passe.",
+    "r28": "Le vingt-huit, noir, pair et passe.",
+    "r29": "Le vingt-neuf, noir, impair et passe.",
+    "r30": "Le trente, rouge, pair et passe.",
+    "r31": "Le trente-et-un, noir, impair et passe.",
+    "r32": "Le trente-deux, rouge, pair et passe.",
+    "r33": "Le trente-trois, noir, impair et passe.",
+    "r34": "Le trente-quatre, rouge, pair et passe.",
+    "r35": "Le trente-cinq, noir, impair et passe.",
+    "r36": "Le trente-six, rouge, pair et passe."
+   }
+  },
+  "octave": {
+   "nom": "Octave",
+   "role": "Croupier, table complète",
+   "voix": "9834_9697+1",
+   "l": {
+    "bonjour": "Désolé, la table est complète ce soir.",
+    "1": "Auguste a encore une place, juste à côté.",
+    "2": "Ces trois-là jouent ensemble tous les vendredis.",
+    "3": "Un peu de patience. Quelqu'un finit toujours par se lever."
+   }
+  },
+  "cyprien": {
+   "nom": "Cyprien",
+   "role": "Barman du Diamant",
+   "voix": "7601_7727+1",
+   "l": {
+    "bonjour": "Bienvenue au Diamant. Je vous prépare quelque chose ?",
+    "b0": "Un cocktail sans alcool, offert par la maison.",
+    "b1": "Voilà un café serré, pour garder la tête froide.",
+    "b2": "Un diabolo menthe. Très demandé, malgré les apparences.",
+    "b3": "Une citronnade bien fraîche. Ici, on joue lucide.",
+    "1": "Les glaçons sont taillés à la main. Personne ne le remarque, mais moi, je le sais.",
+    "2": "On me raconte tout, ici. Et j'oublie tout, c'est le métier.",
+    "3": "Si vous gagnez gros, venez me le dire. Si vous perdez, aussi."
+   }
+  },
+  "beatrice": {
+   "nom": "Béatrice",
+   "role": "Joueuse",
+   "voix": "3267_1902-1",
+   "l": {
+    "bonjour": "Bonsoir. Ne dites rien, je réfléchis.",
+    "1": "Armand joue vite. Moi, je joue bien.",
+    "2": "J'ai un trèfle à quatre feuilles dans mon sac. On verra bien."
+   }
+  },
+  "armand": {
+   "nom": "Armand",
+   "role": "Joueur",
+   "voix": "7142_2432-1",
+   "l": {
+    "bonjour": "Bonsoir, bonsoir. Belle soirée, n'est-ce pas ?",
+    "1": "Je joue toujours la même somme. C'est ma seule discipline.",
+    "2": "Mon médecin m'a dit d'éviter les émotions. J'ai changé de médecin."
+   }
+  },
+  "salome": {
+   "nom": "Salomé",
+   "role": "Joueuse de blackjack",
+   "voix": "10179_11051+1",
+   "l": {
+    "bonjour": "Bonsoir. Auguste est redoutable, méfiez-vous.",
+    "1": "Je m'arrête à dix-sept, toujours. Enfin, presque toujours.",
+    "2": "C'est plus calme qu'en haut, non ?",
+    "bravo": "Magnifique !",
+    "dommage": "Oh, quel dommage."
+   }
+  },
+  "maxence": {
+   "nom": "Maxence",
+   "role": "Joueur de blackjack",
+   "voix": "2216_1745+1",
+   "l": {
+    "bonjour": "Salut. Tu viens tenter ta chance ?",
+    "1": "Je suis venu regarder le défilé. Ça fait deux heures que je joue.",
+    "2": "Une bonne soirée, c'est quand on sait encore combien on a dépensé.",
+    "bravo": "Ah, bien joué !",
+    "dommage": "Aïe. Ça pique."
+   }
+  },
+  "roland": {
+   "nom": "Roland",
+   "role": "Joueur de Hold'em",
+   "voix": "4482_3103+1",
+   "l": {
+    "bonjour": "Bonsoir. Je ne souris jamais quand je joue.",
+    "1": "J'ai eu une quinte, un jour. J'en parle encore.",
+    "2": "Regardez Agathe. Elle a une paire. Elle lève toujours un sourcil.",
+    "bravo": "Joli coup.",
+    "dommage": "Ça arrive aux meilleurs."
+   }
+  },
+  "agathe": {
+   "nom": "Agathe",
+   "role": "Joueuse de Hold'em",
+   "voix": "577_394+1",
+   "l": {
+    "bonjour": "Bonsoir, installe-toi, il y a de la place.",
+    "1": "Roland croit qu'il est impassible. Il a les oreilles qui rougissent.",
+    "2": "Je n'ai rien compris aux règles la première fois. J'ai gagné quand même.",
+    "bravo": "Trop fort !",
+    "dommage": "Oh non, pas de chance."
+   }
+  },
+  "capucine": {
+   "nom": "Capucine",
+   "role": "Joueuse de roulette",
+   "voix": "10177_10625+1",
+   "l": {
+    "bonjour": "Bonsoir ! Vous jouez quel numéro ?",
+    "1": "Moi, c'est le vingt-deux. Il me doit de l'argent.",
+    "2": "On entend la bille jusqu'au bar. C'est très mauvais pour mes économies."
+   }
+  },
+  "ferdinand": {
+   "nom": "Ferdinand",
+   "role": "Joueur de roulette",
+   "voix": "5790_4893-1",
+   "l": {
+    "bonjour": "Mes hommages. Vous avez l'œil d'un joueur prudent.",
+    "1": "J'ai gagné une montre, ici. Elle retarde.",
+    "2": "Léopold ne sourit que pour le zéro."
+   }
+  },
+  "livia": {
+   "nom": "Livia",
+   "role": "Au bar",
+   "voix": "2154_2576+1",
+   "l": {
+    "bonjour": "Bonsoir. Le tabouret est libre, si vous voulez.",
+    "1": "D'ici, on voit tout le podium. Et on est assis près des olives.",
+    "2": "Le blanc avec les ailes, c'est mon préféré."
+   }
+  },
+  "aurelien": {
+   "nom": "Aurélien",
+   "role": "Au bar",
+   "voix": "928_486+1",
+   "l": {
+    "bonjour": "Bonsoir. Je vous conseille la citronnade.",
+    "1": "J'ai perdu au poker, alors maintenant, je commente.",
+    "2": "Livia voudrait la même robe. J'ai fait semblant de ne pas entendre."
+   }
+  },
+  "odette": {
+   "nom": "Odette",
+   "role": "Aux machines",
+   "voix": "1591_1028+1",
+   "l": {
+    "bonjour": "Chut, celle-ci va payer.",
+    "1": "Je la connais, cette machine. Elle est timide.",
+    "2": "Elle est gourmande, mais je l'aime bien.",
+    "gagne": "Ah ! Je le savais.",
+    "perd": "Allons, un petit effort."
+   }
+  },
+  "gonzague": {
+   "nom": "Gonzague",
+   "role": "Aux machines",
+   "voix": "1770_1028-1",
+   "l": {
+    "bonjour": "Bonsoir. Oui, encore moi.",
+    "1": "J'attends les trois sept depuis le mois de mars.",
+    "2": "Je m'étais dit : une partie. C'était avant le dîner.",
+    "gagne": "Ah, enfin une bonne nouvelle !",
+    "perd": "Bien sûr. Évidemment."
+   }
+  },
+  "mathilde": {
+   "nom": "Mathilde",
+   "role": "Au salon",
+   "voix": "10087_11650-1",
+   "l": {
+    "bonjour": "Bonsoir. On est bien, ici, loin du bruit.",
+    "1": "Charles compte ses jetons toutes les cinq minutes.",
+    "2": "La lumière est superbe, ce soir."
+   }
+  },
+  "charles": {
+   "nom": "Charles",
+   "role": "Au salon",
+   "voix": "2223_1745-1",
+   "l": {
+    "bonjour": "Bonsoir. Asseyez-vous donc.",
+    "1": "Je garde toujours de quoi rentrer. C'est la règle d'or.",
+    "2": "Je crois que je suis en avance de quarante euros. Ou en retard."
+   }
+  },
+  "solene": {
+   "nom": "Solène",
+   "role": "Dans les gradins",
+   "voix": "2465_1943+1",
+   "l": {
+    "bonjour": "Bonsoir. Regardez, elle ralentit déjà.",
+    "1": "Je ne joue pas. Je regarde les autres, c'est moins cher.",
+    "gagne": "Oui, c'est gagné !",
+    "perd": "Ah, perdu."
+   }
+  },
+  "victor": {
+   "nom": "Victor",
+   "role": "Dans les gradins",
+   "voix": "fabieng-1",
+   "l": {
+    "bonjour": "Bonsoir. J'ai un bon pressentiment.",
+    "1": "J'avais déjà un bon pressentiment tout à l'heure.",
+    "gagne": "Et voilà !",
+    "perd": "Presque."
+   }
+  },
+  "hippolyte": {
+   "nom": "Hippolyte",
+   "role": "Au premier rang",
+   "voix": "296_1028-1",
+   "l": {
+    "bonjour": "Bonsoir. Vous arrivez au meilleur moment.",
+    "1": "Je suis tailleur. Je peux vous dire que ces coutures sont parfaites.",
+    "2": "Regardez comme la traîne tourne. Ça, c'est du métier."
+   }
+  },
+  "blanche": {
+   "nom": "Blanche",
+   "role": "Au premier rang",
+   "voix": "12205_11650+1",
+   "l": {
+    "bonjour": "Bonsoir. C'est la troisième fois que je viens.",
+    "1": "Toutes ces plumes, ça doit prendre des semaines.",
+    "2": "Je voudrais la capeline. Juste la capeline."
+   }
+  },
+  "theodore": {
+   "nom": "Théodore",
+   "role": "Devant le podium",
+   "voix": "8128_7016-1",
+   "l": {
+    "bonjour": "Bonsoir ! On trinque à la citronnade.",
+    "1": "On dit que la créatrice est dans la salle. Personne ne sait qui c'est.",
+    "2": "Je préfère rester debout. On voit mieux les traînes."
+   }
+  },
+  "iris": {
+   "nom": "Iris",
+   "role": "Devant le podium",
+   "voix": "7762_8734+1",
+   "l": {
+    "bonjour": "Bonsoir. Très élégant, votre costume.",
+    "1": "J'ai compté dix tenues. Théodore en a compté douze.",
+    "2": "Le vert émeraude, avec le chapeau. Quelle allure."
+   }
+  },
+  "zephyr": {
+   "nom": "Zéphyr",
+   "role": "Photographe",
+   "voix": "Hugo-1",
+   "l": {
+    "bonjour": "Attention, tu es dans mon cadre !",
+    "1": "Il faut attendre qu'elles s'arrêtent au bout. Et là, clic.",
+    "2": "Les paillettes, c'est l'enfer à photographier. Mais c'est beau."
+   }
+  },
+  "basile": {
+   "nom": "Basile",
+   "role": "Photographe",
+   "voix": "4937_3731-1",
+   "l": {
+    "bonjour": "Bonsoir. Je travaille, mais dites toujours.",
+    "1": "Trois cents photos ce soir. J'en garderai deux.",
+    "2": "Zéphyr oublie toujours d'allumer son appareil."
+   }
+  }
+ },
+ "dialogues": [
+  {
+   "l": [
+    [
+     "hippolyte",
+     "Tu vois l'ourlet ? Pas un fil qui dépasse."
+    ],
+    [
+     "blanche",
+     "Je regardais les ailes."
+    ],
+    [
+     "hippolyte",
+     "Personne ne regarde jamais les ourlets."
+    ],
+    [
+     "blanche",
+     "C'est pour ça que tu es là."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "blanche",
+     "Et toi, laquelle est-ce que tu préfères ?"
+    ],
+    [
+     "hippolyte",
+     "La bleue. Non, la dorée."
+    ],
+    [
+     "blanche",
+     "Tu dis ça à chaque passage."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "iris",
+     "Elles ne trébuchent jamais. Moi, je serais déjà tombée."
+    ],
+    [
+     "theodore",
+     "Deux pas, tout au plus."
+    ],
+    [
+     "iris",
+     "Merci, Théodore."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "theodore",
+     "Tu crois qu'on peut acheter les tenues ?"
+    ],
+    [
+     "iris",
+     "Tu porterais laquelle ?"
+    ],
+    [
+     "theodore",
+     "La noire. Elle amincit."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "zephyr",
+     "Tu l'as eue, la traîne ?"
+    ],
+    [
+     "basile",
+     "J'ai eu ton coude."
+    ],
+    [
+     "zephyr",
+     "C'est un bon coude."
+    ],
+    [
+     "basile",
+     "Il est complètement flou."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "basile",
+     "Il te reste de la batterie ?"
+    ],
+    [
+     "zephyr",
+     "Un peu. Pourquoi ?"
+    ],
+    [
+     "basile",
+     "Parce que le final arrive."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "beatrice",
+     "Vous relancez encore, Armand ?"
+    ],
+    [
+     "armand",
+     "J'ai une bonne main."
+    ],
+    [
+     "beatrice",
+     "Vous avez dit ça vendredi."
+    ],
+    [
+     "armand",
+     "Vendredi, je mentais."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "mathilde",
+     "On rentre après cette partie ?"
+    ],
+    [
+     "charles",
+     "Quelle partie ? On ne joue pas."
+    ],
+    [
+     "mathilde",
+     "Justement."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "livia",
+     "Goûte la mienne, elle est à la menthe."
+    ],
+    [
+     "aurelien",
+     "C'est la même que la mienne."
+    ],
+    [
+     "livia",
+     "Oui, mais la mienne est à moi."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "aurelien",
+     "Et au total, tu as gagné combien ?"
+    ],
+    [
+     "livia",
+     "En comptant ce que j'ai perdu ?"
+    ],
+    [
+     "aurelien",
+     "Oui."
+    ],
+    [
+     "livia",
+     "Alors, rien. Mais j'ai passé une bonne soirée."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "salome",
+     "Tu joues ou tu regardes le podium ?"
+    ],
+    [
+     "maxence",
+     "Les deux."
+    ],
+    [
+     "salome",
+     "Ça se voit à tes jetons."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "solene",
+     "Pourquoi le noir ?"
+    ],
+    [
+     "victor",
+     "Parce que le rouge vient de sortir."
+    ],
+    [
+     "solene",
+     "La bille ne le sait pas, tu sais."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "roland",
+     "Agathe, votre sourcil."
+    ],
+    [
+     "agathe",
+     "Quoi, mon sourcil ?"
+    ],
+    [
+     "roland",
+     "Rien. Je suis."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "capucine",
+     "Allez, le vingt-deux !"
+    ],
+    [
+     "ferdinand",
+     "Ce sera le dix-sept, chère amie."
+    ],
+    [
+     "capucine",
+     "Vous dites ça pour me contrarier."
+    ]
+   ]
+  }
+ ]
+}
