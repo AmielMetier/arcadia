@@ -1,5 +1,9 @@
 # Journal des versions — Arcadia
 
+## 5.206 — 1er janvier 2027
+- **Arcadia Casino** — Lord Jean-Régis de Bordemer a retrouvé l'inspiration : six nouvelles confidences très grivoises, et deux conversations où il se fait remettre à sa place.
+- **Arcadia Casino** — Didier a cinq nouvelles répliques, entre humour noir et mauvaise foi, et de quoi se chamailler avec Nicolas.
+
 ## 5.205 — 1er janvier 2027
 - **Arcadia Casino** — les gens du salon VIP parlent aussi : 28 personnages, avec leur prénom, leur voix et leurs phrases.
   - Garance présente le défilé au micro : elle annonce les tenues, le final, et te remercie parfois pour un bouquet

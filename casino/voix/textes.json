@@ -586,12 +586,18 @@
    "role": "Lord autoproclamé",
    "voix": "dev81a3c4c7",
    "l": {
-    "bonjour": "Lord Jean-Régis de Bordemer. Mon château prend l'eau, mais ma couette est sèche.",
     "1": "J'ai demandé quarante-deux numéros ce soir. J'ai eu celui des pompiers, celui de la police, et le douze à la roulette.",
     "2": "On m'appelle l'étalon de Bordemer. C'est moi qui ai lancé la rumeur. Elle n'a pas pris.",
     "3": "J'ai acheté mon titre de lord sur Internet. Neuf euros quatre-vingt-dix. Les menottes étaient en promotion.",
     "4": "Ma première femme est partie avec le facteur, la deuxième avec le notaire. La troisième fait encore l'inventaire.",
     "5": "Inès m'a dit non trente et une fois. Je sens qu'elle hésite.",
+    "6": "Au lit, c'est comme à la roulette : je mise tout, ça tourne trois secondes, et la maison s'excuse.",
+    "7": "Mon lit grince tellement que les voisins ont applaudi. J'étais seul, je retournais le matelas.",
+    "8": "Mon médecin m'a donné une petite pilule bleue. Je l'ai avalée de travers. Résultat : le cou tout raide pendant une semaine.",
+    "9": "Sur mon profil, j'ai écrit : grosse épée. Elles sont toutes venues. J'ai vraiment une épée. Elles sont toutes reparties.",
+    "10": "Une dame m'a demandé si je préférais dessus ou dessous. J'ai dit : dessous, il pleut dans ma chambre.",
+    "11": "J'ai pris des cours de massage sensuel. Au bout d'une heure, ça vibrait enfin. C'était mon téléphone. C'était ma mère.",
+    "bonjour": "Lord Jean-Régis de Bordemer. Mon château prend l'eau, mais ma couette est sèche.",
     "gagne": "Ça sort enfin ! Ça faisait des mois !",
     "perd": "Encore un râteau. J'ai de quoi ouvrir une jardinerie."
    }
@@ -625,11 +631,16 @@
    "role": "Client",
    "voix": "dev48596db0",
    "l": {
-    "bonjour": "Bonsoir ! Didier. Je fais juste un tour et je rentre.",
     "1": "Je fais juste un tour et je rentre. Je dis ça depuis l'ouverture. J'ai une brosse à dents derrière le bar.",
     "2": "J'ai gagné trois euros en deux mille douze. J'ai gardé le ticket, il est encadré dans le salon.",
     "3": "Ma chemise porte bonheur. Je l'ai lavée une fois, j'ai perdu ma voiture. Je la cherche encore.",
     "4": "Le videur m'a proposé une carte de fidélité. À ce stade, c'est plutôt un contrat de travail.",
+    "5": "Je n'ai jamais perdu un centime. Je prête au casino, et il oublie de me rendre.",
+    "6": "Cette machine est truquée. La preuve : quand je gagne, elle marche très bien.",
+    "7": "Mon banquier m'a envoyé une couronne de fleurs. C'était un peu tôt, mais l'attention m'a touché.",
+    "8": "À mon enterrement, je veux quatre croupiers pour porter le cercueil. Qu'ils me laissent tomber une dernière fois.",
+    "9": "J'ai arrêté de jouer hier. Ce soir, je vérifie juste que je n'en ai plus envie.",
+    "bonjour": "Bonsoir ! Didier. Je fais juste un tour et je rentre.",
     "bravo": "Bravo ! Moi, à ta place, je rentrerais. Enfin non, je ne rentrerais pas."
    }
   }
@@ -944,6 +955,62 @@
     [
      "didier",
      "Si. Hier."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "jeanregis",
+     "Chez moi, madame, tout est d'époque."
+    ],
+    [
+     "monique",
+     "Même la vigueur ?"
+    ],
+    [
+     "jeanregis",
+     "Surtout la vigueur. Elle est classée, mais elle est en ruine."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "clara",
+     "Il paraît que vous êtes un bon coup."
+    ],
+    [
+     "jeanregis",
+     "Qui vous a dit ça ?"
+    ],
+    [
+     "clara",
+     "Vous. Trois fois."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "nicolas",
+     "Tu as encore perdu, Didier ?"
+    ],
+    [
+     "didier",
+     "Non, j'ai laissé la banque gagner. Elle traversait une mauvaise passe."
+    ]
+   ]
+  },
+  {
+   "l": [
+    [
+     "didier",
+     "Si je meurs ici, dis à ma famille que je travaillais."
+    ],
+    [
+     "nicolas",
+     "Ils savent où te trouver. Ton nom est sur la boîte aux lettres."
     ]
    ]
   }

@@ -71,7 +71,7 @@ export function createParoles({ sfx, hud, gens, pos, opts, dir = 'voix' }) {
     }
     if (first) { say(id, l.bonjour2 ? ['bonjour', 'bonjour2'] : 'bonjour'); return; }
     let bag = bags.get(id);
-    if (!bag || !bag.length) { bag = Object.keys(l).filter((k) => /^\d$/.test(k)).sort(() => Math.random() - 0.5); bags.set(id, bag); }
+    if (!bag || !bag.length) { bag = Object.keys(l).filter((k) => /^\d+$/.test(k)).sort(() => Math.random() - 0.5); bags.set(id, bag); }
     say(id, bag.pop());
   }
 
