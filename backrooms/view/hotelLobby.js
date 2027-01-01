@@ -183,7 +183,7 @@ export function buildHotelLobby({ map, group, baked, CEIL: WALL_TOP }) {
   const marbleTex = tex(mc);
   const floorMat = baked(
     new THREE.MeshPhongMaterial({ map: marbleTex, bumpMap: tex(bc, false), bumpScale: 0.6, specularMap: tex(sc, false), specular: '#cfc6b4', shininess: 120 }),
-    { spec: 1.0, gloss: 240, mask: 0, hotel: 1, marble: 1 },
+    { spec: 1.0, gloss: 240, mask: 0, hotel: 1, marble: 1, rel: 'polish', mir: 1 },
   );
   Promise.all([loadImage('l5_marbre_blanc.jpg'), loadImage('l5_marbre_noir.jpg')]).then(([w, b]) => {
     drawMarbleTiles(mctx, 1024, w, b);
@@ -215,7 +215,7 @@ export function buildHotelLobby({ map, group, baked, CEIL: WALL_TOP }) {
       return tex(c);
     })(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     blackMarble: phong({ map: photo('l5_marbre_noir.jpg'), color: '#8a8580', specular: '#b8b0a0', shininess: 110 }, { spec: 0.3, gloss: 220, mask: 0 }),
-    gold: phong({ color: '#c09a48', specular: '#ffe6a8', shininess: 80, emissive: '#2e2008', emissiveIntensity: 0.4 }, { spec: 0.6, gloss: 60, mask: 0 }),
+    gold: phong({ color: '#c09a48', specular: '#ffe6a8', shininess: 80 }, { spec: 0.6, gloss: 60, mask: 0 }),
     plaster: lam({ color: '#b3a17c' }, { hotel: 1 }),
     plasterDark: lam({ color: '#8c7a58' }, { hotel: 1 }),
     lid: lam({ color: '#c6b48e' }, { hotel: 1 }),
@@ -225,7 +225,7 @@ export function buildHotelLobby({ map, group, baked, CEIL: WALL_TOP }) {
     void: new THREE.MeshBasicMaterial({ color: '#020203' }),
     glass: new THREE.MeshPhongMaterial({ color: '#06080a', specular: '#2c3238', shininess: 400, transparent: true, opacity: 0.8, depthWrite: false }), // (sans lumière cuite : du noir, et l'éclat de la lampe torche)
     mat: lam({ color: '#2a2622' }),
-    letters: new THREE.MeshBasicMaterial({ map: (() => {
+    letters: lam({ map: (() => {
       const [c, x] = canvas(512, 96);
       x.clearRect(0, 0, 512, 96);
       x.fillStyle = '#d6b066';

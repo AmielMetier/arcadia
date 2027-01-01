@@ -1,5 +1,37 @@
 # Journal des versions — Arcadia
 
+## 5.202 — 31 décembre 2026
+- **The Backrooms** — quand tu cours, les murs et le sol filent sur les bords de l'image, comme dans une vraie caméra ; le centre reste net pour voir où tu vas.
+  - Tourner la tête en courant file aussi l'image, sans jamais la noyer
+  - Réglage « Flou de course » dans ⚙ Image, de coupé à 100 % ; il se coupe aussi quand « Caméra à l'épaule » est à 0
+- **The Backrooms** — chaque niveau a maintenant ses propres couleurs, au lieu du même voile jaune-vert partout.
+  - Level 0 : plus de profondeur dans le jaune
+  - Level 1 : béton et acier froids
+  - Poolrooms : carrelage blanc et eau plus fraîche
+  - Hôtel et Tuyauteries plus chauds, centre commercial et océan plus froids dans l'ombre
+  - Une très légère frange de couleur dans les coins de l'image, comme avec un vrai objectif
+- **The Backrooms** — les murs, les sols et les plafonds ont enfin une vraie matière.
+  - Moquette fibreuse, parpaings poreux, carrelage émaillé qui ondule : le relief accroche la lumière des néons
+  - Les coins, les plinthes, les cartons et les tuyaux sont marqués par une ombre douce
+  - Flaques au sol au Level 1 et dans les Tuyauteries, et marbre du centre commercial et du hall de l'hôtel : on y voit la pièce se refléter
+  - De la poussière flotte dans la lumière des lampes et dans le faisceau de ta torche ; dans les Tuyauteries, une lampe qui grésille crache des étincelles
+  - Level 0 : lampe éteinte, on devine les murs et les angles au lieu d'un écran noir
+  - Océan : les maisons au loin se fondent dans la brume, et le vent ride l'eau
+  - Caméscope : le mode nuit montre vraiment ce qu'il y a devant toi
+  - Tuyauteries : les carreaux ont le satiné d'une vraie céramique usée et leurs joints sont mats, fini le grand reflet blanc ; les lampes gardent leur couleur chaude au lieu d'un rond blanc cerné de rouge
+  - Poolrooms : les voûtes sont lisses, avec des arêtes nettes, sans triangles sombres
+  - Hôtel et centre commercial : des angles adoucis (baguettes, piliers chanfreinés), des plinthes marquées, des motifs qui ne se répètent plus à l'identique
+  - Level 0 : une brume légère au fond des salles au lieu d'un trou noir, et des taches de moquette aux bords rongés
+  - Plus rien ne brille sans raison : tes bras, ta lampe, les objets et les entités prennent la lumière de l'endroit où ils sont, sa force et sa couleur ; dans le noir complet, ta manche jaune devient noire
+  - La lampe d'un coéquipier et la lueur d'une cabine s'arrêtent aux murs au lieu de passer au travers (sauf en qualité « Basse »)
+  - Ta lampe torche fait de vraies ombres : un coéquipier, un meuble ou une entité dans le faisceau se découpe sur le mur derrière ; tu la tiens à la hanche, plus à hauteur des yeux (pas d'ombres en qualité « Basse »)
+  - Les cassettes, la clé et les fusibles ne luisent plus tout seuls : c'est ta torche qui les fait briller, il faut les chercher
+  - Dans les Tuyauteries, une panne de courant est bien plus noire : garde ta lampe
+  - Les meubles et les plantes en pot posent une ombre là où ils touchent le sol, et les feuilles se font de l'ombre entre elles
+  - En qualité « Auto », une machine qui peine perd d'abord des reflets, et garde une image nette
+  - Nouveau menu ⚙ en pleine partie, rangé par onglets : un onglet « Graphismes » règle un par un la définition, les textures, le relief, les ombres portées, les ombres des recoins, les reflets, la brume, la poussière, le halo des lampes et le grain, chacun sur plusieurs niveaux
+  - Nouvelle qualité « Ultra », et « Perso » dès que tu touches un réglage ; en « Basse », ces effets sont coupés pour les petites machines
+
 ## 5.201 — 31 décembre 2026
 - **Arcadia Casino** — fini la salle qui s'affiche à moitié vide pendant une quinzaine de secondes : un écran de chargement attend que tout soit en place.
   - Le casino s'ouvre aussi bien plus vite, surtout la première fois

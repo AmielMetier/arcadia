@@ -4,6 +4,7 @@
 // Les rotations sont données dans le repère du modèle (x : sa droite, y : le haut, z : là où il regarde) et appliquées
 // en espace monde, quel que soit le repère propre à chaque os : pas besoin de connaître les axes du squelette.
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
+import { litBy } from './gfx.js';
 import { gltfLoader } from '../../shared/vendor/three/gltf-draco.js';
 
 const MODEL = new URL('../models/hotel/hotel_entite.glb', import.meta.url).href;
@@ -100,7 +101,7 @@ export function createHotelEntity() {
       }
       st.last = { x: M.x, z: M.z };
       if (!st.ready) return;
-      for (const m of st.mats) m.emissiveIntensity = Math.min(0.35, 0.04 + light * 0.18);
+      for (const m of st.mats) litBy(m, light, 0.3);
       const B = st.b;
       const moving = st.speed > 0.25;
       st.run += ((st.speed > 2.6 ? 1 : 0) - st.run) * Math.min(1, dt * 5);
@@ -152,7 +153,7 @@ export function createHotelEntity() {
     scarePose(light, time) {
       if (!st.ready) return;
       const B = st.b;
-      for (const m of st.mats) m.emissiveIntensity = 0.5 + Math.random() * 0.25;
+      for (const m of st.mats) litBy(m, 1, 0.85 + Math.random() * 0.4);
       for (const r of st.rest) r.o.quaternion.copy(r.q);
       st.root.updateMatrixWorld(true);
       group.getWorldQuaternion(qRoot);

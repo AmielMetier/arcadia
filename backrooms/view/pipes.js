@@ -871,7 +871,7 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
   const shadeIn = lambert({ color: '#efe9da', side: THREE.BackSide });
   const shadeGeo = new THREE.CylinderGeometry(0.07, 0.34, 0.24, 24, 1, true);
   const rimGeo = new THREE.TorusGeometry(1, 0.03, 6, 24);
-  const c12 = new THREE.CylinderGeometry(1, 1, 1, 12);
+  const c12 = new THREE.CylinderGeometry(1, 1, 1, 24);
   for (const l of map.lights) {
     if (!l.hang) continue;
     put(bin('hshade', shadeGeo, shadeOut), l.x, l.y + 0.08, l.z, 1, 1, 1);
@@ -990,7 +990,7 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
           put(bin('ria-hub', new THREE.CylinderGeometry(1, 1, 1, 12), M.handle), hx - dx * 0.21, 1.3, hz - dz * 0.21, 0.05, 0.03, 0.05, ...reelRot);
           rb(bin('ria-handle', unitBox, M.handle), 0.27, 1.3, 0.252, 0.02, 0.14, 0.03);
           put(bin('ria-label', new THREE.PlaneGeometry(1, 1), M.riaLabel), hx - dx * 0.006, 1.86, hz - dz * 0.006, 0.6, 0.15, 1, 0, ry, 0);
-          cyl(bin('ria-pipe', new THREE.CylinderGeometry(1, 1, 1, 10), M.wheel), 'y', hx - dx * 0.07 + (dz ? -0.28 : 0), (1.72 + CEIL) / 2, hz - dz * 0.07 + (dx ? -0.28 : 0), 0.03, CEIL - 1.72);
+          cyl(bin('ria-pipe', new THREE.CylinderGeometry(1, 1, 1, 20), M.wheel), 'y', hx - dx * 0.07 + (dz ? -0.28 : 0), (1.72 + CEIL) / 2, hz - dz * 0.07 + (dx ? -0.28 : 0), 0.03, CEIL - 1.72);
         }
       }
     }
@@ -1242,7 +1242,7 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
 
   // --- 6b. Les disjoncteurs : armoire électrique grise, gaine vers le plafond, levier (en bas : déclenché), voyant ---
   const breakerViews = [];
-  const ledOff = new THREE.Color('#2a0806');
+  const ledOff = new THREE.Color('#0d0302');
   for (const b of map.breakers || []) {
     const bg = new THREE.Group();
     bg.position.set((b.gx + 0.5) * C + b.dx * (C / 2), 0, (b.gz + 0.5) * C + b.dz * (C / 2));
@@ -1259,7 +1259,7 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
     mesh(new THREE.BoxGeometry(0.5, 0.72, 0.012), M.frame, 0, 1.38, 0.176);
     mesh(new THREE.BoxGeometry(0.04, 0.12, 0.02), M.handle, -0.2, 1.38, 0.19); // loquet
     // gaine électrique vers le plafond, et sa boîte de dérivation
-    mesh(new THREE.CylinderGeometry(0.025, 0.025, CEIL - 1.77, 10), M.galv, 0.2, (CEIL + 1.77) / 2, 0.05);
+    mesh(new THREE.CylinderGeometry(0.025, 0.025, CEIL - 1.77, 20), M.galv, 0.2, (CEIL + 1.77) / 2, 0.05);
     mesh(new THREE.BoxGeometry(0.14, 0.14, 0.08), M.frame, 0.2, 2.3, 0.05);
     // le levier, sur le côté droit
     const lever = new THREE.Group();
@@ -1500,7 +1500,7 @@ export function buildPipes({ map, group, baked, CEIL, tx, camera }) {
           const n = Math.floor(u);
           const tt = (u - n) * d.period; // secondes depuis le décrochage
           const fallT = Math.sqrt((2 * d.y) / 9.81);
-          const lit = Math.min(1.2, 0.25 + lightAt(d.x, d.z) * 0.8);
+          const lit = Math.min(1.2, 0.02 + lightAt(d.x, d.z) * 0.8);
           drop.visible = d2 < 400 && tt < fallT;
           if (drop.visible) drop.position.set(d.x, d.y - 4.905 * tt * tt, d.z);
           drop.material.color.setRGB(0.81 * lit, 0.84 * lit, 0.82 * lit);

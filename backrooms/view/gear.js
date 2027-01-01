@@ -353,7 +353,7 @@ export function buildGear({ map, group, baked, wallMat, CEIL }) {
       const bx = s * (C - 0.32);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.05, 14), lambert({ color: '#2a2724' }));
       base.position.set(bx, DOCK_H + 0.27, s * (C / 2 + 0.07));
-      const domeMat = new THREE.MeshBasicMaterial({ color: '#5a2a08' });
+      const domeMat = new THREE.MeshBasicMaterial({ color: '#160a02' });
       const dome = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
       dome.position.set(bx, DOCK_H + 0.295, s * (C / 2 + 0.07));
       // (pas de disque d'éblouissement collé devant : le dôme lui-même devient plus lumineux que ce que l'écran peut
@@ -411,11 +411,11 @@ export function buildGear({ map, group, baked, wallMat, CEIL }) {
       box.position.set(b.x + b.nx * 0.036, 1.3, b.z + b.nz * 0.036);
       box.rotation.y = Math.atan2(b.nx, b.nz);
       const shell = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.27, 0.07), lambert({ color: '#c9971c' }));
-      const up = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.024, 14).rotateX(Math.PI / 2), lambert({ color: '#2f8a3a', emissive: '#0d3013', emissiveIntensity: 0.6 }));
+      const up = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.024, 14).rotateX(Math.PI / 2), lambert({ color: '#2f8a3a' }));
       up.position.set(0, 0.055, 0.042);
-      const down = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.024, 14).rotateX(Math.PI / 2), lambert({ color: '#a8231c', emissive: '#3a0a07', emissiveIntensity: 0.6 }));
+      const down = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.024, 14).rotateX(Math.PI / 2), lambert({ color: '#a8231c' }));
       down.position.set(0, -0.03, 0.042);
-      const lampMat = new THREE.MeshBasicMaterial({ color: '#3a2a0c' });
+      const lampMat = new THREE.MeshBasicMaterial({ color: '#0f0b03' });
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 6), lampMat);
       lamp.position.set(0, 0.112, 0.036);
       box.add(shell, up, down, lamp);
@@ -440,13 +440,13 @@ export function buildGear({ map, group, baked, wallMat, CEIL }) {
     plate.position.set(0, 2.3, 0.015);
     // le dôme de la sirène : un verre rouge avec sa lampe dedans, qui s'allume en alternance avec le flash (deux
     // voyants côte à côte : on s'attend à voir les deux s'allumer)
-    const bellMat = lambert({ color: '#b3231b', emissive: '#ff0804', emissiveIntensity: 0.04 });
+    const bellMat = lambert({ color: '#b3231b', emissive: '#ff0804', emissiveIntensity: 0 });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), bellMat);
     dome.position.set(0, 2.3, 0.03);
     const striker = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.05), lambert({ color: '#3a3632' }));
     striker.position.set(0, 2.16, 0.05);
     // le flash : un pavé de plexiglas à côté de la cloche
-    const flashMat = new THREE.MeshBasicMaterial({ color: '#4a1d1a' });
+    const flashMat = new THREE.MeshBasicMaterial({ color: '#120706' });
     const flash = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.05), flashMat);
     flash.position.set(0.27, 2.3, 0.025);
     // (allumé, le plexiglas brille bien au-delà du blanc : le halo vient du caméscope, la lumière de lights)
@@ -473,8 +473,8 @@ export function buildGear({ map, group, baked, wallMat, CEIL }) {
   (map.relays || []).forEach((r, i) => {
     const g = new THREE.Group();
     group.add(g);
-    const red = new THREE.MeshBasicMaterial({ color: '#3a0a08' });
-    const green = new THREE.MeshBasicMaterial({ color: '#0a2a0e' });
+    const red = new THREE.MeshBasicMaterial({ color: '#0f0302' });
+    const green = new THREE.MeshBasicMaterial({ color: '#030d04' });
     const lamp = (m, x, y, z) => {
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 8), m);
       b.position.set(x, y, z);
@@ -898,8 +898,8 @@ export function buildGear({ map, group, baked, wallMat, CEIL }) {
         st.k += ((on ? 1 : 0) - st.k) * Math.min(1, dt * 14);
         if (st.lever) st.lever.rotation.x = -0.15 + st.k * 2.7; // de haut (coupé) en bas (enclenché)
         const blink = !sim.mains && on && st.r.on < 3 && Math.floor(time * 6) % 2;
-        st.green.color.set(need && on && !blink ? '#7dff8a' : '#0a2a0e');
-        st.red.color.set(need && !on ? (Math.floor(time * 1.5) % 2 ? '#ff2a1a' : '#5a0e0a') : '#2a0806');
+        st.green.color.set(need && on && !blink ? '#7dff8a' : '#030d04');
+        st.red.color.set(need && !on ? (Math.floor(time * 1.5) % 2 ? '#ff2a1a' : '#2a0604') : '#0d0302');
       }
       // les portes blindées : ouvertes à plat contre la cloison, côté pièce ; elles claquent vite et s'ouvrent lourdement
       for (const st of safeSt) {
@@ -934,9 +934,9 @@ export function buildGear({ map, group, baked, wallMat, CEIL }) {
           const face = Math.pow(Math.max(0, (Math.cos(b.a + b.ph) * dx + Math.sin(b.a + b.ph) * dz) / dl), 4) * b.k;
           // l'ampoule derrière le miroir : face à nous, bien plus vive que le blanc de l'écran (halo du caméscope)
           const hot = face * 11 + b.k * 0.8;
-          b.domeMat.color.setRGB(0.3 + hot, 0.12 + 0.4 * hot, 0.02 + 0.05 * hot);
+          b.domeMat.color.setRGB(0.006 + hot, 0.003 + 0.4 * hot, 0.05 * hot);
         }
-        for (const m of st.lamps) m.color.set(moving ? (Math.floor(time * 4) % 2 ? '#ffb43a' : '#5a3a0c') : d.broken ? '#6a0d08' : '#3a2a0c');
+        for (const m of st.lamps) m.color.set(moving ? (Math.floor(time * 4) % 2 ? '#ffb43a' : '#5a3a0c') : d.broken ? '#6a0d08' : '#0f0b03');
       }
       // les cloches : le flash bat deux fois par seconde, la cloche tremble
       for (const st of alarmSt) {
@@ -948,9 +948,9 @@ export function buildGear({ map, group, baked, wallMat, CEIL }) {
         // le dôme rouge, à contretemps du flash (sa lampe chauffe et refroidit un peu : pas un simple clignotant)
         const ph = (time + 0.25 + st.a.id * 0.07) % 0.5;
         st.on2 = ring ? Math.max(0, 1 - Math.abs(ph - 0.08) / 0.09) : 0;
-        st.bellMat.emissiveIntensity = 0.04 + st.on2 * 5;
+        st.bellMat.emissiveIntensity = st.on2 * 5;
         if (on) st.flashMat.color.setRGB(18, 10.5, 9.5); // le tube au xénon derrière le plexiglas
-        else st.flashMat.color.set(ring ? '#8a2a22' : '#4a1d1a');
+        else st.flashMat.color.set(ring ? '#8a2a22' : '#120706');
         st.dome.position.set(ring ? (Math.random() - 0.5) * 0.005 : 0, 2.3 + (st.dent ? -0.03 : 0), 0.03);
         st.dome.rotation.z = st.dent ? 0.5 : 0;
       }

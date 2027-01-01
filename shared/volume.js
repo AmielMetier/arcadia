@@ -35,6 +35,7 @@
                   hidden: () => true masque la ligne (ou la section)
      hint       rappel en bas du panneau (HTML), par exemple la touche qui coupe le son
      test(kind) appelé quand on lâche un curseur du son : un petit bruit pour entendre le niveau
+     tabs       true : une section à la fois, choisie par des onglets, dans un panneau large (beaucoup de réglages)
      accent     couleur du jeu pour les curseurs et les interrupteurs */
 (function () {
   if (window.DDVolume) return;
@@ -179,6 +180,18 @@
 .ddvol-n,.ddvol-hint{margin:6px 0 0;padding:0;font-size:12.5px;font-weight:500;line-height:1.4;opacity:.7}
 .ddvol-hint{margin-top:10px}
 .ddvol.wide{width:400px}
+.ddvol.tabs{width:620px;color-scheme:dark;scrollbar-width:thin}
+.ddvol-tabs{flex-wrap:wrap;margin:4px 0 2px}
+.ddvol.tabs .ddvol-seg button{padding:4px 2px}
+.ddvol-tabs button{flex:1 1 auto}
+.ddvol.tabs h3{display:none}
+.ddvol.tabs section{padding-top:8px}
+@media (min-width:560px){
+.ddvol.tabs .ddvol-c,.ddvol.tabs .ddvol-r,.ddvol.tabs .ddvol-r.st{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin:3px 0;min-height:34px}
+.ddvol.tabs .ddvol-r,.ddvol.tabs .ddvol-r.st{grid-template-columns:150px 1fr 54px}
+.ddvol.tabs .ddvol-r.st>span{grid-column:auto}
+.ddvol.tabs .ddvol-c>span{margin:0}
+}
 .ddvol-k{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;margin:4px 0 0;font-size:12.5px;font-weight:500}
 .ddvol-k.three{grid-template-columns:minmax(0,1fr) auto auto}
 .ddvol-k>*{min-width:0;text-align:right;white-space:nowrap;opacity:.9}
@@ -246,6 +259,7 @@
       if (!b) return;
       if (skip) { skip = false; return; }
       if (b.classList.contains('ddvol-x')) { const a = anchor; close(); if (a) a.focus(); return; }
+      if (b.dataset.t) { endWait(); cur.tab = +b.dataset.t; refresh(); pop.scrollTop = 0; place(); return; }
       const it = b.dataset.i && item(b.dataset.i);
       if (!it) return;
       if (b.classList.contains('ddvol-key')) {
@@ -341,7 +355,11 @@
   }
   function render() {
     let h = '<div class="ddvol-h"><b>Réglages</b><button type="button" class="ddvol-x" aria-label="Fermer" title="Fermer">×</button></div>';
-    if (cur.kinds.length) h += '<section><h3>Son</h3>' + cur.kinds.map((k) => `<label class="ddvol-r"><span>${LABEL[k]}</span><input type="range" min="0" max="100" step="5" data-k="${k}" aria-label="Volume ${LABEL[k].toLowerCase()}"><output data-o="${k}"></output></label>`).join('') + '</section>';
+    if (cur.tabs) {
+      if (cur.tab === undefined) cur.tab = 0;
+      h += `<div class="ddvol-seg ddvol-tabs" role="group" aria-label="Rubriques">${[...(cur.kinds.length ? [[-1, 'Son']] : []), ...cur.sections.map((s, i) => [i, s.title || 'Jeu'])].map(([i, t]) => `<button type="button" data-t="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;
+    }
+    if (cur.kinds.length) h += '<section data-s="-1"><h3>Son</h3>' + cur.kinds.map((k) => `<label class="ddvol-r"><span>${LABEL[k]}</span><input type="range" min="0" max="100" step="5" data-k="${k}" aria-label="Volume ${LABEL[k].toLowerCase()}"><output data-o="${k}"></output></label>`).join('') + '</section>';
     cur.sections.forEach((s, si) => {
       h += `<section data-s="${si}"><h3>${esc(s.title || 'Jeu')}</h3>${(s.items || []).map((it, ii) => itemHtml(it, si + '.' + ii)).join('')}${s.hint ? `<p class="ddvol-hint">${s.hint}</p>` : ''}</section>`;
     });
@@ -349,6 +367,7 @@
     pop.innerHTML = h;
     // tableau de commandes à trois colonnes (clavier et manette) : panneau plus large
     pop.classList.toggle('wide', cur.sections.some((s) => (s.items || []).some((it) => it.bind || (it.keys && it.keys.some((r) => r.length > 2)))));
+    pop.classList.toggle('tabs', !!cur.tabs);
     pop.style.setProperty('--ddvol-a', cur.accent || '#5aa9ff');
     pop.style.setProperty('--ddvol-on', onColor(cur.accent || '#5aa9ff'));
   }
@@ -361,9 +380,14 @@
       if (document.activeElement !== r) r.value = Math.round(lv[k] * 100);
       o.textContent = pct(lv[k]); o.classList.toggle('off', !(lv[k] > 0));
     }
+    if (cur.tabs) {
+      const son = pop.querySelector('[data-s="-1"]');
+      if (son) son.hidden = cur.tab !== -1;
+      pop.querySelectorAll('[data-t]').forEach((b) => { b.setAttribute('aria-pressed', String(+b.dataset.t === cur.tab)); b.hidden = +b.dataset.t >= 0 && hid(cur.sections[+b.dataset.t]); });
+    }
     cur.sections.forEach((s, si) => {
-      const sec = pop.querySelector(`[data-s="${si}"]`);
-      if (sec) sec.hidden = hid(s);
+      const sec = pop.querySelector(`section[data-s="${si}"]`);
+      if (sec) sec.hidden = hid(s) || (!!cur.tabs && si !== cur.tab);
       (s.items || []).forEach((it, ii) => {
         const id = si + '.' + ii;
         const row = pop.querySelector(`[data-r="${id}"], [data-n="${id}"]`);

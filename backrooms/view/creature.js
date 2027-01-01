@@ -12,6 +12,7 @@
 // createCreature rend le même objet que createBeast (view/beast.js) : { group, update(M, …) → pied, scareFace() },
 // plus ready (promesse), info (ce qu'on a trouvé, et ce qui cloche) et show(état) pour la page d'aperçu.
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
+import { litBy } from './gfx.js';
 import { GLTFLoader } from '../../shared/vendor/three/GLTFLoader.js';
 import { DRACOLoader } from '../../shared/vendor/three/DRACOLoader.js';
 import { MeshoptDecoder } from '../../shared/vendor/three/meshopt_decoder.module.js';
@@ -597,7 +598,7 @@ export function createCreature(opts = {}) {
         if (st.acts[s] && !LOOP.has(s)) st.acts[s].reset().play();
       }
       st.cur = s;
-      for (const m of st.mats) if ('emissiveIntensity' in m) m.emissiveIntensity = Math.min(0.6, (light || 0) * 0.25);
+      for (const m of st.mats) if (m.emissive) litBy(m, light, 0.42);
       // les poids des clips : l'état voulu, ou ce qui le porte (la ruée court, le démasquage attend, le jumpscare saisit)
       const base = clipsOwn(info, s) ? s : { rush: 'run', unmask: 'idle', scare: st.acts.grab ? 'grab' : 'idle' }[s] || s;
       const has = (n) => (st.acts[n] ? n : null);

@@ -3,6 +3,7 @@
 // charge, le sabot avant gratte le sol avant de charger, la tête broute, se dresse quand elle repère quelqu'un, se
 // baisse pour foncer et secoue quand elle s'est assommée. Ses yeux renvoient la lumière de la lampe torche.
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
+import { litBy } from './gfx.js';
 import { gltfLoader } from '../../shared/vendor/three/gltf-draco.js';
 
 const MODEL = new URL('../models/tuyauteries/chevre.glb', import.meta.url).href;
@@ -189,9 +190,10 @@ export function createGoatHerd(scene) {
       scareT = 0.85;
       if (!scareView) scareView = makeView();
     },
-    // sim : le moteur ; P : le joueur suivi par la caméra ; camera ; lightAt(x, z) : la lumière des lampes à cet
+    // sim : le moteur ; P : le joueur suivi par la caméra ; camera ; lightColorAt(x, z, couleur) : la lumière à cet
     // endroit ; lampOn : la lampe torche de ce joueur est allumée
-    update(sim, P, camera, lightAt, lampOn, dt, time) {
+    update(sim, P, camera, lightColorAt, lampOn, dt, time) {
+      const here = new THREE.Color();
       const list = sim.goats || [];
       while (goats.length < list.length) goats.push(makeView(!!(list[goats.length] && list[goats.length].alpha)));
       if (scareView) {
@@ -258,7 +260,7 @@ export function createGoatHerd(scene) {
         v.body.rotation.z = g.mode === 'stun' ? Math.sin(time * 7) * 0.12 : 0;
 
         // la lumière des lampes là où elle est (le pelage noir reste sombre)
-        if (v.mat) v.mat.emissiveIntensity = Math.min(0.5, lightAt(v.x, v.z) * 0.32) + 0.02;
+        if (v.mat) litBy(v.mat, lightColorAt(v.x, v.z, here), v.alpha ? 1.5 : 0.53);
         // les yeux brillent dans le faisceau de la lampe torche
         const ex = v.x - P.x;
         const ez = v.z - P.z;
@@ -291,7 +293,7 @@ export function createGoatHerd(scene) {
           const dz = z0 - 0.25;
           v.bell.position.set(0, 0.1 + dy * Math.cos(a) - dz * Math.sin(a), 0.25 + dy * Math.sin(a) + dz * Math.cos(a));
           v.bell.rotation.set(Math.sin(v.u.uPhase.value * 2) * 0.35 * v.u.uAmp.value - a * 0.5, 0, Math.sin(time * 2 + i) * 0.08);
-          bellMat.emissiveIntensity = 0.15 + Math.min(0.6, lightAt(v.x, v.z) * 0.4);
+          bellMat.emissive.copy(here).multiply(bellMat.color).multiplyScalar(0.8);
         }
       });
     },

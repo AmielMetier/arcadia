@@ -5077,7 +5077,9 @@ test("puits sans fond : l'entité ne marche plus au-dessus, elle les contourne ;
 });
 
 // ------------------------------------------------------------------ les bugs relevés par l'audit (5.25)
-import { autoRes, RES_MIN } from '../backrooms/view/autores.js';
+import { autoRes, RES_MIN, AUTO_MIN } from '../backrooms/view/autores.js';
+import { runBlur, RADIAL, TURN_MAX } from '../backrooms/view/runblur.js';
+import { PRESETS, LEVELS, PRESET_LEVELS, presetOf, LOOKS, RELIEF, detailTex, gfxKey, litBy } from '../backrooms/view/gfx.js';
 
 test("à plusieurs : chaque action qu'un invité envoie est acceptée par l'hôte, et il en fait quelque chose (le saut était jeté)", () => {
   const src = fs.readFileSync(new URL('../backrooms/app.js', import.meta.url), 'utf8');
@@ -6416,6 +6418,83 @@ test("Level 0 : l'hôte part entre l'ouverture de l'ascenseur et la traque — l
   assert.ok(Math.abs(guest.huntT - host.huntT) < 0.02, "l'invité connaît le temps qui reste");
   run(guest, HUNT_DELAY);
   assert.ok(guest.hunt, 'devenu hôte, il lance la traque');
+});
+
+test('Flou de course : il monte en courant, s\'éteint au pas, reste borné, et se coupe net', () => {
+  const dt = 1 / 60;
+  const b = runBlur();
+  const go = (n, on, yaw = () => 0, amount = 1) => {
+    let v;
+    for (let i = 0; i < n; i++) v = b.step(dt, on, false, yaw(i), 0, amount);
+    return [...v];
+  };
+  assert.deepEqual(go(30, false, (i) => i * 0.2), [0, 0, 0], 'au pas, même en tournant : rien');
+  assert.ok(Math.abs(go(30, true)[2] - RADIAL) < 1e-9, 'à plein régime après une demi-seconde');
+  assert.ok(Math.abs(go(30, true, () => 0, 0.5)[2] - RADIAL / 2) < 1e-9, 'réglé à moitié');
+  const spin = go(60, true, (i) => i * 0.5);
+  assert.ok(spin[0] > 0 && Math.hypot(spin[0], spin[1]) <= TURN_MAX + 1e-9, 'un coup de souris reste borné');
+  assert.ok(go(60, true, (i) => -i * 0.5)[0] < 0, 'dans l\'autre sens, il file de l\'autre côté');
+  go(60, true, () => Math.PI - 0.01);
+  assert.ok(Math.abs(b.step(dt, true, false, -Math.PI + 0.01, 0, 1)[0]) < 0.01, 'passer de π à -π n\'est pas un tour complet');
+  assert.deepEqual([...b.step(dt, true, true, 0, 0, 1)], [0, 0, 0], 'coupé : tout de suite');
+  assert.deepEqual([...b.step(dt, true, false, 2, 0, 0)], [0, 0, 0], 'réglage à zéro');
+  go(30, true);
+  assert.equal(go(30, false)[2], 0, 'on s\'arrête : il s\'en va');
+});
+
+test("réglages graphiques : quatre niveaux par paramètre, chaque qualité les remplit tous, un choix abîmé reprend la haute, le menu les montre tous", () => {
+  const keys = Object.keys(LEVELS).sort();
+  for (const k of keys) assert.equal(LEVELS[k].length, 4, `« ${k} » a quatre niveaux`);
+  for (const name in PRESET_LEVELS) {
+    assert.deepEqual(Object.keys(PRESET_LEVELS[name]).sort(), keys, `« ${name} » règle tout`);
+    assert.deepEqual(presetOf(PRESET_LEVELS[name]), PRESETS[name]);
+  }
+  for (const bad of [undefined, {}, { ao: 9, tex: 'x', shadow: -1, lines: 480 }]) assert.deepEqual(presetOf(bad), PRESETS.high, 'repli sur la haute');
+  assert.equal(presetOf({ ...PRESET_LEVELS.high, shadow: 0 }).shadow, 0);
+  const app = fs.readFileSync(new URL('../backrooms/app.js', import.meta.url), 'utf8');
+  const shown = [...app.matchAll(/gfxItem\('(\w+)', '[^[]*\[([^\]]*)\]\)/g)].filter((m) => m[1] !== 'lines');
+  assert.deepEqual(shown.map((m) => m[1]).sort(), keys, 'une ligne du menu par paramètre');
+  for (const m of shown) assert.equal(m[2].split(',').length, 4, `« ${m[1]} » : un bouton par niveau`);
+});
+
+test("image : la qualité basse coupe tout, chaque lieu a son réglage, chaque relief demandé existe, le relief ne penche pas", () => {
+  assert.ok(Object.entries(PRESETS.low).every(([k, v]) => k === 'grain' || v === 0), 'basse : aucun des effets ajoutés');
+  for (const k in PRESETS.low) assert.ok(PRESETS.medium[k] <= PRESETS.high[k] && PRESETS.high[k] <= PRESETS.ultra[k], `« ${k} » monte avec la qualité`);
+  const read = (f) => fs.readFileSync(new URL(`../backrooms/${f}`, import.meta.url), 'utf8');
+  const scene = read('view/scene.js');
+  const zone = /const GRADES = \{([\s\S]*?)\n\};/.exec(scene)[1];
+  assert.deepEqual([...zone.matchAll(/^  (\w+): /gm)].map((m) => m[1]).sort(), Object.keys(LOOKS).sort(), 'un réglage par lieu étalonné');
+  for (const f of ['scene', 'water', 'mall', 'hotelLobby']) for (const m of read(`view/${f}.js`).matchAll(/\brel: '(\w+)'/g)) assert.ok(RELIEF[m[1]], `le relief « ${m[1]} » (${f}.js) existe`);
+  for (const f of ['mirror', 'air', 'motes', 'gfx']) assert.ok(read('index.html').includes(`'view/${f}.js'`), `${f}.js est préchargé`);
+  const [side, drop] = JSON.parse(/const LAMP_AT = (\[[^\]]*\]);/.exec(scene)[1]);
+  assert.ok(side < PLAYER_RADIUS, 'la lampe reste dans le rayon du joueur : dans un mur, ses ombres noirciraient tout');
+  assert.ok(side * side + drop * drop < Number(/dot\(lv, lv\) > ([\d.]+)\)/.exec(scene)[1]), 'les murs ne la prennent pas pour celle d\'un coéquipier');
+  assert.notEqual(gfxKey({ rel: 'paper' }), gfxKey({ rel: 'paper', mir: 1 }), 'deux nuanceurs différents, deux clés');
+  // la pente moyenne est nulle : sinon toute la surface s'éclairerait de travers, et s'éteindrait au loin
+  const { data } = detailTex().image;
+  for (const c of [0, 1]) {
+    let sum = 0;
+    for (let i = c; i < data.length; i += 4) sum += data[i];
+    assert.ok(Math.abs(sum / (data.length / 4) - 127.5) < 3, 'pente moyenne nulle');
+  }
+});
+
+import * as THREE from '../shared/vendor/three/three.module.min.js';
+test('image : ce qui bouge prend la lumière du lieu et rien d\'autre (dans le noir, il est noir)', () => {
+  const m = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff' });
+  litBy(m, new THREE.Color(0, 0, 0), 1);
+  assert.equal(m.emissive.getHex(), 0, 'aucune lumière : aucune lueur');
+  litBy(m, new THREE.Color(0.4, 0.2, 0.1), 0.5);
+  assert.ok(Math.abs(m.emissive.r - 0.2) < 1e-6 && Math.abs(m.emissive.b - 0.05) < 1e-6, 'la couleur du lieu, à la part demandée');
+});
+
+test("image « Auto » : la définition s'arrête à 600 lignes tant que les effets ne sont pas allégés, puis peut descendre", () => {
+  const r = autoRes(1080);
+  let t = 0;
+  for (let i = 0; i < 300; i++) r.step(40, (t += 0.04), 1080, AUTO_MIN);
+  assert.equal(r.step(40, t, 1080, AUTO_MIN), AUTO_MIN, 'pas plus bas avant');
+  for (let i = 0; i < 300; i++) r.step(40, (t += 0.04), 1080);
+  assert.equal(r.step(40, t, 1080), RES_MIN, 'jusqu\'au vrai plancher ensuite');
 });
 
 console.log(`\n${count} tests réussis pour The Backrooms !`);

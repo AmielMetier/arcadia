@@ -6,6 +6,7 @@
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
 import { mergeGeometries } from '../../shared/vendor/three/BufferGeometryUtils.js';
 import { CELL_SIZE } from '../engine/map.js';
+import { mirrorU, renderMirror } from './mirror.js';
 import { POOL_CEIL, WALL_T, MOUTH, roomDepth, poolSdf, islandSdf } from '../engine/poolrooms.js';
 
 const C = CELL_SIZE;
@@ -16,24 +17,25 @@ const BARREL = { spring: POOL_CEIL - 2.5, r: 2.5 };
 const RIDGE = 7.5; // faîtage de la verrière
 
 // géométrie à partir de listes : positions, uv (et une valeur par sommet, en option)
-function geometry(pos, uv, extra) {
+function geometry(pos, uv, extra, nor) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   if (extra) g.setAttribute(extra.name, new THREE.Float32BufferAttribute(extra.data, 1));
-  g.computeVertexNormals();
+  if (nor) g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  else g.computeVertexNormals();
   return g;
 }
 
 export function buildWater({ map, group, baked, textures, bake, fog, film, tileRelief }) {
   // le carrelage émaillé : la photo, son relief (les joints en creux), et ses reflets (voir BK_POOL dans scene.js)
   const glaze = (tex, opts, extra = {}) => baked(new THREE.MeshPhongMaterial({ map: tex, bumpMap: tileRelief(tex), bumpScale: 1.1, specular: '#2c3537', shininess: 70, ...extra }), opts);
-  const mosaic = glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90 }, { side: THREE.DoubleSide });
-  const wallMat = glaze(textures.mosaic, { pool: 'wall', spec: 0.22, gloss: 140 });
+  const mosaic = glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90, rel: 'glaze' }, { side: THREE.DoubleSide });
+  const wallMat = glaze(textures.mosaic, { pool: 'wall', spec: 0.22, gloss: 140, rel: 'glaze', par: 0.004 });
   const mats = {
-    dry: glaze(textures.carpet, { pool: 'floor', spec: 0.25, gloss: 200 }),
-    pool: glaze(textures.pool, { pool: 'wall', spec: 0.2, gloss: 140 }, { side: THREE.DoubleSide }),
-    coping: baked(new THREE.MeshPhongMaterial({ color: '#eef1ec', specular: '#2c3537', shininess: 60, side: THREE.DoubleSide }), { pool: 'floor', spec: 0.25, gloss: 140 }),
+    dry: glaze(textures.carpet, { pool: 'floor', spec: 0.25, gloss: 200, rel: 'glaze', mir: 1 }),
+    pool: glaze(textures.pool, { pool: 'wall', spec: 0.2, gloss: 140, rel: 'glaze' }, { side: THREE.DoubleSide }),
+    coping: baked(new THREE.MeshPhongMaterial({ color: '#eef1ec', specular: '#2c3537', shininess: 60, side: THREE.DoubleSide }), { pool: 'floor', spec: 0.25, gloss: 140, mir: 1 }),
   };
   const add = (geo, mat) => {
     const m = new THREE.Mesh(geo, mat);
@@ -288,9 +290,9 @@ export function buildWater({ map, group, baked, textures, bake, fog, film, tileR
       uv.push(x / C, z / C);
     }
   };
-  const groin = [[], []];
-  const barrel = [[], []];
-  const ribs = [[], []];
+  const groin = [[], [], []]; // positions, uv, normales
+  const barrel = [[], [], []];
+  const ribs = [[], [], []];
   const glass = [[], []]; // le verre : positions, et uv en vitres (u : le long du toit, v : en montant la pente)
   const beams = [];
   const PANE_W = 0.625; // largeur d'une vitre (quatre entre deux fermes)
@@ -309,22 +311,39 @@ export function buildWater({ map, group, baked, textures, bake, fog, film, tileR
         }
       }
     } else if (r.ceil === 'groin') {
-      const N = 16;
+      // quatre quartiers par travée, chacun taillé dans son berceau : ils se rejoignent exactement sur les deux arêtes
+      // (une grille carrée les coupait en dents de scie), avec la vraie normale de l'ellipse et des carreaux au
+      // développé, jamais étirés
+      const N = 20;
+      const M = 8;
       for (const b of r.bays) {
-        const pt = (i, j) => {
-          const u = (i / N) * 2 - 1;
-          const v = (j / N) * 2 - 1;
-          const x = b.x0 + ((u + 1) / 2) * (b.x1 - b.x0);
-          const z = b.z0 + ((v + 1) / 2) * (b.z1 - b.z0);
-          const y = GROIN.spring + GROIN.rise * Math.max(Math.sqrt(Math.max(0, 1 - u * u)), Math.sqrt(Math.max(0, 1 - v * v)));
-          return [x, y, z];
-        };
-        for (let j = 0; j < N; j++) {
-          for (let i = 0; i < N; i++) {
-            for (const [a, c] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
-              const [x, y, z] = pt(i + a, j + c);
-              groin[0].push(x, y, z);
-              groin[1].push((x + (y - GROIN.spring) * 0.6) / C, (z + (y - GROIN.spring) * 0.6) / C);
+        const hx = (b.x1 - b.x0) / 2;
+        const hz = (b.z1 - b.z0) / 2;
+        for (const alongX of [false, true]) {
+          const [hs, ht] = alongX ? [hz, hx] : [hx, hz]; // en travers du berceau, et dans sa longueur
+          const arc = [0]; // longueur développée, du pied au pied
+          const P = Array.from({ length: N + 1 }, (_, i) => {
+            const a = Math.PI * (i / N - 0.5);
+            return [Math.sin(a), Math.cos(a)];
+          });
+          for (let i = 1; i <= N; i++) arc.push(arc[i - 1] + Math.hypot((P[i][0] - P[i - 1][0]) * hs, (P[i][1] - P[i - 1][1]) * GROIN.rise));
+          const put = (i, j, side) => {
+            const [sn, cs] = P[i];
+            const t = side * (Math.abs(sn) + (1 - Math.abs(sn)) * (j / M));
+            const [lx, lz] = alongX ? [t * hx, sn * hz] : [sn * hx, t * hz];
+            groin[0].push(b.x0 + hx + lx, GROIN.spring + GROIN.rise * cs, b.z0 + hz + lz);
+            groin[1].push((arc[i] - arc[N] / 2) / C, ((alongX ? b.x0 + hx : b.z0 + hz) + t * ht) / C);
+            const l = Math.hypot(sn / hs, cs / GROIN.rise);
+            const nl = -sn / hs / l;
+            groin[2].push(alongX ? 0 : nl, -cs / GROIN.rise / l, alongX ? nl : 0);
+          };
+          for (const side of [-1, 1]) {
+            for (let j = 0; j < M; j++) {
+              for (let i = 0; i < N; i++) {
+                const q = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]];
+                if ((side > 0) !== alongX) q.reverse(); // la face tournée vers la salle
+                for (const [a, c] of q) put(i + a, j + c, side);
+              }
             }
           }
         }
@@ -341,17 +360,20 @@ export function buildWater({ map, group, baked, textures, bake, fog, film, tileR
         const y = BARREL.spring + R * Math.sin(t);
         return ax ? [a0 + u, y, mid + lat] : [mid + lat, y, a0 + u];
       };
+      const nor = (out, t) => out.push(...(ax ? [0, -Math.sin(t), Math.cos(t)] : [Math.cos(t), -Math.sin(t), 0]));
       for (let k = 0; k < SEG; k++) {
         const t0 = (k / SEG) * Math.PI;
         const t1 = ((k + 1) / SEG) * Math.PI;
         for (const [u, t] of [[0, t0], [len, t0], [len, t1], [0, t0], [len, t1], [0, t1]]) {
           barrel[0].push(...p(u, t, BARREL.r));
           barrel[1].push(u / C, (t * BARREL.r) / C);
+          nor(barrel[2], t);
         }
         for (let u = C / 2; u < len; u += C) {
           for (const [du, t] of [[-0.18, t0], [0.18, t0], [0.18, t1], [-0.18, t0], [0.18, t1], [-0.18, t1]]) {
             ribs[0].push(...p(u + du, t, BARREL.r - 0.14));
             ribs[1].push((u + du) / C, (t * BARREL.r) / C);
+            nor(ribs[2], t);
           }
         }
       }
@@ -386,9 +408,9 @@ export function buildWater({ map, group, baked, textures, bake, fog, film, tileR
     }
   }
   if (flatCeil[0].length) add(geometry(flatCeil[0], flatCeil[1]), mosaic);
-  if (groin[0].length) add(geometry(groin[0], groin[1]), mosaic);
-  if (barrel[0].length) add(geometry(barrel[0], barrel[1]), mosaic);
-  if (ribs[0].length) add(geometry(ribs[0], ribs[1]), glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90 }, { color: '#cddcda', side: THREE.DoubleSide }));
+  if (groin[0].length) add(geometry(groin[0], groin[1], null, groin[2]), mosaic);
+  if (barrel[0].length) add(geometry(barrel[0], barrel[1], null, barrel[2]), mosaic);
+  if (ribs[0].length) add(geometry(ribs[0], ribs[1], null, ribs[2]), glaze(textures.mosaic, { pool: 'ceil', spec: 0.12, gloss: 90, rel: 'glaze' }, { color: '#cddcda', side: THREE.DoubleSide }));
   if (gables[0].length) add(geometry(gables[0], gables[1]), mosaic);
   if (glass[0].length) {
     // le verre armé, laiteux : il donne le jour (il ne prend pas la lumière). Des petits bois sombres entre les vitres ;
@@ -470,7 +492,7 @@ float gN(vec2 p) {
     add(geometry(glass[0], glass[1]), glassMat);
     // les fermes en acier (profil en I), peintes en vert de gris : vues à contre-jour, sombres ; la panne faîtière en
     // haut, et un chéneau le long de chaque égout (il cache la jointure du verre et du mur)
-    const beamMat = new THREE.MeshLambertMaterial({ color: '#56625f', emissive: '#56625f', emissiveIntensity: 0.55 });
+    const beamMat = baked(new THREE.MeshLambertMaterial({ color: '#56625f' }));
     const iBeam = (len, h = 0.22, w = 0.16) => {
       const parts = [new THREE.BoxGeometry(0.025, h, len), new THREE.BoxGeometry(w, 0.022, len).translate(0, h / 2 - 0.011, 0), new THREE.BoxGeometry(w, 0.022, len).translate(0, -h / 2 + 0.011, 0)];
       const pos = [];
@@ -540,8 +562,8 @@ float gN(vec2 p) {
   }
 
   // --- 5. Hublots ronds sur les longs murs des halles sous verrière ---
-  const portMat = new THREE.MeshBasicMaterial({ color: '#8fb7b8' }); // le verre des hublots, un peu sombre
-  const chrome = baked(new THREE.MeshLambertMaterial({ color: '#dfe5e8', emissive: '#596066', emissiveIntensity: 0.4 }));
+  const portMat = baked(new THREE.MeshLambertMaterial({ color: '#8fb7b8' })); // le verre des hublots, un peu sombre
+  const chrome = baked(new THREE.MeshLambertMaterial({ color: '#dfe5e8' }));
   const portGeo = new THREE.CircleGeometry(0.34, 24);
   const ringGeo = new THREE.TorusGeometry(0.36, 0.04, 6, 24);
   for (const r of map.rooms) {
@@ -836,7 +858,7 @@ void main() {
     const pipe = new THREE.Mesh(new THREE.TubeGeometry(feed, 40, 0.038, 10, false), steel);
     const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 16).rotateX(Math.PI / 2), steel);
     rose.position.set(-0.32, 2.95, 0.012);
-    const valve = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 16), new THREE.MeshLambertMaterial({ color: '#2f5fae' }));
+    const valve = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 16), baked(new THREE.MeshLambertMaterial({ color: '#2f5fae' })));
     valve.position.set(-0.32, 2.3, 0.22);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 6).rotateX(Math.PI / 2), steel);
     stem.position.set(-0.32, 2.3, 0.17);
@@ -856,8 +878,7 @@ void main() {
     const grip = new THREE.Mesh(new THREE.TubeGeometry(bar, 60, 0.021, 8, false), steel);
     const roses = mergeGeometries([-0.6, 0.6].map((x) => new THREE.CylinderGeometry(0.05, 0.05, 0.02, 14).rotateX(Math.PI / 2).translate(x, BY, 0.01)));
     // la plaque, au-dessus
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.345), baked(new THREE.MeshLambertMaterial({ map: signCanvas(sl), emissive: '#ffffff', emissiveIntensity: 0.06 })));
-    sign.material.emissiveMap = sign.material.map;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.345), baked(new THREE.MeshLambertMaterial({ map: signCanvas(sl) })));
     sign.position.set(0.3, 2.42, 0.012);
     // le tapis, devant
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.0).rotateX(-Math.PI / 2), baked(new THREE.MeshLambertMaterial({ map: matCanvas(sl.hex), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
@@ -1089,9 +1110,7 @@ void main() {
     uLampP: { value: new THREE.Vector3() },
     uLampD: { value: new THREE.Vector3(0, 0, -1) },
     uLamp: { value: 0 },
-    uRefl: { value: null },
-    uReflOn: { value: 0 },
-    uReflM: { value: new THREE.Matrix4() },
+    ...mirrorU,
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
@@ -1236,7 +1255,6 @@ void main() {
   let ghost = null;
   let nextGhost = 25 + Math.random() * 20;
 
-  const mirror = { on: true, rt: null, cam: new THREE.PerspectiveCamera(), size: new THREE.Vector2(), n: new THREE.Vector3(0, 1, 0), o: new THREE.Vector3(), cp: new THREE.Vector3(), v: new THREE.Vector3(), l: new THREE.Vector3(), t: new THREE.Vector3(), rot: new THREE.Matrix4(), plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4() };
 
   // --- 9. L'eau qui change de niveau quand on ne la regarde pas ---
   let level = BASE;
@@ -1250,66 +1268,12 @@ void main() {
     get level() {
       return level;
     },
-    setMirror(on) {
-      mirror.on = on;
-      if (!on) uniforms.uReflOn.value = 0;
-    },
-    // la salle vue dans l'eau : une caméra en miroir sous le plan de l'eau, dont le plan proche est ce plan (rien de ce
-    // qui est sous l'eau n'y entre), dans une petite image (360 lignes) ; l'eau la lit à l'endroit de chaque pixel
-    reflect(renderer, scene, camera, hide = []) {
-      uniforms.uReflOn.value = 0;
-      if (!mirror.on || !surface.visible) return;
-      const y = surface.position.y + group.position.y;
-      camera.updateMatrixWorld();
-      const cp = mirror.cp.setFromMatrixPosition(camera.matrixWorld);
-      if (cp.y < y + 0.05) return;
-      // assez d'eau à portée de vue ?
-      let near = false;
-      for (const w of waterSpots) if (Math.abs(w.x - cp.x) + Math.abs(w.z - cp.z) < 30) { near = true; break; }
-      if (!near) return;
-      renderer.getDrawingBufferSize(mirror.size);
-      const h = 360;
-      const w = Math.max(64, Math.round((h * mirror.size.x) / Math.max(1, mirror.size.y)));
-      if (!mirror.rt || mirror.rt.width !== w || mirror.rt.height !== h) {
-        if (mirror.rt) mirror.rt.dispose();
-        mirror.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
-      }
-      const vc = mirror.cam;
-      const N = mirror.n;
-      const O = mirror.o.set(cp.x, y, cp.z);
-      // (la méthode de Reflector.js de three.js : position et visée réfléchies, le haut aussi)
-      const view = mirror.v.subVectors(O, cp).reflect(N).negate().add(O);
-      mirror.rot.extractRotation(camera.matrixWorld);
-      const look = mirror.l.set(0, 0, -1).applyMatrix4(mirror.rot).add(cp);
-      const tgt = mirror.t.subVectors(O, look).reflect(N).negate().add(O);
-      vc.position.copy(view);
-      vc.up.set(0, 1, 0).applyMatrix4(mirror.rot).reflect(N);
-      vc.lookAt(tgt);
-      vc.near = camera.near;
-      vc.far = camera.far;
-      vc.updateMatrixWorld();
-      vc.projectionMatrix.copy(camera.projectionMatrix);
-      uniforms.uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
-      // plan proche oblique (Lengyel) : le plan de l'eau
-      mirror.plane.setFromNormalAndCoplanarPoint(N, O).applyMatrix4(vc.matrixWorldInverse);
-      const cl = mirror.clip.set(mirror.plane.normal.x, mirror.plane.normal.y, mirror.plane.normal.z, mirror.plane.constant);
-      const e = vc.projectionMatrix.elements;
-      const q = mirror.q.set((Math.sign(cl.x) + e[8]) / e[0], (Math.sign(cl.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
-      cl.multiplyScalar(2 / cl.dot(q));
-      e[2] = cl.x;
-      e[6] = cl.y;
-      e[10] = cl.z + 1 - 0.003;
-      e[14] = cl.w;
-      const was = [surface, shadow, ...hide].map((o) => [o, o.visible]);
-      for (const [o] of was) o.visible = false;
-      const old = renderer.getRenderTarget();
-      renderer.setRenderTarget(mirror.rt);
-      renderer.clear();
-      renderer.render(scene, vc);
-      renderer.setRenderTarget(old);
-      for (const [o, v] of was) o.visible = v;
-      uniforms.uRefl.value = mirror.rt.texture;
-      uniforms.uReflOn.value = 1;
+    // le reflet de la salle dans l'eau (mirror.js), s'il y en a à portée de vue ; rend false sinon
+    reflect(renderer, scene, camera, hide, lines) {
+      if (!surface.visible) return false;
+      const { x, z } = camera.position;
+      if (!waterSpots.some((w) => Math.abs(w.x - x) + Math.abs(w.z - z) < 30)) return false;
+      return renderMirror(renderer, scene, camera, surface.position.y + group.position.y, [surface, shadow, ...hide], lines);
     },
     // la lampe torche, pour son éclat sur l'eau (position, direction, force)
     setLamp(pos, dir, k) {

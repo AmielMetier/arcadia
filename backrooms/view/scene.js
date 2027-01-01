@@ -14,7 +14,12 @@ import { FUSES, feetY, stairAt, PIPES_LEVEL, OCEAN_LEVEL, THIRST_BLUR, LIFT_SHUT
 import { DUCT_LOW, DOCK_H, GUARD_T } from '../engine/level1.js';
 import { createBackroomsTextures } from './textures.js';
 import { createVhsFilter } from './vhs.js';
-import { autoRes, RES_MIN } from './autores.js';
+import { autoRes, RES_MIN, AUTO_MIN } from './autores.js';
+import { runBlur } from './runblur.js';
+import { leafShade, createGfx, gfxU, DBG_GLSL, GFX_PARS, REL_GLSL, PRESETS, presetOf, LOOKS, detailTex, gfxKey, gfxPatch, gfxShader } from './gfx.js';
+import { mirrorU, renderMirror } from './mirror.js';
+import { createAir } from './air.js';
+import { createMotes } from './motes.js';
 import { createInset } from './inset.js';
 import { buildWarehouse } from './warehouse.js';
 import { buildGear } from './gear.js';
@@ -47,6 +52,10 @@ THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replac
 	float bkRing = 0.07 * exp( -pow( ( bkA - 0.6 ) / 0.07, 2.0 ) );
 	return ( exp( -2.2 * bkA * bkA ) + bkRing ) * smoothstep( 1.0, 0.7, bkA );`,
 );
+// les lampes du jeu arrêtées par les murs : bkLV dit, lampe par lampe, ce qui en arrive (voir la boucle des feux, dans baked)
+const LIGHTS_WALLED = THREE.ShaderChunk.lights_fragment_begin
+  .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', '$& directLight.color *= bkLV[ UNROLLED_LOOP_INDEX ];')
+  .replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', '$& directLight.color *= bkLV[ NUM_POINT_LIGHTS + UNROLLED_LOOP_INDEX ];');
 import { vault } from './vault.js';
 const VIP = { get img() { return vault.entite || ''; } }; // photo chiffrée dans data/ (vault.js)
 // L'entité du Level 1 : une vidéo détourée, découpée en planche d'images (12 par seconde, 16 par rangée) jouée en boucle
@@ -185,7 +194,19 @@ const modelsLoaded = async () => {
 };
 
 // Réglages d'image du joueur (view/../app.js) : champ de vision, mouvements de caméra, luminosité, flashs, qualité
-const OPTS = { fov: 72, motion: 1, brightness: 1, reduceFlashes: false, quality: 'auto', tape: false };
+const OPTS = { fov: 72, motion: 1, blur: 1, brightness: 1, reduceFlashes: false, quality: 'auto', gfx: {}, tape: false }; // gfx : les niveaux choisis un par un (qualité « custom »)
+// L'étalonnage de chaque niveau (vhs.setGrade) : low teinte les ombres (couloirs sombres), high les zones éclairées.
+// Le contraste : 0,12 à 0,18 là où c'est éclairé, 0,08 au plus dans les niveaux sombres (la courbe épargne les noirs, mais
+// une pénombre y perdrait encore). shade : la pénombre relevée, noir compris à zéro (la lampe reste utile)
+const GRADES = {
+  l0: { sat: 1.03, contrast: 0.18, shade: 0.8, low: [1, 1, 0.86], high: [1, 1, 0.86] },
+  l1: { sat: 0.96, contrast: 0.06, shade: 0.4, low: [0.92, 0.98, 1], high: [1, 1, 0.92] },
+  pool: { sat: 1.06, contrast: 0.12, low: [0.92, 1, 0.97], high: [0.98, 1, 0.96] },
+  pipes: { sat: 0.95, contrast: 0.08, low: [1, 0.96, 0.9], high: [1.02, 0.99, 0.88] },
+  hotel: { sat: 1.05, contrast: 0.03, low: [1.03, 0.98, 0.9], high: [1.03, 0.99, 0.86] },
+  mall: { sat: 1, contrast: 0.03, low: [0.97, 1, 1], high: [1.03, 1, 0.88] },
+  ocean: { sat: 1, contrast: 0.12, low: [0.94, 0.99, 0.98], high: [0.97, 1, 0.92] },
+};
 // « Tout au caméscope » : le champ vertical de l'objectif au grand angle (plus serré que l'œil : 72°)
 const TAPE_FOV = 56;
 let liveScene = null;
@@ -234,6 +255,12 @@ export function filmAt(x, z) {
   const t = Math.min(1, Math.max(0, (wetField(x, z) - 0.8) / 0.035));
   return t * t * (3 - 2 * t);
 }
+
+const filmSpots = (map) => {
+  const out = [];
+  for (let z = 0.6; z < map.H * CELL_SIZE; z += 1.2) for (let x = 0.6; x < map.W * CELL_SIZE; x += 1.2) if (map.grid[Math.floor(z / CELL_SIZE) * map.W + Math.floor(x / CELL_SIZE)] !== T.WALL && filmAt(x, z) > 0.2) out.push({ x, z });
+  return out;
+};
 
 // Poolrooms : le diffuseur d'une dalle lumineuse (vu d'en dessous). Le plastique prismatique laisse deviner les trois
 // tubes : trois bandes plus vives, un cœur plus clair que les bords, une fine marge plus terne contre le cadre
@@ -370,7 +397,7 @@ export function createBackroomsScene(container, floors, lamps) {
   // (Level 1 : le fond a la couleur du brouillard, si épais qu'à 65 m tout s'y est fondu, même un néon allumé — à un
   // millionième près : on ne dessine rien au-delà, l'image n'en change pas d'un pixel)
   scene.background = new THREE.Color(OCEAN ? '#8a94a3' : MALL ? '#0a0806' : L3 ? '#070403' : L2 ? '#d3e4e2' : L1 ? '#050608' : PIPES ? '#080604' : '#0d0b06');
-  scene.fog = new THREE.FogExp2(OCEAN ? '#8a94a3' : MALL ? '#0b0806' : L3 ? '#120a06' : L2 ? '#d3e4e2' : L1 ? '#050608' : PIPES ? '#0a0705' : '#080604', OCEAN ? 0.011 : MALL ? 0.023 : L3 ? 0.022 : L2 ? 0.022 : L1 ? 0.058 : PIPES ? 0.033 : 0.05);
+  scene.fog = new THREE.FogExp2(OCEAN ? '#8a94a3' : MALL ? '#0b0806' : L3 ? '#120a06' : L2 ? '#d3e4e2' : L1 ? '#050608' : PIPES ? '#0d0a07' : '#2c2719', OCEAN ? 0.011 : MALL ? 0.023 : L3 ? 0.022 : L2 ? 0.022 : L1 ? 0.058 : PIPES ? 0.033 : 0.05);
 
   // Level 1 : le brouillard (0,058) ne laisse plus rien passer vers 40 m ; au-delà de 45 m, rien à dessiner (65 avant
   // la 5.25)
@@ -381,13 +408,15 @@ export function createBackroomsScene(container, floors, lamps) {
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
   container.appendChild(renderer.domElement);
   const vhs = createVhsFilter(renderer);
+  const grade = GRADES[L1 ? 'l1' : L2 ? 'pool' : PIPES ? 'pipes' : L3 ? 'hotel' : MALL ? 'mall' : OCEAN ? 'ocean' : 'l0'];
+  vhs.setGrade(grade);
   const inset = createInset(renderer, container);
   vhs.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
 
   const textures = createBackroomsTextures(PIPES ? 0 : map0.level || 0);
   const tx2 = PIPES ? createPipesTextures() : null;
   const mallTx = MALL ? createMallTextures() : null; // les sols, enduits et moquettes du mall (les deux étages)
-  const AMB = OCEAN ? 0.7 : MALL ? 0.03 : L2 ? 0.045 : L3 ? 0.06 : 0.012; // l'hôtel : une pénombre chaude, mais on y voit (entre deux appliques, plus sombre)
+  const AMB = OCEAN ? 0.7 : 0; // dehors seulement : dedans, la pénombre vient du rebond, lieu par lieu (voir spreadLight)
   const ambient = new THREE.AmbientLight(OCEAN ? '#b4c0cf' : MALL ? '#ffe3bd' : L3 ? '#ffcf96' : L2 ? '#eaf7f6' : L1 ? '#c9d8ff' : PIPES ? '#ffd9a8' : '#fff3c4', AMB);
   scene.add(ambient);
   const dummy = new THREE.Object3D();
@@ -401,8 +430,8 @@ export function createBackroomsScene(container, floors, lamps) {
       const root = g.scene;
       const box = new THREE.Box3().setFromObject(root);
       const k = 0.1 / Math.max(0.001, box.max.y - box.min.y);
-      const brassM = new THREE.MeshPhongMaterial({ color: '#a8833a', specular: '#6b5a33', shininess: 60, emissive: '#2e2208', emissiveIntensity: 0.5 });
-      const steelM = new THREE.MeshPhongMaterial({ color: '#8d9094', specular: '#777', shininess: 80, emissive: '#1c1d1e', emissiveIntensity: 0.5 });
+      const brassM = new THREE.MeshPhongMaterial({ color: '#a8833a', specular: '#6b5a33', shininess: 60 });
+      const steelM = new THREE.MeshPhongMaterial({ color: '#8d9094', specular: '#777', shininess: 80 });
       root.traverse((o) => {
         if (o.isMesh) o.material = /grey/i.test(o.material.name || '') ? brassM : steelM;
       });
@@ -491,7 +520,7 @@ export function createBackroomsScene(container, floors, lamps) {
     let off = Math.atan2(-dx, -dz) - P.yaw;
     off = Math.atan2(Math.sin(off), Math.cos(off));
     const inBeam = P.flashlight && (P.floor || 0) === fi && d < 16 && Math.abs(off) < 0.3;
-    sp.material.opacity = inBeam ? 0.55 + 0.35 * Math.sin(time * 9 + x) * Math.sin(time * 3.7 + z) : 0.06;
+    sp.material.opacity = inBeam ? 0.55 + 0.35 * Math.sin(time * 9 + x) * Math.sin(time * 3.7 + z) : 0;
   };
 
   // le panneau lumineux de l'escalier, au-dessus des portes de la cage : vert, un pictogramme de marches et STAIRS
@@ -931,7 +960,40 @@ float occVis(vec3 p, vec3 lp) {
       return l.bakeFpU;
     };
     let flickers = [];
+    // Le rebond : la lumière d'un lieu passe chez ses voisins par les ouvertures et s'y perd (moitié moins tous les 3 m
+    // de chemin, jamais à travers un mur ni une cloison). near dit, texel par texel, ce qu'il en reste : 1 sous une
+    // lampe, presque 0 au fond d'un couloir sans lampe. La pénombre d'un niveau (AMB0) le suit, au lieu d'être la même partout
+    const AMB0 = OCEAN ? 0.5 : L2 || PIPES ? 0.03 : L3 ? 0.055 : MALL ? 0.024 : AMBIENT;
+    const near = new Float32Array(BW * BH).fill(1);
+    let nearOld = !OCEAN && AMB0 > 0.01; // à refaire (les lampes du niveau ont changé)
+    const spreadLight = () => {
+      nearOld = false;
+      near.set(base);
+      for (let i = 0; i < near.length; i++) near[i] += baseB[i] + (MALL ? baseU[i] + baseUB[i] : 0);
+      for (const f of flickers) addPrint(near, f.fp, 1);
+      const shut = new Uint8Array(BW * BH);
+      for (let tz = 0; tz < BH; tz++) for (let tx = 0; tx < BW; tx++) shut[tz * BW + tx] = isWall(Math.floor(((tx + 0.5) * TX) / CELL_SIZE), Math.floor(((tz + 0.5) * TX) / CELL_SIZE)) ? 1 : 0;
+      for (let i = 0; i < near.length; i++) near[i] = Math.min(1, near[i] / 0.35);
+      const d = Math.pow(0.5, TX / 3);
+      const thin = EDGE || SEGS; // (l'alpha de la carte dit quels bords une cloison barre)
+      const pull = (i, j, bit) => {
+        if (!shut[j] && near[j] * d > near[i] && !(thin && (bakeData[i * 4 + 3] >> 2) & bit)) near[i] = near[j] * d;
+      };
+      for (let k = 0; k < 4; k++) {
+        for (let tz = 0; tz < BH; tz++) for (let tx = 0; tx < BW; tx++) {
+          const i = tz * BW + tx;
+          if (tx) pull(i, i - 1, 1);
+          if (tz) pull(i, i - BW, 4);
+        }
+        for (let tz = BH - 1; tz >= 0; tz--) for (let tx = BW - 1; tx >= 0; tx--) {
+          const i = tz * BW + tx;
+          if (tx < BW - 1) pull(i, i + 1, 2);
+          if (tz < BH - 1) pull(i, i + BW, 8);
+        }
+      }
+    };
     const sumLights = () => {
+      nearOld = !OCEAN && AMB0 > 0.01;
       base.fill(0);
       baseB.fill(0);
       for (const l of map.lights) if (l.state === 'on') addPrint(chan(l) ? baseB : base, fpOf(l), 1);
@@ -1099,6 +1161,7 @@ float occVis(vec3 p, vec3 lp) {
     const redU = { uRedT: { value: 0 } }; // l'horloge des halos : grésillement, volutes, poussière
     const nookLamps = []; // Level 0 : les lampadaires des recoins calmes (second canal, teinte chaude), { fp, k }
     const writeBake = () => {
+      if (nearOld) spreadLight();
       if (alarm) {
         live.fill(0);
         liveB.fill(0);
@@ -1114,7 +1177,7 @@ float occVis(vec3 p, vec3 lp) {
         for (const v of nookLamps) if (v.k > 0.01) addPrint(liveB, v.fp, v.k);
       }
       for (let i = 0; i < BW * BH; i++) {
-        const v = Math.min(1, (OCEAN ? 0.5 : L2 || PIPES ? 0.03 : L3 ? 0.055 : MALL ? 0.024 : AMBIENT) * (power ? 1 : 0.25) + live[i] * 0.3 * power); // stocké à moitié : jusqu'à 2 de lumière
+        const v = Math.min(1, AMB0 * (0.25 + 0.75 * near[i]) * (power ? 1 : 0.1) + live[i] * 0.3 * power); // stocké à moitié : jusqu'à 2 de lumière
         bakeData[i * 4] = Math.round(v * 255);
         if (PIPES || MALL || alarm || nookLamps.length) bakeData[i * 4 + 2] = Math.round(Math.min(1, liveB[i] * 0.3 * power) * 255);
       }
@@ -1129,7 +1192,7 @@ float occVis(vec3 p, vec3 lp) {
         liveUB.set(baseUB);
         if (!alarm && !casc) for (const f of flickers) if (f.k > 0 && f.fpU) addPrint(f.ch ? liveUB : liveU, f.fpU, f.k);
         for (let i = 0; i < BW * BH; i++) {
-          bake2Data[i * 4] = Math.round(Math.min(1, 0.018 * (power ? 1 : 0.25) + liveU[i] * 0.3 * power) * 255);
+          bake2Data[i * 4] = Math.round(Math.min(1, 0.018 * (0.25 + 0.75 * near[i]) * (power ? 1 : 0.1) + liveU[i] * 0.3 * power) * 255);
           bake2Data[i * 4 + 1] = Math.round(Math.min(1, baseUG[i] * 0.3 * power) * 255);
           bake2Data[i * 4 + 2] = Math.round(Math.min(1, liveUB[i] * 0.3 * power) * 255);
         }
@@ -1311,9 +1374,11 @@ float occVis(vec3 p, vec3 lp) {
       const wall1 = L1 && opts && opts.wall1; // les murs du Level 1 : la poussière et la suie sous le plafond
       const marble = L3 && opts && opts.marble; // le hall de l'hôtel : un marbre poli, sans l'usure de la moquette
       const push = opts && opts.push; // les murs en biais : la lumière lue un peu devant eux, dans le couloir (pas au coin des cases)
-      if (spec || PIPES || base || EDGE || SEGS || film || gloss || DYN || push || pool || hotel || MALL) mat.customProgramCacheKey = () => 'bk' + (MALL ? '-mall' : '') + (hotel ? '-hotel' : '') + (marble ? '-marble' : '') + (pool ? '-pool-' + pool : '') + (push ? '-push' : '') + (spec ? '-spec' : '') + (grime ? '-grime' : '') + (tile ? '-tile' : '') + (PIPES ? '-pipes' : '') + (base ? '-base' : '') + (EDGE || SEGS ? '-edge' : '') + (film ? '-film' : '') + (gloss ? '-gloss' : '') + (DYN ? '-dyn' : '') + (bump ? '-bump' + (MALL && opts.fade ? opts.fade.join('_') : '') : '') + (wall1 ? '-wall1' : '');
+      mat.customProgramCacheKey = () => 'bk' + (MALL ? '-mall' : '') + (hotel ? '-hotel' : '') + (marble ? '-marble' : '') + (pool ? '-pool-' + pool : '') + (push ? '-push' : '') + (spec ? '-spec' : '') + (grime ? '-grime' : '') + (tile ? '-tile' : '') + (PIPES ? '-pipes' : '') + (base ? '-base' : '') + (EDGE || SEGS ? '-edge' : '') + (film ? '-film' : '') + (gloss ? '-gloss' : '') + (DYN ? '-dyn' : '') + (bump ? '-bump' + (MALL && opts.fade ? opts.fade.join('_') : '') : '') + (wall1 ? '-wall1' : '') + gfxKey(opts || {});
+      mat.userData.baked = opts || {};
+      if (specU) mat.userData.specK = specU.uSpecK;
       mat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, bakeUniforms);
+        Object.assign(sh.uniforms, bakeUniforms, gfxU, { uDbgId: { value: mat.id } });
         if (DYN) {
           Object.assign(sh.uniforms, dynU);
           sh.defines = { ...(sh.defines || {}), BK_DYN: 1 };
@@ -1357,6 +1422,7 @@ float occVis(vec3 p, vec3 lp) {
         if (base) sh.defines = { ...(sh.defines || {}), BK_BASE: 1 };
         if (push) sh.defines = { ...(sh.defines || {}), BK_PUSH: push.toFixed(3) };
         if (EDGE || SEGS) sh.defines = { ...(sh.defines || {}), BK_EDGE: 1 };
+        gfxShader(sh, mat.userData.baked, mat);
         sh.vertexShader = 'varying vec3 vBakeP;\nvarying vec3 vBakeN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
           vec4 bakeWP = vec4(transformed, 1.0);
           vec3 bakeN = objectNormal;
@@ -1372,6 +1438,8 @@ uniform sampler2D uBake2;
 #endif
 uniform vec2 uBakeScale;
 uniform float uBakeTX;
+uniform float uDbg;
+uniform float uDbgId;
 uniform vec3 uBakeTint;
 uniform vec3 uBakeTint2;
 uniform float uCeilB;
@@ -1433,6 +1501,10 @@ ${OCC_GLSL}
 #endif
 varying vec3 vBakeP;
 varying vec3 vBakeN;
+` + GFX_PARS + `
+#ifdef BK_DYN
+float bkLV[NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS + 1];
+#endif
 float bkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bkNoise(vec2 p) {
   vec2 i = floor(p);
@@ -1474,7 +1546,7 @@ float bkCaust(vec2 uv, float t) {
   return pow(abs(c), 8.0);
 }
 ` +
-          sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          sh.fragmentShader.replace('#include <lights_fragment_begin>', DYN ? LIGHTS_WALLED : '#include <lights_fragment_begin>').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           // les néons sont au plafond : un mur s'assombrit vers le bas, et plus encore au ras du sol et sous le plafond ;
           // le sol et le plafond s'assombrissent au pied des murs
           vec2 bkUv = vBakeP.xz * uBakeScale;
@@ -1519,6 +1591,17 @@ float bkCaust(vec2 uv, float t) {
           float side = mix(uSideLo, 1.12, smoothstep(0.0, uCeil, by)) * mix(uSideLo * 0.85, 1.0, smoothstep(0.0, 0.4, by)) * mix(0.72, 1.0, smoothstep(0.0, 0.3, uCeil - by));
           float flat2 = ny > 0.0 ? bk.g : mix(0.7, 1.0, bk.g) * 0.85;
           float shape = mix(side, flat2, smoothstep(0.5, 0.8, abs(ny)));
+          #if defined(BK_HOTEL) || defined(BK_MALL)
+          if (uFin > 0.0) {
+            // le pied des murs et le sol qui les touche se font de l'ombre ; et d'un mètre à l'autre, la matière a pâli ou
+            // foncé (deux échelles sans rapport avec le motif) : l'œil n'en compte plus les répétitions
+            float fA = abs(ny) < 0.5 ? mix(0.52, 1.0, smoothstep(0.0, 0.34, by)) : (ny > 0.5 ? mix(0.72, 1.0, smoothstep(0.35, 0.95, bk.g)) : 1.0);
+            vec2 fQ = abs(ny) < 0.5 ? vec2(vBakeP.x + vBakeP.z, by) : vBakeP.xz;
+            float fV = bkFbm(fQ * 0.43 + 13.0) * 0.6 + bkFbm(fQ * 1.9 + 29.0) * 0.4;
+            shape *= mix(1.0, fA, uFin);
+            diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.68, 0.67, 0.65), vec3(1.27, 1.25, 1.22), fV), uFin);
+          }
+          #endif
           #ifdef BK_PIPES
           // le fond des caissons de la dalle, loin des lampes, reste plus sombre que le dessous des poutres
           if (ny < -0.5) shape *= mix(0.62, 1.15, smoothstep(0.0, 0.26, uCeil - by));
@@ -1535,6 +1618,12 @@ float bkCaust(vec2 uv, float t) {
           if (uDamp > 0.0) {
           wF = bkFbmW(wq + (vec2(bkFbmW(wq * 3.1 + 2.0), bkFbmW(wq * 3.1 + 9.0)) - 0.5) * 1.1);
           wet = smoothstep(0.62, 0.8, wF) * uDamp;
+          #ifdef BK_FILM
+          // la moquette boit l'eau fibre par fibre : un bord rongé à trois échelles et un cœur inégal, au lieu d'un aplat
+          // peint à contour net
+          float wG = (bkNoise(vBakeP.xz * 2.1 + 5.0) - 0.5) * 0.09 + (bkNoise(vBakeP.xz * 7.7) - 0.5) * 0.07 + (bkNoise(vBakeP.xz * 31.0) - 0.5) * 0.06;
+          wet = mix(wet, smoothstep(0.58, 0.88, wF + wG) * uDamp * (0.72 + 0.4 * bkFbm(vBakeP.xz * 1.3 + 21.0)), uFin);
+          #endif
           rise = (1.0 - smoothstep(0.05, 0.45 + bkFbm(vBakeP.xz * 0.9 + vBakeP.y) * 0.5, by)) * smoothstep(0.3, 0.7, bkFbm(vBakeP.xz * 0.3 + 5.0)) * uDamp * uWallDecay;
           // auréoles d'eau sur les murs : un cerne plus foncé autour d'une tache pâle
           float n2 = bkFbm(vec2(vBakeP.x + vBakeP.z * 0.37, vBakeP.y + vBakeP.z) * 0.45 + 31.0);
@@ -1588,6 +1677,9 @@ float bkCaust(vec2 uv, float t) {
                 float fd = max(fq.x, fq.y);
                 fRef += uFilmC[i] * ((1.0 - smoothstep(-fBlur, fBlur, fd)) * 3.0 + exp(-max(fd, 0.0) / (0.2 + fBlur * 2.0)) * 0.18);
               }
+              // la vraie pièce (murs, plinthes, objets), par-dessus ce plafond deviné ; les dalles, déjà nettes, gardent leur éclat
+              vec4 fM = bkMir(vBakeP, fRip * vec2(1.0, 1.6) * min(1.0, 2.0 / fLen), 0.6 + fLen * 0.1);
+              fRef = mix(fRef, max(fRef * 0.8, fM.rgb), fM.a * uPud);
               // la lampe torche : un reflet vif là où le faisceau tombe sur l'eau
               vec3 fS = vec3(0.0);
               #if NUM_SPOT_LIGHTS > 0
@@ -1619,6 +1711,10 @@ float bkCaust(vec2 uv, float t) {
             float gTone = bkFbm(gq * 0.11 + 4.0);
             diffuseColor.rgb *= mix(0.88, 1.1, gTone) * mix(1.0, 0.93, smoothstep(0.55, 0.8, bkFbm(gq * 0.45 + 21.0)));
             float gPol = smoothstep(0.3, 0.72, bkFbm(gq * 0.19 + 13.0));
+            // les flaques, au creux des taches d'humidité : de l'eau, donc un miroir
+            float gPud = smoothstep(0.7, 0.74, wF) * uPud;
+            gPol = max(gPol, gPud);
+            diffuseColor.rgb *= 1.0 - gPud * 0.4;
             vec3 gE = cameraPosition - vBakeP;
             float gLen = length(gE);
             float gEy = max(gE.y, 0.03);
@@ -1631,7 +1727,7 @@ float bkCaust(vec2 uv, float t) {
             // micro-surface dans l'axe du regard déplace le reflet de 2a·h / sin² ; en travers, de 2a·h seulement. D'où,
             // de loin, les longues traînées verticales sous chaque réglette, et de près (on regarde à ses pieds) des
             // reflets ronds
-            float gA = mix(0.038, 0.017, gPol);
+            float gA = mix(mix(0.038, 0.017, gPol), 0.004, gPud);
             vec2 gs = vec2(2.0 * gA * uGlossH / (gSin * gSin), 2.0 * gA * uGlossH) + 0.04;
             float gAmp = 0.28 / (0.28 + 3.1416 * gs.x * gs.y); // la part du lobe que la réglette remplit
             // le grain du béton moucheture les traînées (de près seulement : de loin, il scintillerait)
@@ -1646,6 +1742,11 @@ float bkCaust(vec2 uv, float t) {
             }
             // (les tubes sont bien plus lumineux que ce que l'écran peut montrer : d'où le gain, qui sature en douceur)
             totalEmissiveRadiance += (1.0 - exp(-gRef * gAmp * 10.0)) * gFr * mix(0.5, 1.0, gPol) * (1.0 + wet * 1.6);
+            {
+              // et tout le reste de l'entrepôt : net dans une flaque, une ombre étirée dans le béton lissé
+              vec4 gM = bkMir(vBakeP, gN * 0.012 / max(gLen, 1.0), mix(mix(4.6, 3.2, gPol), 0.4, gPud));
+              totalEmissiveRadiance += min(gM.rgb, vec3(1.5)) * gM.a * gFr * mix(mix(0.5, 1.0, gPol), 1.25, gPud);
+            }
             #ifdef BK_DYN
             {
               // les feux de couleur aussi : une traînée orange sous un gyrophare, rouge sous un flash d'alarme. Chacun à sa
@@ -1778,11 +1879,12 @@ float bkCaust(vec2 uv, float t) {
           // vers le haut, la prend, sa lèvre haute reste dans l'ombre
           vec3 bkNW = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
           float bkRel = abs(ny) < 0.5 ? 1.0 + clamp((bkNW.y - vBakeN.y) * 1.5, -0.4, 0.3) : 1.0;
-          shape *= bkRel;
           #else
           vec3 bkNW = vBakeN;
           float bkRel = 1.0;
           #endif
+          ` + REL_GLSL + `
+          shape *= bkRel;
           // sous l'eau (Poolrooms) : teinte cyan qui fonce avec la profondeur, et les caustiques
           float sub = uPool * smoothstep(0.0, 0.06, uWaterY - by);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.9, 0.96) * mix(1.0, 0.6, clamp((uWaterY - by) / 1.2, 0.0, 1.0)), sub);
@@ -1885,6 +1987,9 @@ float bkCaust(vec2 uv, float t) {
                 gRef += uFilmC[i] * exp(-dot(ok, ok));
               }
               vec3 cRef = uBakeTint * texture2D(uBake, clamp(gHit * uBakeScale, 0.0, 1.0)).r * 1.5;
+              vec4 pM = bkMir(vBakeP, tilt * 1.5, mix(3.6, 0.8, wetD));
+              // (les dalles lumineuses sont déjà dans gRef : du miroir, on ne garde pas leur éclat)
+              cRef = mix(cRef, min(pM.rgb, vec3(1.1)) * mix(0.8, 1.15, wetD), pM.a * uPud);
               float gm = bkGloss * mix(0.45, 1.0, wetD);
               bkPoolAdd += (gRef * 2.0 * (1.64 / (1.64 + 3.1416 * gs.x * gs.y)) + cRef) * gFr * gm;
               diffuseColor.rgb *= 1.0 - gFr * 0.6 * gm;
@@ -1971,17 +2076,52 @@ float bkCaust(vec2 uv, float t) {
             totalEmissiveRadiance += diffuseColor.rgb * mix(lo, hi * bkRel, kUp) * 2.0;
           }
           #else
-          totalEmissiveRadiance += diffuseColor.rgb * (uBakeTint * bk.r + uBakeTint2 * bk.b * (ny < -0.5 ? uCeilB : 1.0)) * 2.0 * shape;
+          {
+            vec3 bkL = uBakeTint * bk.r + uBakeTint2 * bk.b * (ny < -0.5 ? uCeilB : 1.0);
+            #ifdef BK_PIPES
+            // le rebond : au-dessus des lampes (tuyaux, dalle), la lumière n'arrive que renvoyée par les carreaux, elle en
+            // prend la teinte ; au sol et sur les murs, une part seulement
+            bkL *= mix(vec3(1.0), vec3(1.06, 0.86, 0.6), uFin * (ny < -0.5 ? 0.85 : 0.25 + 0.5 * smoothstep(1.9, 2.6, by)));
+            #endif
+            totalEmissiveRadiance += diffuseColor.rgb * bkL * 2.0 * shape;
+          }
+          #endif
+          float bkDbgGloss = bkGloss * 0.15;
+          #ifdef BK_SPEC
+          bkDbgGloss = bkGloss * clamp(uSpecK * log2(uGloss) * 0.1, 0.0, 1.0);
           #endif
           totalEmissiveRadiance += bkPoolAdd;
           #ifdef BK_DYN
           {
             vec3 dAcc = vec3(0.0);
-            for (int i = 0; i < ${NDYN}; i++) {
-              vec3 dl;
-              float a = bkDyn(i, vBakeP, dl) * max(dot(bkNW, dl), 0.0);
+            // les feux, puis les vraies lampes (d'un coéquipier, d'une cabine, de la sortie) : les murs arrêtent les unes comme
+            // les autres. Une seule boucle pour tout : recopié lampe par lampe, ce test doublait le temps de compilation
+            for (int i = 0; i < ${NDYN} + NUM_POINT_LIGHTS + NUM_SPOT_LIGHTS; i++) {
+              float a = 0.0;
+              vec3 from = vec3(0.0);
+              if (i < ${NDYN}) {
+                vec3 dl;
+                a = bkDyn(i, vBakeP, dl) * max(dot(bkNW, dl), 0.0);
+                from = uDynP[i].xyz;
+              } else {
+                int n = i - ${NDYN};
+                bkLV[n] = 1.0;
+                vec3 lv = vec3(0.0);
+                #if NUM_POINT_LIGHTS > 0
+                if (n < NUM_POINT_LIGHTS && pointLights[n].color.r > 0.0 && distance(pointLights[n].position, -vViewPosition) < pointLights[n].distance) lv = pointLights[n].position;
+                #endif
+                #if NUM_SPOT_LIGHTS > 0
+                if (n >= NUM_POINT_LIGHTS && spotLights[n - NUM_POINT_LIGHTS].color.r > 0.0 && distance(spotLights[n - NUM_POINT_LIGHTS].position, -vViewPosition) < spotLights[n - NUM_POINT_LIGHTS].distance) lv = spotLights[n - NUM_POINT_LIGHTS].position;
+                #endif
+                // (la sienne part de l'œil : ce qu'elle ne touche pas ne se voit pas)
+                if (uWalls > 0.5 && dot(lv, lv) > 0.5) a = 1.0;
+                from = cameraPosition + lv * mat3(viewMatrix);
+              }
+              if (a < 0.0005) continue;
               // (le point, décollé de sa surface de quelques centimètres : un mur ne se fait pas d'ombre à lui-même)
-              if (a > 0.0005) dAcc += uDynC[i] * a * occVis(vec3(vBakeP.x + vBakeN.x * 0.06, vBakeP.y - uBakeY, vBakeP.z + vBakeN.z * 0.06), vec3(uDynP[i].x, uDynP[i].y - uBakeY, uDynP[i].z));
+              float vis = occVis(vec3(vBakeP.x + vBakeN.x * 0.06, vBakeP.y - uBakeY, vBakeP.z + vBakeN.z * 0.06), vec3(from.x, from.y - uBakeY, from.z));
+              if (i < ${NDYN}) dAcc += uDynC[i] * a * vis;
+              else bkLV[i - ${NDYN}] = vis;
             }
             // (une teinte de texture est plus pure qu'une vraie peinture : un damas rouge renvoie quand même un peu du vert
             // d'un boîtier EXIT. Pour les feux de couleur seulement, la surface est prise un peu moins saturée)
@@ -2000,11 +2140,50 @@ float bkCaust(vec2 uv, float t) {
             #endif
             // le sol : plus luisant là où il est humide, mat là où la poussière s'est déposée
             if (ny > 0.5) sm *= 0.45 + wet * 1.3 + bkFbm(vBakeP.xz * 0.6 + 3.0) * 0.5;
+            #ifdef BK_MIR
+            if (ny > 0.5) {
+              // la pièce dans le sol ciré : nette dans une flaque (Tuyauteries), voilée ailleurs
+              #ifdef BK_PIPES
+              float mPud = smoothstep(0.66, 0.7, wF) * uPud;
+              float mLod = mix(3.4, 0.4, mPud);
+              float mK = mix(0.55, 1.2, mPud);
+              diffuseColor.rgb *= 1.0 - mPud * 0.4;
+              #else
+              float mLod = 1.6;
+              float mK = 0.9 * specularStrength;
+              #endif
+              float mFr = 0.045 + 0.955 * pow(1.0 - clamp(dot(vBakeN, normalize(cameraPosition - vBakeP)), 0.0, 1.0), 5.0);
+              vec4 mM = bkMir(vBakeP, bkNW.xz * 0.05, mLod);
+              totalEmissiveRadiance += min(mM.rgb, vec3(1.5)) * mM.a * mFr * mK * bkGloss * uPud;
+            }
+            #endif
             #if defined(BK_HOTEL) || defined(BK_MALL)
             sm *= specularStrength; // l'hôtel : le noyer verni brille, le papier peint presque pas ; le mall : le poli de la matière scannée
             #endif
             // pas de reflet là où aucune lampe n'éclaire (un mur caché derrière un angle)
             sm *= mix(0.25, 1.0, smoothstep(0.0, 0.12, bk.r + bk.b));
+            // la rugosité. sA2 : celle de la matière, élargie là où la normale change vite d'un pixel à l'autre (l'arête
+            // d'un carreau vu de loin) : le reflet s'étale au lieu de scintiller en points blancs
+            float sN = uGloss;
+            float sF0 = 0.0;
+            float sA2 = 2.0 / (uGloss + 2.0);
+            if (uFin > 0.0) {
+              vec3 sDx = dFdx(normal);
+              vec3 sDy = dFdy(normal);
+              // (pas au sol : le grain mouillé y dessine le bord du reflet, l'élargir pixel par pixel y sèmerait des points)
+              float sVar = ny > 0.5 ? 0.0 : min(0.5 * (dot(sDx, sDx) + dot(sDy, sDy)), 0.25);
+              #ifdef BK_TILE
+              // l'émail : satiné, usé par plages, chaque carreau à sa façon ; le joint, un ciment mat
+              float sJ = 1.0 - smoothstep(0.55, 0.8, texture2D(bumpMap, vBumpMapUv).r);
+              vec2 sQ = vec2(vBakeP.x + vBakeP.z, by);
+              float sR = clamp(0.3 + 0.38 * bkFbm(sQ * 1.3 + 9.0) + 0.16 * (bkHash(floor(vec2(sQ.x / 0.15625, (by - 0.16) / uTileRow)) + 5.0) - 0.5), 0.25, 0.65);
+              sR = mix(sR, 0.92, sJ);
+              sA2 = sR * sR * sR * sR;
+              sF0 = 0.045 * mix(0.35, 1.0, bkGloss) * (1.0 - 0.6 * sJ);
+              #endif
+              sA2 = min(sA2 + sVar * uFin, 1.0);
+              sN = max(2.0 / sA2 - 2.0, 1.0);
+            }
             vec3 sAcc = vec3(0.0);
             for (int i = 0; i < ${NLAMP}; i++) {
               vec3 sLd = (viewMatrix * vec4(uLampPos[i], 1.0)).xyz + vViewPosition;
@@ -2012,7 +2191,20 @@ float bkCaust(vec2 uv, float t) {
               vec3 sL = sLd * inversesqrt(sD2);
               float sNl = max(dot(normal, sL), 0.0);
               float sH = max(dot(normal, normalize(sL + sV)), 0.0);
-              sAcc += uLampCol[i] * (pow(sH, uGloss) + 0.05 * pow(sH, uGloss * 0.1)) * sNl / (1.0 + sD2 * 0.05); // un reflet net, et son halo
+              if (sF0 > 0.0) {
+                // une céramique : GGX et Fresnel, une lampe qui a une taille (son reflet s'élargit de près) et dont la
+                // lumière baisse avec le carré de la distance
+                float sA = clamp(sqrt(sA2) + 0.1 * inversesqrt(sD2 + 0.02), 0.0, 1.0);
+                float sG = sA * sA;
+                float sDn = sH * sH * (sG - 1.0) + 1.0;
+                float sNv = max(dot(normal, sV), 0.05);
+                float sK = sA * 0.5;
+                float sVis = 0.25 / ((sNl * (1.0 - sK) + sK) * (sNv * (1.0 - sK) + sK));
+                float sFr = sF0 + (1.0 - sF0) * pow(1.0 - max(dot(sV, normalize(sL + sV)), 0.0), 5.0);
+                sAcc += uLampCol[i] * (sG / (3.1416 * sDn * sDn) * sVis * sFr * sNl * 13.0 / (0.6 + sD2));
+                continue;
+              }
+              sAcc += uLampCol[i] * (pow(sH, sN) + 0.05 * pow(sH, sN * 0.1)) * sNl / (1.0 + sD2 * 0.05); // un reflet net, et son halo
             }
             #ifdef BK_DYN
             // les feux de couleur aussi : leur reflet garde leur couleur, quelle que soit la teinte de la surface (le vert
@@ -2025,10 +2217,12 @@ float bkCaust(vec2 uv, float t) {
               float sNl = max(dot(normal, sL), 0.0);
               if (sNl <= 0.0) continue;
               float sH = max(dot(normal, normalize(sL + sV)), 0.0);
-              sAcc += uDynC[i] * a * (pow(sH, uGloss) + 0.08 * pow(sH, uGloss * 0.1)) * sNl * occVis(vec3(vBakeP.x + vBakeN.x * 0.06, vBakeP.y - uBakeY, vBakeP.z + vBakeN.z * 0.06), vec3(uDynP[i].x, uDynP[i].y - uBakeY, uDynP[i].z));
+              sAcc += uDynC[i] * a * (sF0 > 0.0 ? 0.35 : 1.0) * (pow(sH, sN) + 0.08 * pow(sH, sN * 0.1)) * sNl * occVis(vec3(vBakeP.x + vBakeN.x * 0.06, vBakeP.y - uBakeY, vBakeP.z + vBakeN.z * 0.06), vec3(uDynP[i].x, uDynP[i].y - uBakeY, uDynP[i].z));
             }
             #endif
-            totalEmissiveRadiance += sAcc * sm * (uGloss + 8.0) * 0.04;
+            // (la céramique porte déjà sa force : il ne lui reste que l'ombre et la crasse)
+            if (sF0 > 0.0) totalEmissiveRadiance += sAcc * mix(0.25, 1.0, smoothstep(0.0, 0.12, bk.r + bk.b));
+            else totalEmissiveRadiance += sAcc * sm * (sN + 8.0) * 0.04;
           }
           #endif`);
         // la brume (Level 2) : le brouillard prend la couleur de la lumière de l'endroit, les lampes au loin baignent
@@ -2042,6 +2236,8 @@ float bkCaust(vec2 uv, float t) {
             #endif
             gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor + (uBakeTint * bk.r + uBakeTint2 * bk.b) * uHaze, fogFactor );
           #endif`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>' + DBG_GLSL);
+        gfxPatch(sh);
       };
       return mat;
     };
@@ -2058,8 +2254,8 @@ float bkCaust(vec2 uv, float t) {
       carpet.needsUpdate = true;
     });
     const floorMat = PIPES
-      ? baked(new THREE.MeshPhongMaterial({ map: carpet, specular: '#3a342a', shininess: 70 }), { spec: 1.05, gloss: 1100 })
-      : baked(new THREE.MeshLambertMaterial({ map: carpet, ...(L0 ? { bumpMap: relief(carpet), bumpScale: 1.4 } : L3 ? { bumpMap: relief(carpet), bumpScale: 1.1 } : null) }), L0 ? { film: 1 } : L1 ? { gloss: 1 } : L3 ? { hotel: 1 } : null);
+      ? baked(new THREE.MeshPhongMaterial({ map: carpet, specular: '#3a342a', shininess: 70 }), { spec: 1.05, gloss: 1100, rel: 'screed', mir: 1 })
+      : baked(new THREE.MeshLambertMaterial({ map: carpet, ...(L0 ? { bumpMap: relief(carpet), bumpScale: 1.4 } : L3 ? { bumpMap: relief(carpet), bumpScale: 1.1 } : null) }), L0 ? { film: 1, rel: 'carpet', mir: 1 } : L1 ? { gloss: 1, rel: 'screed', mir: 1 } : L3 ? { hotel: 1, rel: 'carpet' } : null);
     const holes = MALL ? [] : holesOf(map); // (le mall dessine ses vides et ses trémies lui-même)
     // Level 7 : pas de moquette sur l'eau (l'océan est dessous, view/ocean.js)
     if (map.seaHoles) {
@@ -2137,6 +2333,7 @@ float bkCaust(vec2 uv, float t) {
     }
     let water = null;
     let mall = null;
+    let films = null; // Level 0 : où sont les pellicules d'eau
     const waterLampP = new THREE.Vector3();
     const waterLampT = new THREE.Vector3();
     if (L2) {
@@ -2172,7 +2369,7 @@ float bkCaust(vec2 uv, float t) {
       ceilTex.needsUpdate = true;
     });
     // (Level 2 : la dalle de béton, sombre, au-dessus des tuyaux)
-    const ceilMat = baked(new THREE.MeshLambertMaterial({ map: ceilTex, color: PIPES ? '#9a958a' : '#ffffff' }), L1 ? { gloss: 1 } : L3 ? { hotel: 1 } : null);
+    const ceilMat = baked(new THREE.MeshLambertMaterial({ map: ceilTex, color: PIPES ? '#9a958a' : '#ffffff' }), L1 ? { gloss: 1, rel: 'concrete' } : L3 ? { hotel: 1, rel: 'tiles' } : { rel: PIPES ? 'concrete' : 'tiles' });
     const above = fi > 0 ? floors[fi - 1] : null;
     // (et là où passe un couloir en diagonale : son propre plafond, plus bas, prend la place)
     const diagHoles = L2 ? [] : (map.diags || []).flatMap((dg) => [...dg.cells, ...dg.cuts]).map(([x, z]) => ({ x: (x + 0.5) * CELL_SIZE, z: (z + 0.5) * CELL_SIZE, hx: CELL_SIZE / 2, hz: CELL_SIZE / 2 }));
@@ -2238,7 +2435,7 @@ float bkCaust(vec2 uv, float t) {
       textures.ready.then(() => {
         dTex.needsUpdate = true;
       });
-      const dMat = baked(new THREE.MeshLambertMaterial({ map: dTex, side: THREE.DoubleSide }));
+      const dMat = baked(new THREE.MeshLambertMaterial({ map: dTex, side: THREE.DoubleSide }), { rel: 'tiles' });
       group.add(new THREE.Mesh(geo, dMat));
     }
 
@@ -2252,11 +2449,11 @@ float bkCaust(vec2 uv, float t) {
       // Level 2 : une face par côté de mur visible, revêtue selon l'endroit (carrelage ocre ou brun des galeries,
       // brique des réserves, brique peinte des chaufferies) ; le carrelage émaillé brille, ses joints non
       const wallMats = {
-        [Z.TILE]: baked(new THREE.MeshPhongMaterial({ map: tx2.tileA.map, bumpMap: tx2.tileA.bump, bumpScale: 1.0, specular: '#3d3628', shininess: 55 }), { spec: 1.3, gloss: 110, grime: true, tile: tx2.tileA.rowH }),
-        [Z.TILE_DARK]: baked(new THREE.MeshPhongMaterial({ map: tx2.tileB.map, bumpMap: tx2.tileB.bump, bumpScale: 1.0, specular: '#3a3024', shininess: 55 }), { spec: 1.4, gloss: 110, grime: true, tile: tx2.tileB.rowH }),
-        [Z.BRICK]: baked(new THREE.MeshPhongMaterial({ map: tx2.brick.map, bumpMap: tx2.brick.bump, bumpScale: 3, specular: '#111111', shininess: 10 }), { spec: 0.08, gloss: 12, mask: 0, grime: true }),
-        [Z.BOILER]: baked(new THREE.MeshPhongMaterial({ map: tx2.boiler.map, bumpMap: tx2.boiler.bump, bumpScale: 2.5, specular: '#1c1a16', shininess: 25 }), { spec: 0.25, gloss: 30, mask: 0.6, grime: true }),
-        [Z.HALL]: baked(new THREE.MeshPhongMaterial({ map: tx2.hall.map, bumpMap: tx2.hall.bump, bumpScale: 2, specular: '#1c1c1a', shininess: 20 }), { spec: 0.2, gloss: 25, mask: 0.4, grime: true }),
+        [Z.TILE]: baked(new THREE.MeshPhongMaterial({ map: tx2.tileA.map, bumpMap: tx2.tileA.bump, bumpScale: 1.0, specular: '#3d3628', shininess: 55 }), { spec: 1.3, gloss: 110, grime: true, tile: tx2.tileA.rowH, rel: 'glaze', par: 0.006 }),
+        [Z.TILE_DARK]: baked(new THREE.MeshPhongMaterial({ map: tx2.tileB.map, bumpMap: tx2.tileB.bump, bumpScale: 1.0, specular: '#3a3024', shininess: 55 }), { spec: 1.4, gloss: 110, grime: true, tile: tx2.tileB.rowH, rel: 'glaze', par: 0.006 }),
+        [Z.BRICK]: baked(new THREE.MeshPhongMaterial({ map: tx2.brick.map, bumpMap: tx2.brick.bump, bumpScale: 3, specular: '#111111', shininess: 10 }), { spec: 0.08, gloss: 12, mask: 0, grime: true, rel: 'brick', par: 0.014 }),
+        [Z.BOILER]: baked(new THREE.MeshPhongMaterial({ map: tx2.boiler.map, bumpMap: tx2.boiler.bump, bumpScale: 2.5, specular: '#1c1a16', shininess: 25 }), { spec: 0.25, gloss: 30, mask: 0.6, grime: true, rel: 'brick', par: 0.012 }),
+        [Z.HALL]: baked(new THREE.MeshPhongMaterial({ map: tx2.hall.map, bumpMap: tx2.hall.bump, bumpScale: 2, specular: '#1c1c1a', shininess: 20 }), { spec: 0.2, gloss: 25, mask: 0.4, grime: true, rel: 'block', par: 0.01 }),
       };
       wallMat = wallMats[Z.TILE];
       hallMat = wallMats[Z.HALL];
@@ -2299,10 +2496,10 @@ float bkCaust(vec2 uv, float t) {
       // l'étage du bas du Level 0 : le même papier peint, délavé vers le gris
       // (Level 1 : le relief des parpaings, et la crasse du haut des murs)
       // Poolrooms : la mosaïque émaillée, en relief, qui brille sous les dalles (voir tileRelief et BK_POOL)
-      if (L2) wallMat = baked(new THREE.MeshPhongMaterial({ map: textures.wall, bumpMap: tileRelief(textures.wall), bumpScale: 1.2, specular: '#2c3537', shininess: 70 }), { pool: 'wall', spec: 0.22, gloss: 140 });
+      if (L2) wallMat = baked(new THREE.MeshPhongMaterial({ map: textures.wall, bumpMap: tileRelief(textures.wall), bumpScale: 1.2, specular: '#2c3537', shininess: 70 }), { pool: 'wall', spec: 0.22, gloss: 140, rel: 'glaze', par: 0.004 });
       // Level 5 : le damas en relief, le lambris de noyer verni qui brille sous les appliques et la lampe torche
-      else if (L3) wallMat = baked(new THREE.MeshPhongMaterial({ map: textures.wall, bumpMap: textures.wallBump, bumpScale: 1.5, specularMap: textures.wallSpec, specular: '#3a2a20', shininess: 70 }), { spec: 0.55, gloss: 45, mask: 0, hotel: 1 });
-      else wallMat = baked(new THREE.MeshLambertMaterial({ map: L0 && fi === 1 ? textures.wallLow : textures.wall, ...(L1 && textures.wallBump ? { bumpMap: textures.wallBump, bumpScale: 1.6 } : L0 ? { bumpMap: relief(fi === 1 ? textures.wallLow : textures.wall), bumpScale: 1.0 } : null) }), L0 ? { base: true } : L1 ? { bump: !!textures.wallBump, wall1: true } : null);
+      else if (L3) wallMat = baked(new THREE.MeshPhongMaterial({ map: textures.wall, bumpMap: textures.wallBump, bumpScale: 1.5, specularMap: textures.wallSpec, specular: '#3a2a20', shininess: 70 }), { spec: 0.55, gloss: 45, mask: 0, hotel: 1, rel: 'paper' });
+      else wallMat = baked(new THREE.MeshLambertMaterial({ map: L0 && fi === 1 ? textures.wallLow : textures.wall, ...(L1 && textures.wallBump ? { bumpMap: textures.wallBump, bumpScale: 1.6 } : L0 ? { bumpMap: relief(fi === 1 ? textures.wallLow : textures.wall), bumpScale: 1.0 } : null) }), L0 ? { base: true, rel: 'paper' } : L1 ? { bump: !!textures.wallBump, wall1: true, rel: 'block', par: 0.008 } : null);
       const wallsMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL_SIZE, CEIL + SUNK, CELL_SIZE), wallMat, wallCount);
       // le mur percé du trou de la cassette perchée se construit à part (6b)
       const nicheWall = map.niche ? (map.niche.gz + map.niche.dz) * W + map.niche.gx + map.niche.dx : -1;
@@ -2462,7 +2659,7 @@ float bkCaust(vec2 uv, float t) {
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geo.setIndex(idx);
       geo.computeBoundingSphere();
-      group.add(new THREE.Mesh(geo, baked(new THREE.MeshLambertMaterial({ map: wallMat.map }), { base: true, push: 0.45 })));
+      group.add(new THREE.Mesh(geo, baked(new THREE.MeshLambertMaterial({ map: wallMat.map }), { base: true, push: 0.45, rel: 'paper' })));
     }
 
     // 4. Néons au plafond (les morts sont gris, ceux qui grésillent clignotent)
@@ -2627,11 +2824,40 @@ float bkCaust(vec2 uv, float t) {
         });
         // chaque exemplaire dans une sphère ; près d'un trou ou de la cage d'escalier, il peut se voir de l'autre étage
         const kindV = cullKind(box, place);
+        const foot = new THREE.Box3(); // ce qui touche le sol : le pied du pot, pas l'envergure des feuilles
+        const v = new THREE.Vector3();
         root.traverse((o) => {
           if (!o.isMesh) return;
           const src = Array.isArray(o.material) ? o.material[0] : o.material;
-          cullSet(o, propMat(src), place, kindV);
+          const mat = propMat(src);
+          if (/plant/.test(kind.m)) {
+            leafShade(o.geometry, /leaves|_plant$/.test(o.name + src.name));
+            mat.vertexColors = true;
+          }
+          const at = o.geometry.getAttribute('position');
+          for (let i = 0; i < at.count; i += 3) if (v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).y < box.min.y + size.y * 0.1) foot.expandByPoint(v);
+          cullSet(o, mat, place, kindV);
         });
+        // l'ombre de contact, à la hauteur où l'objet est posé (le sol, une banquette) : sans elle, il flotte
+        const stand = list.filter((p) => !p.tipped);
+        if (stand.length && !foot.isEmpty()) {
+          const blob = contactBlob(1, 1, 0.7);
+          const under = new THREE.InstancedMesh(blob.geometry, blob.material, stand.length);
+          foot.getSize(v).multiplyScalar(k);
+          const wide = Math.min(0.3, 0.12 + 0.15 * Math.min(v.x, v.z)); // elle déborde du pied
+          stand.forEach((p, i) => {
+            dummy.position.set(p.x, (p.y || 0) + 0.01, p.z);
+            dummy.rotation.set(0, p.rot, 0);
+            dummy.scale.set(v.x + wide * 2, 1, v.z + wide * 2);
+            dummy.updateMatrix();
+            under.setMatrixAt(i, dummy.matrix);
+          });
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          under.frustumCulled = false;
+          under.renderOrder = 1;
+          group.add(under);
+        }
       };
       if (kind.proc) {
         const made = L2_PROC[kind.m] ? L2_PROC[kind.m]() : kind.m === 'cone' ? makeCone() : makeWorklight();
@@ -2895,7 +3121,7 @@ float bkCaust(vec2 uv, float t) {
         list.forEach((q, i) => prints.push({ ...q, k: 0.25 + 0.75 * (i / Math.max(1, list.length - 1)) }));
       }
       if (prints.length) {
-        const pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.28), new THREE.MeshBasicMaterial({ map: footTex, color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), prints.length);
+        const pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.28), baked(new THREE.MeshLambertMaterial({ map: footTex, color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), prints.length);
         const wetC = new THREE.Color('#1e1708');
         const dryC = new THREE.Color('#6d5d2c');
         const m4 = new THREE.Matrix4();
@@ -2958,10 +3184,11 @@ float bkCaust(vec2 uv, float t) {
       };
       const pudTex = [blot(false), blot(false), blot(false)];
       const stainTex = [blot(true), blot(true), blot(true)];
-      const puddleMats = pudTex.map((map) => new THREE.MeshBasicMaterial({ map, color: '#1a1406', transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
-      const stainMats = stainTex.map((map) => new THREE.MeshBasicMaterial({ map, color: '#5a4720', transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
-      const dropMat = new THREE.MeshBasicMaterial({ color: '#d8d2b8', transparent: true, opacity: 0.8 });
-      const ringMat = new THREE.MeshBasicMaterial({ color: '#c9c0a0', transparent: true, opacity: 0.0, depthWrite: false });
+      // (éclairées comme la moquette et le plafond : dans le noir, on ne les voit pas)
+      const puddleMats = pudTex.map((map) => baked(new THREE.MeshLambertMaterial({ map, color: '#1a1406', transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })));
+      const stainMats = stainTex.map((map) => baked(new THREE.MeshLambertMaterial({ map, color: '#5a4720', transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })));
+      const dropMat = baked(new THREE.MeshLambertMaterial({ color: '#d8d2b8', transparent: true, opacity: 0.8 }));
+      const ringMat = () => baked(new THREE.MeshLambertMaterial({ color: '#c9c0a0', transparent: true, opacity: 0.0, depthWrite: false }));
       const dropGeo = new THREE.SphereGeometry(0.012, 6, 5);
       const ringGeo = new THREE.RingGeometry(0.85, 1, 24);
       for (let i = 0, tries = 0; i < 5 && tries < 200; tries++) {
@@ -2983,7 +3210,7 @@ float bkCaust(vec2 uv, float t) {
         st.position.set(x, CEIL - 0.012, z);
         const drop = new THREE.Mesh(dropGeo, dropMat);
         drop.scale.set(1, 1.8, 1);
-        const ring = new THREE.Mesh(ringGeo, ringMat.clone());
+        const ring = new THREE.Mesh(ringGeo, ringMat());
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(x, 0.01, z);
         group.add(pud, st, drop, ring);
@@ -2994,16 +3221,16 @@ float bkCaust(vec2 uv, float t) {
 
     // 6. Les cassettes VHS de cet étage : couchées sur la moquette, comme les piles et les bouteilles (F pour les
     // prendre). Pas de lumière à elles : la jaquette se devine à peine dans le noir, et la lampe y fait briller un
-    // reflet sur le boîtier. Celle du renfoncement reste debout dans son trou, éclairée par sa petite lueur
+    // reflet sur le boîtier. Celle du renfoncement reste debout dans son trou, éclairée par ce qui entre de la pièce
     const cassetteGeo = new THREE.BoxGeometry(0.38, 0.22, 0.06);
     const flatGeo = new THREE.BoxGeometry(0.38, 0.22, 0.06).rotateX(-Math.PI / 2).translate(0, 0.031, 0);
-    const cassetteMat = new THREE.MeshLambertMaterial({ map: textures.vhs, emissive: '#ffe2b8', emissiveMap: textures.vhs, emissiveIntensity: 0.42 });
-    const flatMat = baked(new THREE.MeshLambertMaterial({ map: textures.vhs, emissive: '#ffe2b8', emissiveMap: textures.vhs, emissiveIntensity: 0.12 }));
+    const cassetteMat = new THREE.MeshLambertMaterial({ map: textures.vhs, emissive: '#000000', emissiveMap: textures.vhs });
+    const flatMat = baked(new THREE.MeshLambertMaterial({ map: textures.vhs }));
     const cassetteMeshes = [];
     // (Level 17 : des boîtes de film rondes, en métal, étiquetées ; même reflet dans le faisceau de la lampe)
-    const reelMat = MALL ? baked(new THREE.MeshPhongMaterial({ color: '#8b8f92', specular: '#d8dadc', shininess: 70, emissive: '#55585a', emissiveIntensity: 0.3 }), { spec: 0.6, gloss: 110, mask: 0 }) : null;
+    const reelMat = MALL ? baked(new THREE.MeshPhongMaterial({ color: '#8b8f92', specular: '#d8dadc', shininess: 70 }), { spec: 0.6, gloss: 110, mask: 0 }) : null;
     const reelLabels = new Map();
-    const reelLabel = (tex) => reelLabels.get(tex) || reelLabels.set(tex, baked(new THREE.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.16 }))).get(tex);
+    const reelLabel = (tex) => reelLabels.get(tex) || reelLabels.set(tex, baked(new THREE.MeshLambertMaterial({ map: tex }))).get(tex);
     for (const cas of map.cassettes || []) {
       const cg = new THREE.Group();
       if (cas.can) {
@@ -3022,7 +3249,11 @@ float bkCaust(vec2 uv, float t) {
         cg.rotation.y = ((cas.gx * 7 + cas.gz * 13 + cas.id * 5) % 12) * 0.52;
       } else if (cas.high) {
         cg.add(new THREE.Mesh(cassetteGeo, cassetteMat));
-        cg.add(new THREE.PointLight('#f5a524', 1.1, 3.5, 1.8));
+        const glint = new THREE.Sprite(glintMat());
+        glint.scale.setScalar(0.2);
+        glint.position.set(0.1, 0.05, 0.05);
+        cg.add(glint);
+        cg.userData.glint = glint;
         cg.position.set(cas.x, NICHE_Y, cas.z);
       } else {
         cg.add(new THREE.Mesh(flatGeo, flatMat));
@@ -3110,6 +3341,7 @@ float bkCaust(vec2 uv, float t) {
     };
     // la case de mur du trou : ses quatre faces au papier peint (celle de la pièce percée d'un trou carré, son papier
     // peint calé comme sur les murs voisins), et l'intérieur du trou, sombre, que seule la lueur de la cassette éclaire
+    let nicheMat = null;
     const nicheWallMesh = (N) => {
       const C = CELL_SIZE;
       const cx = (N.gx + N.dx + 0.5) * C;
@@ -3165,8 +3397,10 @@ float bkCaust(vec2 uv, float t) {
       };
       const g = new THREE.Group();
       g.add(new THREE.Mesh(geoOf(out), wallMat));
-      // l'intérieur : du plâtre brut, poussiéreux (pas de lumière cuite : les néons n'y entrent pas)
-      g.add(new THREE.Mesh(geoOf(inn), new THREE.MeshLambertMaterial({ color: '#7a6f58' })));
+      // l'intérieur : du plâtre brut, poussiéreux ; il est dans le mur, où la carte n'a pas de lumière : il prend une part
+      // de celle de la pièce, juste devant (voir update)
+      nicheMat = new THREE.MeshLambertMaterial({ color: '#7a6f58' });
+      g.add(new THREE.Mesh(geoOf(inn), nicheMat));
       return g;
     };
     if (N) {
@@ -3200,7 +3434,7 @@ float bkCaust(vec2 uv, float t) {
       return g;
     };
     const cellMat = baked(new THREE.MeshLambertMaterial({ color: '#1d1d1d' }));
-    const capCopper = baked(new THREE.MeshLambertMaterial({ color: '#c98a2b', emissive: '#5a3a08', emissiveIntensity: 0.3 }));
+    const capCopper = baked(new THREE.MeshLambertMaterial({ color: '#c98a2b' }));
     // les piles au sol : deux piles AA couchées, quatre fois plus grandes que nature pour qu'on les repère sur la
     // moquette ; deux cylindres noirs à bout cuivré en attendant le modèle
     const BATT_K = 4;
@@ -3265,7 +3499,7 @@ float bkCaust(vec2 uv, float t) {
       keyGroup = new THREE.Group();
       const card = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.36), baked(new THREE.MeshLambertMaterial({ color: '#8a6a3e' })));
       card.position.y = 0.17;
-      const kb = new THREE.MeshLambertMaterial({ color: '#c9a03a', emissive: '#4a3508', emissiveIntensity: 0.5 });
+      const kb = baked(new THREE.MeshLambertMaterial({ color: '#c9a03a' }));
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 16), kb);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(-0.05, 0.345, 0);
@@ -3273,7 +3507,7 @@ float bkCaust(vec2 uv, float t) {
       shaft.position.set(0.035, 0.345, 0);
       const bit = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.008, 0.03), kb);
       bit.position.set(0.08, 0.345, 0.012);
-      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.035), new THREE.MeshLambertMaterial({ color: '#b3261e', emissive: '#300', emissiveIntensity: 0.4 }));
+      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.035), baked(new THREE.MeshLambertMaterial({ color: '#b3261e' })));
       tag.position.set(-0.11, 0.343, 0.02);
       tag.rotation.y = 0.4;
       keyGlint = new THREE.Sprite(glintMat());
@@ -3417,7 +3651,7 @@ float bkCaust(vec2 uv, float t) {
         textures.metalReady.then(() => (fireTex.needsUpdate = true));
         const steel = baked(new THREE.MeshLambertMaterial({ map: fireTex }));
         const dark = baked(new THREE.MeshLambertMaterial({ color: '#2b2c28' }));
-        const brass = new THREE.MeshLambertMaterial({ color: '#b8902e', emissive: '#3a2a08', emissiveIntensity: 0.4 });
+        const brass = baked(new THREE.MeshLambertMaterial({ color: '#b8902e' }));
         // le battant, percé d'un hublot (au milieu, pour que les deux faces tombent au même endroit) : ses deux grandes
         // faces sont découpées par un masque, ses chants restent pleins
         const GW = 0.3; // largeur et hauteur du hublot
@@ -3490,7 +3724,7 @@ float bkCaust(vec2 uv, float t) {
         handle.position.set(w - 0.12, 1.0, zs * 0.05);
         // la chaîne en X sur la poignée et le chambranle, et le cadenas qui pend
         const lock = new THREE.Group();
-        const chainMat = new THREE.MeshLambertMaterial({ color: '#8d8a80', emissive: '#1a1a18' });
+        const chainMat = baked(new THREE.MeshLambertMaterial({ color: '#8d8a80' }));
         for (const a of [0.5, -0.5]) {
           const ch = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.025), chainMat);
           ch.position.set(w - 0.02, 1.0, zs * 0.075);
@@ -3506,6 +3740,7 @@ float bkCaust(vec2 uv, float t) {
         padlockModel.then((src) => {
           if (!src) return;
           const pl = src.clone();
+          pl.traverse((o) => o.isMesh && (o.material = baked(o.material.clone()))); // la lumière de cet étage
           pl.position.set(w - 0.02, 0.855, zs * 0.088);
           pl.rotation.y = zs > 0 ? 0 : Math.PI;
           body.visible = false;
@@ -3747,9 +3982,9 @@ float bkCaust(vec2 uv, float t) {
 
     // 10. Fusibles (Level 1) : un gros fusible céramique aux bouts de cuivre, lueur ambrée
     const fuseMeshes = [];
-    const fuseBody = new THREE.MeshLambertMaterial({ color: '#efe9dc', emissive: '#4a3a20', emissiveIntensity: 0.22 });
-    const fuseCap = new THREE.MeshLambertMaterial({ color: '#c98a2b', emissive: '#7a4a10', emissiveIntensity: 0.32 });
-    const valveMat = new THREE.MeshLambertMaterial({ color: '#c0261d', emissive: '#4a0c08', emissiveIntensity: 0.3 });
+    const fuseBody = baked(new THREE.MeshLambertMaterial({ color: '#efe9dc' }));
+    const fuseCap = baked(new THREE.MeshLambertMaterial({ color: '#c98a2b' }));
+    const valveMat = baked(new THREE.MeshLambertMaterial({ color: '#c0261d' }));
     for (const f of map.fuses || []) {
       if (L2) {
         // un volant de vanne rouge : la jante, quatre rayons, le moyeu
@@ -3775,7 +4010,12 @@ float bkCaust(vec2 uv, float t) {
       c1.position.x = 0.15;
       const c2 = c1.clone();
       c2.position.x = -0.15;
-      g.add(body, c1, c2, new THREE.PointLight('#ffb347', 1.1, 3.2, 1.8));
+      // (pas de lumière à lui : comme les cassettes, il brille quand la lampe passe dessus)
+      const glint = new THREE.Sprite(glintMat());
+      glint.scale.setScalar(0.26);
+      glint.position.set(0.15, 0.06, 0.05);
+      g.userData.glint = glint;
+      g.add(body, c1, c2, glint);
       g.position.set(f.x, 0.9, f.z);
       group.add(g);
       fuseMeshes.push({ f, g });
@@ -3814,7 +4054,7 @@ float bkCaust(vec2 uv, float t) {
         uHaze: { value: L2 ? 0.01 : 0.006 }, // la poussière en suspension dans tout l'entrepôt : ce qu'elle renvoie de la lumière des feux
         uHazeLamp: { value: L2 ? 0.0025 : 0.0035 }, // et du faisceau de la lampe torche
         uTop: { value: L2 ? 1.5 : 1.0 }, // au-dessus, plus rien
-        uBase: { value: L2 ? new THREE.Vector3(0.05, 0.06, 0.06) : new THREE.Vector3(0.01, 0.012, 0.015) }, // la lumière là où aucune lampe n'éclaire
+        uBase: { value: L2 ? new THREE.Vector3(0.05, 0.06, 0.06) : new THREE.Vector3(0.01, 0.012, 0.015) }, // ce qu'elle renvoie en plus près d'une lampe (rien là où il n'y a pas de lumière)
         uPoolMap: { value: poolTex },
         uPoolK: { value: L2 ? 1 : 0 }, // la part de la vapeur qui ne tient qu'au-dessus de l'eau
       };
@@ -3983,8 +4223,8 @@ void main() {
     if (dens < 0.002) continue;
     vec4 bk = texture2D(uBake, q * uBakeScale);
     float L = bk.r * 3.3;
-    // la lumière des réglettes qui tombe là (et celle des feux colorés), un fond très sombre ailleurs
-    vec3 light = uBase + (uBakeTint * L * 0.34 + uBakeTint2 * bk.b * 1.6) * uGlow;
+    // la lumière des réglettes qui tombe là (et celle des feux colorés), rien ailleurs
+    vec3 light = uBase * min(1.0, bk.r * 6.0) + (uBakeTint * L * 0.34 + uBakeTint2 * bk.b * 1.6) * uGlow;
     // la lampe torche : un cône doux, plus vif près de la lampe
     vec3 lv = p - uLampPos;
     float ld = length(lv);
@@ -4015,6 +4255,8 @@ void main() {
 }`,
         depthTest: false,
         depthWrite: false,
+        blendSrc: THREE.OneFactor, // (par-dessus l'air de la pièce : vhs.render)
+        blendDst: THREE.OneMinusSrcAlphaFactor,
       });
       const lampP = new THREE.Vector3();
       const lampT = new THREE.Vector3();
@@ -4328,7 +4570,7 @@ void main() {
         panel.position.set(DW / 2 + FW + 0.3, 1.3, -0.04);
         exitGroup.add(panel);
         for (let i = 0; i < FUSES; i++) {
-          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.03), new THREE.MeshBasicMaterial({ color: '#331010' }));
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.03), new THREE.MeshBasicMaterial({ color: '#0e0404' }));
           lamp.position.set(DW / 2 + FW + 0.3, 1.45 - i * 0.15, -0.09);
           exitGroup.add(lamp);
           fuseLamps.push(lamp);
@@ -4386,7 +4628,7 @@ void main() {
       writeBake();
       for (const sv of shaftViews) {
         sv.u.uShaftK.value = v && !alarm ? 1 : 0.04;
-        sv.glassMat.color.copy(v && !alarm ? sv.glassOn : new THREE.Color(alarm ? '#4a0805' : '#3a3528'));
+        sv.glassMat.color.copy(v && !alarm ? sv.glassOn : new THREE.Color(alarm ? '#4a0805' : '#0c0b08'));
       }
     };
 
@@ -4555,19 +4797,47 @@ void main() {
       }
     };
 
-    // la couleur de la lumière reçue en un point (comme le shader la calcule pour les murs) : la lumière blanche des
-    // néons et le second canal (les feux rouges de la fin, les tubes froids du Level 2), chacun dans sa teinte ; floor :
-    // un plancher de lumière blanche (la cage d'escalier et ses appliques)
-    const lightTmp = new THREE.Color();
+    // la couleur de la lumière reçue en un point, lue dans la carte même que lisent les murs (mêmes texels, même fondu,
+    // mêmes cloisons), plus les feux de couleur qu'on voit d'ici : les bras, ce que l'on tient, les coéquipiers et les
+    // entités prennent ainsi exactement la lumière du mur d'à côté. floor : un plancher (la cage d'escalier et ses appliques)
     const lightColorAt = (x, z, out, floor = 0) => {
-      const tx = Math.floor(x / TX);
-      const tz = Math.floor(z / TX);
-      const ok = power && tx >= 0 && tz >= 0 && tx < BW && tz < BH;
-      const w = Math.max(floor, ok ? live[tz * BW + tx] : 0);
-      const b = ok ? liveB[tz * BW + tx] : 0;
-      out.copy(bakeUniforms.uBakeTint.value).multiplyScalar(0.07 + w * 1.1);
-      return out.add(lightTmp.copy(bakeUniforms.uBakeTint2.value).multiplyScalar(b * 1.1));
+      const u = THREE.MathUtils.clamp(x / TX - 0.5, 0, BW - 1.001);
+      const v = THREE.MathUtils.clamp(z / TX - 0.5, 0, BH - 1.001);
+      const u0 = Math.floor(u);
+      const v0 = Math.floor(v);
+      const here = Math.min(BH - 1, Math.floor(v + 0.5)) * BW + Math.min(BW - 1, Math.floor(u + 0.5));
+      const bars = EDGE || SEGS ? (bakeData[here * 4 + 3] >> 2) & 15 : 0;
+      let r = 0;
+      let b = 0;
+      let sum = 0;
+      for (let k = 0; k < 4; k++) {
+        const tx = u0 + (k & 1);
+        const tz = v0 + (k >> 1);
+        const i = tz * BW + tx;
+        const dx = tx - (here % BW);
+        const dz = tz - Math.floor(here / BW);
+        if ((dx < 0 && bars & 1) || (dx > 0 && bars & 2) || (dz < 0 && bars & 4) || (dz > 0 && bars & 8)) continue; // de l'autre côté d'une cloison
+        const w = (k & 1 ? u - u0 : 1 - u + u0) * (k >> 1 ? v - v0 : 1 - v + v0);
+        r += bakeData[i * 4] * w;
+        b += bakeData[i * 4 + 2] * w;
+        sum += w;
+      }
+      const n = 2 / (255 * Math.max(0.001, sum));
+      out.copy(bakeUniforms.uBakeTint.value).multiplyScalar(Math.max(r * n, floor * 0.6));
+      out.add(lightTmp.copy(bakeUniforms.uBakeTint2.value).multiplyScalar(b * n));
+      for (const L of dynList) {
+        const dx = L.x - x;
+        const dy = L.y - 1.2;
+        const dz = L.z - z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d >= L.rad || (L.box && (x < L.box[0] || z < L.box[1] || x > L.box[2] || z > L.box[3]))) continue;
+        let a = (1 - d / L.rad) ** 2 / (1 + d * d * 0.18);
+        if (L.nx || L.ny || L.nz) a *= THREE.MathUtils.smoothstep(-(dx * L.nx + dy * L.ny + dz * L.nz) / Math.max(d, 0.01), L.w - 0.3, L.w + 0.3);
+        if (a > 0.004 && hasLineOfSight(map, x, z, L.x, L.z)) out.add(lightTmp.setRGB(L.r, L.g, L.b).multiplyScalar(a * 0.5));
+      }
+      return out;
     };
+    const lightTmp = new THREE.Color();
 
     // Les objets de cet étage que l'image peut montrer : dans le champ de la caméra (la vraie, après ses secousses), en
     // deçà de son plan lointain, et à cet étage (ou près d'un trou ou de la cage par où on voit l'autre) ; plus, s'il y
@@ -4654,16 +4924,31 @@ void main() {
       gear,
       // qualité basse : sans les ombres des feux de couleur ni la lumière renvoyée par la poussière (plus léger)
       // Poolrooms : le reflet de la salle dans l'eau, rendu juste avant l'image (rien en qualité basse)
-      reflect(cam, hide) {
-        if (water) water.reflect(renderer, scene, cam, hide);
+      // sinon la pièce dans le sol, là où il est mouillé ou poli (Level 0 : seulement près d'une pellicule d'eau ; hôtel :
+      // dans le hall de marbre)
+      reflect(cam, hide, q) {
+        if (water && water.reflect(renderer, scene, cam, hide, q.water)) return;
+        if (!q.mirror || OCEAN) return;
+        const { x, z } = cam.position;
+        if (L0) {
+          if (!films) films = filmSpots(map);
+          if (!films.some((f) => Math.abs(f.x - x) + Math.abs(f.z - z) < 14)) return;
+        }
+        const h = L3 && map.lobby;
+        if (L3 && !(h && x > h.x0 * CELL_SIZE - 6 && x < (h.x1 + 1) * CELL_SIZE + 6 && z > h.z0 * CELL_SIZE - 6 && z < (h.z1 + 1) * CELL_SIZE + 6)) return;
+        renderMirror(renderer, scene, cam, group.position.y, hide, q.mirror);
       },
-      lightQuality(low) {
-        if (water) water.setMirror(!low);
-        bakeUniforms.uLowQ.value = low ? 1 : 0;
-        if (dynU.uOccInfo) dynU.uOccInfo.value.w = low ? 0 : 1;
+      bake: bakeUniforms,
+      get lit() {
+        return alarm ? -1 : power; // -1 : la phase rouge
+      },
+      floorY: group.position.y,
+      lightQuality(q) {
+        bakeUniforms.uLowQ.value = q.rel ? 0 : 1;
+        if (dynU.uOccInfo) dynU.uOccInfo.value.w = q.shadow ? 1 : 0;
         if (groundFog) {
-          groundFog.u.uHaze.value = low ? 0 : L2 ? 0.01 : 0.006;
-          groundFog.u.uHazeLamp.value = low ? 0 : L2 ? 0.0025 : 0.0035;
+          groundFog.u.uHaze.value = (L2 ? 0.01 : 0.006) * q.haze;
+          groundFog.u.uHazeLamp.value = (L2 ? 0.0025 : 0.0035) * q.haze;
         }
       },
       update(sim, P, time, dt) {
@@ -4700,6 +4985,8 @@ void main() {
           }
         }
         if (pipesView) pipesView.lights(dynList, time);
+        // l'éclair d'une gerbe d'étincelles
+        if (motes.glow && !OPTS.reduceFlashes) dynList.push({ x: motes.at.x, y: motes.at.y - group.position.y, z: motes.at.z, r: 1.6 * motes.glow, g: 1.0 * motes.glow, b: 0.45 * motes.glow, rad: 5, nx: 0, ny: 0, nz: 0, w: 0 });
         if (hotel) hotel.lights(dynList, time);
         if (mall) mall.lights(dynList, time);
         // l'ascenseur d'arrivée, portes ouvertes : la lumière de sa cabine déborde sur le couloir
@@ -4800,10 +5087,14 @@ void main() {
           const here = !cm.cas.collected;
           if (cm.cas.high) showGroup(cm.group, here);
           else cm.group.visible = here;
-          if (here && cm.cas.high) {
-            // dans le renfoncement : elle ne tourne pas, elle regarde la pièce
+          if (cm.cas.high) {
+            // dans le renfoncement : elle ne tourne pas, elle regarde la pièce (le trou suit la lumière, cassette prise ou non)
             cm.group.rotation.y = Math.atan2(-N.dx, -N.dz);
-          } else if (here && cm.group.userData.glint) glintIn(cm.group.userData.glint, cm.cas.x, cm.cas.z, P, fi, time);
+            lightColorAt(cm.cas.x - N.dx * CELL_SIZE * 0.6, cm.cas.z - N.dz * CELL_SIZE * 0.6, cassetteMat.emissive);
+            if (nicheMat) nicheMat.emissive.copy(cassetteMat.emissive).multiply(nicheMat.color).multiplyScalar(0.3);
+            cassetteMat.emissive.multiplyScalar(0.55);
+          }
+          if (here && cm.group.userData.glint) glintIn(cm.group.userData.glint, cm.cas.x, cm.cas.z, P, fi, time);
         }
         // objets au sol (ceux qu'un échange a posés apparaissent)
         const items = map.items || [];
@@ -4850,12 +5141,13 @@ void main() {
           for (const { d, sgn } of arrivalLift.doors) d.position.x = sgn * (0.3 + arrivalLift.open * 0.6);
           arrivalLift.btnMat.color.setHex(sim.arriveT > 0 ? 0xffb43a : 0xd8d4c4);
         }
-        fuseLamps.forEach((l, i) => l.material.color.setHex(sim.powered ? 0x22c55e : i < sim.fuses ? 0xffb020 : 0x331010));
+        fuseLamps.forEach((l, i) => l.material.color.setHex(sim.powered ? 0x22c55e : i < sim.fuses ? 0xffb020 : 0x0e0404));
         for (const fm of fuseMeshes) {
           showGroup(fm.g, !fm.f.taken);
           if (!fm.f.taken) {
             fm.g.rotation.y = time * 1.4;
             fm.g.position.y = 0.9 + Math.sin(time * 2.2 + fm.f.id) * 0.07;
+            if (fm.g.userData.glint) glintIn(fm.g.userData.glint, fm.f.x, fm.f.z, P, fi, time);
           }
         }
         // brume en volume (Level 1) : ses volutes dérivent ; nappes de vapeur (Poolrooms) : elles suivent la caméra
@@ -5403,7 +5695,11 @@ void main() {
               }
             } else {
               f.calm -= 1 / 15;
-              if (f.calm <= 0) f.burst = 0.2 + Math.random() * 0.7;
+              if (f.calm <= 0) {
+                f.burst = 0.2 + Math.random() * 0.7;
+                // Tuyauteries : la lampe crache parfois une gerbe d'étincelles (assez près pour qu'on la voie)
+                if (PIPES && q.motes && Math.random() < 0.5 && Math.hypot(f.l.x - camera.position.x, f.l.z - camera.position.z) < 14) motes.burst(f.l.x, group.position.y + f.l.y, f.l.z, f.l.y);
+              }
             }
             if (k !== f.k) {
               f.k = k;
@@ -5465,15 +5761,56 @@ void main() {
     }
     for (const fv of floorViews) if (fv.cull) fv.cull(V);
   };
+  // l'air de la pièce (occlusion, poussière éclairée, faisceau), les grains, et ce que la qualité choisie calcule
+  const look = LOOKS[L1 ? 'l1' : L2 ? 'pool' : PIPES ? 'pipes' : L3 ? 'hotel' : MALL ? 'mall' : OCEAN ? 'ocean' : 'l0'];
+  let q = PRESETS.high;
+  const setPreset = (name, eased = false) => {
+    q = name === 'custom' ? presetOf(OPTS.gfx) : PRESETS[name] || PRESETS.high;
+    gfxU.uGfx.value = q.rel;
+    gfxU.uPar.value = q.par;
+    gfxU.uPud.value = q.mirror ? 1 : 0;
+    mirrorU.uReflOn.value = 0;
+    for (const fl of floorViews) fl.lightQuality?.(q);
+    const sh = flashLight.shadow;
+    sh.intensity = q.shadow ? 1 : 0;
+    if (q.shadow && sh.mapSize.x !== q.shadow) {
+      sh.mapSize.setScalar(q.shadow);
+      sh.map?.dispose();
+      sh.map = null;
+    }
+    // (allégée d'elle-même parce que la machine peine : l'ombre s'éteint, mais ce n'est pas le moment de tout recompiler)
+    if (!eased) setShade(q.shadow > 0);
+    tickT = 0; // (les textures changent de finesse à l'image suivante)
+  };
+  const air = createAir();
+  // le miroir de l'image qui vient (l'eau, sinon le sol de l'étage où l'on est) ; aucun sur une caméra de surveillance
+  // en qualité haute, le reflet des sols n'est refait qu'une image sur deux : chaque point y est cherché par sa place dans le
+  // monde (uReflM est celle de l'image gardée), le retard ne se voit pas. L'eau des Poolrooms, elle, l'est à chaque image
+  let mirrorKept = false;
+  const mirrorPass = (off) => {
+    mirrorKept = !mirrorKept && !off && !L2 && q.mirror < 500 && mirrorU.uReflOn.value > 0;
+    if (mirrorKept) return;
+    mirrorU.uReflOn.value = 0;
+    if (!off) (floorViews[viewFloor] || floorViews[0]).reflect(camera, [held, motes.points], q);
+  };
+  const motes = createMotes(700);
+  scene.add(motes.points, motes.sparks);
+  vhs.setAir((cam, depth) => {
+    const fv = floorViews[viewFloor] || floorViews[0];
+    return air.update(cam, depth, { look, q, bake: fv.bake, floorY: fv.floorY, ceil: CEIL, fog: scene.fog ? scene.fog.density : 0, lamp: flashLight, hazeOn: !cctvNow });
+  });
+  let cctvNow = false; // l'image est celle d'une caméra de surveillance (pas de lampe torche à cette place)
   let viewFloor = 0; // l'étage du joueur regardé (pour savoir si la phase rouge a commencé chez lui)
 
   // Lampe torche du joueur (attachée à la caméra)
   // un faisceau serré au bord très doux, et un halo large et faible autour (comme une vraie torche) : pas de disque net
+  // tenue à la hanche, pas à l'œil : c'est cet écart qui fait voir ses ombres (partie de l'œil, une ombre se cache
+  // derrière ce qui la fait). De côté puis sous l'œil, en mètres ; moins de 0,38 de côté, le rayon d'un joueur : elle
+  // n'entre jamais dans un mur. Placée à chaque image (holdLamp)
+  const LAMP_AT = [0.3, 0.52];
   const flashLight = new THREE.SpotLight('#fff1d0', 17, 24, Math.PI / 8, 0.85, 1.5);
-  flashLight.position.set(0.15, -0.12, 0);
   camera.add(flashLight);
   const flashSpill = new THREE.SpotLight('#ffe9c4', 4, 14, Math.PI / 4.2, 1, 1.8);
-  flashSpill.position.set(0.15, -0.12, 0);
   camera.add(flashSpill);
   const flashTarget = new THREE.Object3D();
   flashTarget.position.set(0, -0.2, -5);
@@ -5481,6 +5818,74 @@ void main() {
   flashLight.target = flashTarget;
   flashSpill.target = flashTarget;
   scene.add(camera);
+  // à la verticale sous l'œil quel que soit le regard (sinon lever la tête l'enverrait dans le mur d'en face), et jamais sous
+  // le plancher, même accroupi ou sous un lit
+  const holdLamp = (floorY) => {
+    const drop = Math.max(0.1, Math.min(LAMP_AT[1], camera.position.y - floorY - 0.25));
+    const a = camera.rotation.x;
+    flashLight.position.set(LAMP_AT[0], -drop * Math.cos(a), drop * Math.sin(a));
+    flashSpill.position.copy(flashLight.position);
+  };
+  holdLamp(0);
+  // Ses ombres portées : une carte de profondeur vue de la lampe, refaite pour l'image du joueur seulement (ni pour le
+  // miroir ni pour le médaillon), et seulement lampe allumée. Le halo large, lui, n'en fait pas : il adoucit l'ombre.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  flashLight.shadow.camera.near = 0.45; // (plus près : la main, et le meuble contre lequel on est collé)
+  flashLight.shadow.bias = -0.0005;
+  flashLight.shadow.radius = 2;
+  let shadeCold = true; // la première, même éteinte : ses programmes se préparent pendant le chargement
+  scene.onBeforeRender = (r, s, cam) => {
+    if (cam !== camera || !flashLight.castShadow || !(shadeCold || (flashLight.intensity > 0 && flashLight.shadow.intensity > 0))) return;
+    shadeCold = false;
+    r.shadowMap.needsUpdate = true;
+  };
+  // Avec ou sans ombre, chaque matière a un autre programme : couper le réglage enlève aussi son coût. En pleine partie, les
+  // nouveaux se préparent à côté pendant que l'image continue avec les anciens, puis on bascule d'un coup (jamais d'arrêt)
+  let shadeRun = 0;
+  const setShade = async (on) => {
+    const run = ++shadeRun;
+    if (flashLight.castShadow === on) return;
+    if (api.compiled) {
+      await api.compiled; // (réglage changé pendant le chargement)
+      if (run === shadeRun) await compile(on);
+    }
+    if (run === shadeRun && liveScene === api) flashLight.castShadow = on;
+  };
+  // La finesse des textures, sans les recharger : la carte part d'une version plus petite (mip) et lit plus ou moins de points
+  // sur ce qui est vu en biais (aniso). Seulement celles qui se répètent (murs, sols, modèles) : un panneau ou un code écrit
+  // reste lisible
+  const texSet = new WeakMap(); // texture → le réglage déjà posé
+  const fitTextures = (mats) => {
+    const key = q.mip * 100 + q.aniso;
+    for (const m of [].concat(mats)) for (const k of ['map', 'bumpMap', 'normalMap', 'specularMap', 'roughnessMap']) {
+      const t = m && m[k];
+      if (!t || t.wrapS !== THREE.RepeatWrapping || !t.generateMipmaps || (texSet.get(t) || 0) === key) continue;
+      const tex = renderer.properties.get(t).__webglTexture;
+      if (!tex) continue; // (pas encore sur la carte : au prochain passage)
+      texSet.set(t, key);
+      const gl = renderer.getContext();
+      const ext = renderer.extensions.get('EXT_texture_filter_anisotropic');
+      renderer.state.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, Math.min(q.mip, Math.max(0, Math.floor(Math.log2((t.image?.width || 1) / 256)))));
+      if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(q.aniso || t.anisotropy, renderer.capabilities.getMaxAnisotropy()));
+    }
+  };
+  // qui en fait : tout ce qui est plein, sauf ce que l'on tient (devant l'ampoule). Un objet n'est vu qu'une fois ; ceux qui
+  // arrivent en route (modèle chargé, joueur qui entre) le sont dans la seconde
+  let tickT = 0;
+  const tagCasters = () => scene.traverse((o) => {
+    if (!o.isMesh) return;
+    fitTextures(o.material);
+    if (o.userData.shade) return;
+    o.userData.shade = 1;
+    o.receiveShadow = true;
+    const m = [].concat(o.material)[0];
+    let mine = false;
+    for (let p = o; p && !mine; p = p.parent) mine = p === camera;
+    o.castShadow = !mine && !!m && !m.transparent && !m.isShaderMaterial;
+  });
 
   // Ce que l'on tient devant soi : la lampe torche dans la main droite, et dans la main gauche l'objet de la case
   // choisie (eau d'amande ou piles ; l'échelle, trop grande, reste dans le sac). Ils suivent la caméra et prennent
@@ -5489,7 +5894,11 @@ void main() {
   let scareFx = null; // Level 5 : le screamer en cours
   camera.add(held);
   const heldMats = [];
-  const heldCol = new THREE.Color(); // la lumière qui tombe sur ce que l'on tient
+  const hereCol = new THREE.Color(); // la lumière du lieu où l'on est
+  const heldCol = new THREE.Color(); // la même, plus ce que sa lampe renvoie : ses mains et ce que l'on tient
+  const themCol = new THREE.Color(); // celle du lieu d'un autre (coéquipier, entité)
+  const lampTmp = new THREE.Color();
+  let lampFar = 4; // jusqu'où porte le faisceau (m)
   const hmat = (opts) => {
     const m = new THREE.MeshBasicMaterial(opts);
     m.userData.base = m.color.clone();
@@ -5736,6 +6145,8 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   let fallV = 0; // vitesse de chute de la caméra
   let landShake = 0; // le choc à l'arrivée d'une chute (1 : tout juste tombé)
   let exposure = 1.2; // exposition du caméscope : elle rattrape la lumière en une seconde environ
+  const fogBase = scene.fog.color.clone();
+  const fogNow = new THREE.Color();
   let lightNow = 0.5; // lumière des néons là où l'on est (pour le grésillement)
   let camT = 0; // caméscope sorti (0 à 1, la transition vers le 4:3)
   let tapeT = OPTS.tape ? 1 : 0; // « tout au caméscope » : l'image entière est celle de la bande (4:3), viseur sorti ou non
@@ -5827,9 +6238,11 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   let entry = null; // Poolrooms : on se laisse glisser dans le toboggan (voir slideIn)
   let ductDrop = 0; // Level 1 : l'entité qui se laisse tomber d'une bouche de gaine (le temps qui reste)
   let cctvWas = -1; // au poste de garde : la caméra affichée à l'image précédente (-1 : pas au poste)
+  const blur = runBlur(); // le flou de course
   const res = autoRes(); // résolution dynamique : commence au plus haut (borné par ce que permet l'écran)
   let compiled = false; // les matériaux sont compilés : on peut dessiner (voir api.compiled)
   let primed = null; // appelé dès qu'une image a été préparée sans être dessinée (voir api.compiled)
+  let autoMid = false; // « Auto » a dû passer aux effets de la qualité moyenne
   let autoLow = false; // « Auto » a dû passer aux effets de la qualité basse (voir plus bas)
   let floorT = 0; // secondes passées à la définition plancher, l'image peinant encore
   let qualityWas = null; // la qualité déjà appliquée au filtre (il ne retaille l'image que si elle change)
@@ -5863,6 +6276,8 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     renderer,
     monsterGroup,
     vhs,
+    // les effets de l'image, un par un (diagnostic : gfxdebug.js)
+    gfx: createGfx({ vhs, scene, grade, air, motes, preset: () => q, reflect: mirrorPass, water: L2, lamp: flashLight }),
     get lightHere() {
       return lightNow;
     },
@@ -5937,6 +6352,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
           m.dispose();
         }
       });
+      flashLight.dispose(); // (sa carte d'ombre)
       vhs.dispose?.();
       inset.dispose();
       renderer.renderLists.dispose();
@@ -5951,13 +6367,18 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       // « auto » : la bande de la qualité haute (720 lignes, halo), puis la résolution dynamique (dans render) ajuste
       // les lignes. Avant, « auto » ne rappelait pas setQuality : revenir de « basse » à « auto » restait en basse.
       // Seulement quand la qualité change : setQuality remet les lignes au maximum et retaille l'image
-      if (OPTS.quality !== qualityWas) {
-        qualityWas = OPTS.quality;
+      // (« custom » : la bande de la haute, chaque réglage choisi un par un dans OPTS.gfx)
+      const custom = OPTS.quality === 'custom';
+      const wanted = OPTS.quality + (custom ? JSON.stringify(OPTS.gfx) : '');
+      if (wanted !== qualityWas) {
+        qualityWas = wanted;
         vhs.setQuality?.(OPTS.quality === 'auto' ? 'high' : OPTS.quality);
+        if (custom && OPTS.gfx.lines > 0) vhs.setLines(OPTS.gfx.lines);
         // Level 1, qualité basse : ni ombres des feux de couleur, ni lumière dans la poussière
-        const low = OPTS.quality === 'low';
-        for (const fl of floorViews) fl.lightQuality?.(low);
+        setPreset(OPTS.quality === 'auto' ? 'high' : OPTS.quality);
+        vhs.setLook(q.halo, q.grain);
         autoLow = false;
+        autoMid = false;
         floorT = 0;
       }
     },
@@ -6026,8 +6447,8 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       const P = plunge ? plunge.P : entry ? sim.player : sim.viewPlayer(sim.spectate || 0);
       viewFloor = P.floor || 0;
       for (const fv of floorViews) fv.update(sim, P, time, dt);
-      if (fishView) fishView.update(sim, P, time, dt);
-      if (oceanView) oceanView.update(sim, time, dt);
+      if (fishView) fishView.update(sim, P, time, dt, floorViews[0].lightColorAt);
+      if (oceanView) oceanView.update(sim, time, dt, camera);
 
       // 1. Caméra : balancement lent de la marche, plus marqué en courant ; une chute la fait plonger d'un étage
       if (P.moving) bob += dt * (P.running ? 9 : 5.5);
@@ -6133,6 +6554,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
 
       // allumer ou éteindre la lampe ne change pas le nombre de lumières (sinon tous les matériaux se recompilent)
       const lampOn = P.flashlight && P.status === 'alive';
+      holdLamp(feetY(sim.stairs, P.x, P.z, P.floor || 0));
       // pile faible : la lampe faiblit et clignote
       const bat = P.battery ?? 100;
       flashLight.intensity = !lampOn ? 0 : 17 * (bat < 15 ? 0.45 + (Math.random() < 0.12 ? -0.4 : 0.15) : bat < 35 ? 0.75 : 1);
@@ -6202,13 +6624,27 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       {
         const hv = floorViews[P.floor || 0];
         const stairs = stairAt(sim.stairs, P.x, P.z) && !(sim.blackout > 0) ? 0.55 : 0;
-        if (hv) hv.lightColorAt(P.x, P.z, heldCol, stairs);
-        else heldCol.setScalar(0.5);
-        const spill = lampOn ? 0.12 * Math.min(1, failK) * (sim.level === 0 && sim.open ? FAIL_LOW : 1) : 0;
-        heldCol.r = Math.min(1.05, heldCol.r + spill);
-        heldCol.g = Math.min(1.05, heldCol.g + spill * 0.95);
-        heldCol.b = Math.min(1.05, heldCol.b + spill * 0.85);
-        for (const m of heldMats) m.color.copy(m.userData.base).multiply(heldCol);
+        if (hv) hv.lightColorAt(P.x, P.z, hereCol, stairs);
+        else hereCol.setScalar(0.5);
+        heldCol.copy(hereCol);
+        // la lampe éclaire devant soi, pas ses mains : elles n'en reçoivent que ce que le mur ou le sol visé leur renvoie,
+        // beaucoup de près, presque rien quand le faisceau se perd au loin
+        if (lampOn) {
+          const pm = sim.fm(P.floor || 0);
+          const cp = Math.cos(camera.rotation.x);
+          let free = 0.3;
+          let far = 8;
+          for (let k = 0; k < 5; k++) {
+            const m = (free + far) / 2;
+            if (hasLineOfSight(pm, P.x, P.z, P.x - Math.sin(P.yaw) * m * cp, P.z - Math.cos(P.yaw) * m * cp)) free = m;
+            else far = m;
+          }
+          const down = -Math.sin(camera.rotation.x);
+          if (down > 0.1) far = Math.min(far, 1.5 / down);
+          lampFar += (far - lampFar) * Math.min(1, dt * 8);
+          heldCol.add(lampTmp.copy(flashLight.color).multiplyScalar(Math.min(0.14, 0.3 / (lampFar * lampFar)) * (flashLight.intensity / 17)));
+        }
+        for (const m of heldMats) m.color.copy(m.userData.base).multiply(heldCol).multiplyScalar(0.8); // (0,8 : comme un mur à cette hauteur)
       }
       lensMat.color.setHex(lampOn && failK > 0.2 ? 0xfff6d8 : 0x2c2b26);
       // ils suivent le pas, un peu en retard sur la tête
@@ -6221,7 +6657,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       if (goatHerd && sim.goats) {
         monsterGroup.visible = false;
         const gv = floorViews[0];
-        goatHerd.update(sim, P, camera, gv ? gv.lightAt : () => 0.3, lampOn, dt, time);
+        goatHerd.update(sim, P, camera, gv ? gv.lightColorAt : (x, z, out) => out.setScalar(0.2), lampOn, dt, time);
       } else if (sim.hasMonster && MALL && beast) {
         // Level 17 : la poupée. On ne la voit jamais bouger : tant que celui que suit la caméra l'a dans son cadre, elle
         // reste où il l'a vue et dans la pose qu'elle avait (chez un invité, sa position arrive avec un temps de retard) ;
@@ -6280,7 +6716,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
             const mp = sim.map;
             beast.duck([mp.guardDoor, ...(mp.safes || [])].some((d) => d && Math.hypot(d.x - M.x, d.z - M.z) < 1.5));
           }
-          const foot = M.mimic == null ? beast.update(M, chase, mv ? mv.lightAt(M.x, M.z) : 0.3, dt, time, camera.position) : null;
+          const foot = M.mimic == null ? beast.update(M, chase, mv ? mv.lightColorAt(M.x, M.z, themCol) : themCol.setScalar(0.2), dt, time, camera.position) : null;
           if (foot && api.onMonsterStep) api.onMonsterStep(foot);
         } else {
           monsterGroup.position.set(M.x + (Math.random() - 0.5) * j, my + (chase ? Math.abs(Math.sin(time * 9)) * 0.08 : Math.sin(time * 2) * 0.03), M.z + (Math.random() - 0.5) * j);
@@ -6355,7 +6791,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         mm.z = Mw.z;
         const D = { ...Mq, id: 'mimic', status: 'alive', x: Mw.x, z: Mw.z, yaw: (Mw.yaw || 0) + Math.PI, pitch: 0, floor: Mw.floor || 0, flashlight: false, cam: false, moving: Math.max(Mw.v || 0, mm.v) > 0.25, running: Math.max(Mw.v || 0, mm.v) > 3, crouch: false, hidden: -1, jy: 0, tilt: 0, onLadder: false };
         const mv2 = floorViews[D.floor];
-        avatars.update(D, true, Mw.y ?? feetY(sim.stairs, D.x, D.z, D.floor), mv2 ? mv2.lightAt(D.x, D.z) : 0.3, dt, time);
+        avatars.update(D, true, Mw.y ?? feetY(sim.stairs, D.x, D.z, D.floor), mv2 ? mv2.lightColorAt(D.x, D.z, themCol) : themCol.setScalar(0.2), dt, time);
       } else if (avatars.has('mimic')) avatars.update({ id: 'mimic' }, false);
       for (const Q of sim.players) {
         if (Q === P) continue; // soi-même : plus bas (vue subjective)
@@ -6375,7 +6811,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         const qv = floorViews[Q.floor || 0];
         const qm = sim.fm(Q.floor || 0);
         const y = feetY(sim.stairs, D.x, D.z, D.floor) + (D.onLadder ? 1.0 : 0) + (D.jy || 0) - (qm.depthAt ? qm.depthAt(D.x, D.z) : 0);
-        avatars.update(D, show, y, qv ? qv.lightAt(D.x, D.z) : 0.3, dt, time);
+        avatars.update(D, show, y, qv ? qv.lightColorAt(D.x, D.z, themCol, stairAt(sim.stairs, D.x, D.z) && !(sim.blackout > 0) ? 0.55 : 0) : themCol.setScalar(0.2), dt, time);
       }
       // … et ceux qui ont quitté la partie : la boucle ne les voit plus, ils resteraient figés là, lampe allumée
       avatars.hideGone(sim.players);
@@ -6403,7 +6839,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
           const pm = sim.fm(P.floor || 0);
           const fy = feetY(sim.stairs, P.x, P.z, P.floor || 0) + (P.jy || 0) - (pm.depthAt ? pm.depthAt(P.x, P.z) : 0);
           const leftItem = left === 'bottle' ? heldBottle : heldBattery;
-          got = avatars.firstPerson(P, fy, lightNow, dt, time, camera, fpQ, {
+          got = avatars.firstPerson(P, fy, heldCol, dt, time, camera, fpQ, {
             R: heldLamp.visible ? fpGrip(heldLamp, 'lamp', fpWant.R) : null,
             L: left ? fpGrip(leftItem, left, fpWant.L) : null,
           });
@@ -6421,6 +6857,14 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         }
       }
       const lightHere = lightNow + (lampOn ? 0.3 : 0);
+      // Level 0 : la brume du fond n'est claire que de la lumière des néons ; elle s'éteint avec eux, et rougit avec les feux
+      if (L0 && !OCEAN) {
+        const lit = fv ? fv.lit : 1;
+        if (lit < 0) fogNow.setRGB(0.3, 0.05, 0.03);
+        else fogNow.setScalar(0.2 + 0.8 * lit);
+        fogNow.multiply(fogBase);
+        scene.fog.color.lerp(fogNow, Math.min(1, dt * 3));
+      }
       // l'exposition d'après la lumière là où l'on est, corrigée par la cellule (vhs.meter : la lumière de l'image, ce
       // que l'on regarde) : face à une zone éclairée depuis le noir, le caméscope se referme ; dans le noir, il s'ouvre
       // un peu, pas trop (le noir doit rester noir)
@@ -6440,6 +6884,10 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       }
       if (focusPulse > 0 && runs) focusT = Math.min(0.42, focusT + dt * 2.4);
       else focusT = Math.max(0, focusT - dt * 1.4);
+      // le flou de course : jamais sur une image qui n'est pas celle d'un joueur qui court (caméra de surveillance,
+      // chute, toboggan, prise, screamer, coéquipier regardé en spectateur), ni avec la caméra stable, ni en qualité basse
+      const noBlur = P !== sim.player || cctvCam || plunge || entry || scareFx || scareT > 0 || P.grabT > 0 || P.status !== 'alive' || !mo || autoLow || OPTS.quality === 'low';
+      vhs.setMotion(blur.step(dt, runs, noBlur, P.yaw, P.pitch, OPTS.blur));
       // balance des blancs automatique : un peu bleue dans le noir, chaude sous les néons
       const wb = THREE.MathUtils.clamp(lightHere, 0, 1);
       // Level 0, étage du haut : un étalonnage moins vert, un peu plus jaune (rouge +4 %, vert et bleu −5 %)
@@ -6469,17 +6917,24 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
 
       // résolution dynamique : moins de lignes quand l'image peine, plus quand elle tient la cadence de l'écran
       // (jusqu'à la pleine définition de l'écran à l'œil nu, aux lignes de la bande au caméscope)
-      if (OPTS.quality === 'auto' && vhs.setLines) {
-        const ln = res.step(dt * 1000, time, vhs.maxLines || 720);
+      const auto = OPTS.quality === 'auto';
+      if (auto || (OPTS.quality === 'custom' && OPTS.gfx.lines === 'auto')) {
+        // (tant que les effets ajoutés n'ont pas été allégés, la définition ne descend pas sous 600 lignes : une image nette
+        // sans miroir vaut mieux qu'une image floue avec)
+        const floor = autoMid || !auto ? RES_MIN : AUTO_MIN; // (réglages choisis un par un : on n'y touche pas, seule la définition s'adapte)
+        const ln = res.step(dt * 1000, time, vhs.maxLines || 720, floor);
         vhs.setLines(ln);
         // « Auto » sur une machine modeste : la définition est au plancher depuis 4 s et l'image peine encore. On passe
         // aux effets de la qualité basse (ni reflet de la salle dans l'eau, ni usure fine du carrelage, ni lumière dans
         // la poussière) pour le reste du niveau : la définition peut alors remonter
-        if (!autoLow && ln <= RES_MIN && res.avg > 20) {
+        if (auto && !autoLow && ln <= Math.min(floor, vhs.maxLines || 720) && res.avg > 20) {
           floorT += dt;
-          if (floorT > 4) {
-            autoLow = true;
-            for (const fl of floorViews) fl.lightQuality?.(true);
+          if (floorT > (autoMid ? 4 : 1.5)) {
+            // d'abord sans miroir ni parallaxe ; si ça ne suffit pas, 4 s plus tard, le strict nécessaire
+            floorT = 0;
+            if (autoMid) autoLow = true;
+            autoMid = true;
+            setPreset(autoLow ? 'low' : 'medium', true);
           }
         } else if (!autoLow) floorT = 0;
       }
@@ -6521,8 +6976,15 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       const eyeQ = camQ && { x: S.x, y: ey, z: S.z };
       cullFor(inset.due(shotQ) ? { x: S.x, y: ey, z: S.z, fr: inset.frustum(shotQ, eyeQ, fov, insetFr) } : null);
       // au poste : on se voit soi-même, assis, sur la caméra qui filme le poste
-      if (cctvCam) avatars.update(P, true, feetY(sim.stairs, P.x, P.z, P.floor || 0), lightNow, dt, time);
-      if (!cctvCam) for (const fv of floorViews) fv.reflect(camera, [held]);
+      if (cctvCam) avatars.update(P, true, feetY(sim.stairs, P.x, P.z, P.floor || 0), hereCol, dt, time);
+      cctvNow = !!cctvCam;
+      motes.update(dt, time, vhs.lines, cctvCam ? 0 : q.motes, camera, (floorViews[P.floor || 0] || floorViews[0]).bake, (floorViews[P.floor || 0] || floorViews[0]).floorY, CEIL, air.u);
+      motes.points.material.uniforms.uK.value = look.motes;
+      mirrorPass(cctvCam);
+      if ((tickT -= dt) <= 0) {
+        tickT = 1;
+        tagCasters();
+      }
       if (!compiled) {
         primed();
         primed = null;
@@ -6536,6 +6998,7 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
         let heldWas = true;
         let lampWas = 0;
         let spillWas = 0;
+        let mirWas = 0;
         const py = feetY(sim.stairs, P.x, P.z, P.floor || 0) + (P.onLadder ? 1.0 : 0) + (P.jy || 0) - (pm.depthAt ? pm.depthAt(P.x, P.z) : 0);
         inset.render(shotQ, eyeQ, fov, scene, avatars, time, dt, {
           show() {
@@ -6546,14 +7009,17 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
             // de cette image-ci, déjà calculées plus haut (pile faible, coupure par sa présence, infrarouge)
             lampWas = flashLight.intensity;
             spillWas = flashSpill.intensity;
+            mirWas = mirrorU.uReflOn.value; // (le miroir du sol est celui de notre vue, pas de la sienne)
+            mirrorU.uReflOn.value = 0;
             flashLight.intensity = 0;
             flashSpill.intensity = 0;
-            avatars.update(P, true, py, lightNow, 0, time);
+            avatars.update(P, true, py, hereCol, 0, time);
           },
           hide() {
             held.visible = heldWas;
             flashLight.intensity = lampWas;
             flashSpill.intensity = spillWas;
+            mirrorU.uReflOn.value = mirWas;
             avatars.update(P, false); // caché, et sa lampe éteinte (setShown ne cache que le corps)
           },
         });
@@ -6561,6 +7027,52 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     },
   };
   liveScene = api;
+  detailTex();
+  // Un matériau à la fois, en rendant la main à la page toutes les 25 ms : même préparés d'avance, cinquante programmes
+  // lancés d'un trait puis relus d'un trait figeaient l'écran de chargement plusieurs secondes
+  const seenBy = [new WeakMap(), new WeakMap()]; // sans et avec l'ombre de la torche : matériau → les formes déjà compilées (couleur par exemplaire, squelette…)
+  const compile = async (shade = flashLight.castShadow) => {
+    const seen = seenBy[+shade];
+    const todo = [];
+    scene.traverse((o) => {
+      if (!o.material) return;
+      const kind = `${!!o.isInstancedMesh}${!!o.instanceColor}${!!o.isSkinnedMesh}${!!o.receiveShadow}${Object.keys(o.geometry?.attributes || {})}`;
+      for (const m of [].concat(o.material)) {
+        const had = seen.get(m) || seen.set(m, new Set()).get(m);
+        if (had.has(kind)) continue;
+        had.add(kind);
+        todo.push(o);
+        break;
+      }
+    });
+    const waits = [];
+    let t0 = performance.now();
+    const breathe = async () => {
+      if (performance.now() - t0 < 25) return;
+      await new Promise((r) => setTimeout(r));
+      t0 = performance.now();
+    };
+    for (const o of todo) {
+      if (liveScene !== api) return;
+      // (l'objet seul, avec les lumières de toute la scène)
+      const only = { traverse: (fn) => fn(o), traverseVisible: () => {} };
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(vhs.target);
+      const was = flashLight.castShadow; // (l'image en cours garde ses programmes : voir setShade)
+      flashLight.castShadow = shade;
+      waits.push(renderer.compileAsync(only, camera, scene));
+      flashLight.castShadow = was;
+      renderer.setRenderTarget(before);
+      await breathe();
+    }
+    await Promise.all(waits);
+    for (const p of [...renderer.info.programs]) {
+      if (liveScene !== api) return;
+      while (!p.isReady() && liveScene === api) await new Promise((r) => setTimeout(r, 20)); // (une image dessinée entre-temps fait croire à compileAsync que tout est prêt)
+      p.getUniforms();
+      await breathe();
+    }
+  };
   api.applyOptions();
   // les matériaux se compilent en arrière-plan AVANT la première image : tant que ce n'est pas fini, rien n'est
   // dessiné (render ne fait rien). Avant, le dessin commençait tout de suite, et chaque matériau pas encore prêt
@@ -6574,46 +7086,6 @@ float ghash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     setTimeout(ok, 40000);
     // pour la cible du caméscope, pas pour l'écran : three.js en tire des programmes différents. Compilés pour l'écran,
     // ils ne servaient à rien, et la première image les refaisait tous d'un coup (page figée 15 s : « ne répond pas »)
-    // Un matériau à la fois, en rendant la main à la page toutes les 25 ms : même préparés d'avance, cinquante programmes
-    // lancés d'un trait puis relus d'un trait figeaient l'écran de chargement plusieurs secondes
-    const seen = new WeakMap(); // matériau → les formes déjà compilées (couleur par exemplaire, squelette…)
-    const compile = async () => {
-      const todo = [];
-      scene.traverse((o) => {
-        if (!o.material) return;
-        const kind = `${!!o.isInstancedMesh}${!!o.instanceColor}${!!o.isSkinnedMesh}${!!o.receiveShadow}${Object.keys(o.geometry?.attributes || {})}`;
-        for (const m of [].concat(o.material)) {
-          const had = seen.get(m) || seen.set(m, new Set()).get(m);
-          if (had.has(kind)) continue;
-          had.add(kind);
-          todo.push(o);
-          break;
-        }
-      });
-      const waits = [];
-      let t0 = performance.now();
-      const breathe = async () => {
-        if (performance.now() - t0 < 25) return;
-        await new Promise((r) => setTimeout(r));
-        t0 = performance.now();
-      };
-      for (const o of todo) {
-        if (liveScene !== api) return;
-        // (l'objet seul, avec les lumières de toute la scène)
-        const only = { traverse: (fn) => fn(o), traverseVisible: () => {} };
-        const before = renderer.getRenderTarget();
-        renderer.setRenderTarget(vhs.target);
-        waits.push(renderer.compileAsync(only, camera, scene));
-        renderer.setRenderTarget(before);
-        await breathe();
-      }
-      await Promise.all(waits);
-      for (const p of [...renderer.info.programs]) {
-        if (liveScene !== api) return;
-        p.getUniforms();
-        await breathe();
-      }
-    };
     // une première passe pendant que les modèles se chargent (la carte travaille déjà), une seconde quand ils sont tous
     // là (au plus 15 s) : un modèle arrivé après la première avait encore ses matériaux à compiler en pleine image
     (async () => {

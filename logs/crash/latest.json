@@ -1,5 +1,28 @@
 [
   {
+    "id": "log-1798739151044-sj107",
+    "ts": 1798739151044,
+    "iso": "2026-12-31T17:45:51.044Z",
+    "code": "CRASH_JS_ERROR",
+    "category": "CRASH",
+    "severity": "critical",
+    "title": "Erreur JavaScript fatale en cours de partie",
+    "cause": "Exception non interceptée (TypeError / ReferenceError / RangeError) dans la boucle de simulation ou de rendu.",
+    "message": "Uncaught ReferenceError: alpha is not defined",
+    "game": "backrooms",
+    "roomCode": null,
+    "role": "solo",
+    "player": "Anonyme",
+    "by": null,
+    "stack": "ReferenceError: alpha is not defined\n    at http://127.0.0.1:8941/backrooms/view/goats.js:263:63\n    at Array.forEach (<anonymous>)\n    at Object.update (http://127.0.0.1:8941/backrooms/view/goats.js:220:13)\n    at Object.render (http://127.0.0.1:8941/backrooms/view/scene.js:6573:18)\n    at frame (http://127.0.0.1:8941/backrooms/app.js:2899:20)\n    at loop (http://127.0.0.1:8941/backrooms/app.js:2489:3)",
+    "file": "http://127.0.0.1:8941/backrooms/view/goats.js",
+    "line": "263:63",
+    "diagnostics": {
+      "hidden": false,
+      "url": "/backrooms/?debug&nointro&seed=7"
+    }
+  },
+  {
     "id": "log-1793648949215-89mdj",
     "ts": 1793648949215,
     "iso": "2026-11-02T19:49:09.215Z",

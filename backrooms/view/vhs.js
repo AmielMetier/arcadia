@@ -37,6 +37,8 @@ const FX_DEFAULTS = {
   night: 0, // mode nuit du caméscope (0 à 1)
   cctv: 0, // caméra de surveillance (Level 1, poste de garde) : noir et blanc verdâtre, contrasté, lignes qui défilent
 };
+// l'étalonnage par défaut (le toboggan, l'escalier) : jaune franc et un peu vert, comme dans les vidéos
+const GRADE = { sat: 1.08, contrast: 0, shade: 0, low: [1, 1, 0.86], high: [1, 1, 0.86] };
 // les effets plein écran que l'option « flashs adoucis » ralentit
 const SLEW_KEYS = ['tracking', 'signalLoss', 'bars', 'splice'];
 
@@ -57,6 +59,7 @@ uniform float uExposure;
 uniform vec2 uRes;      // taille du canvas, en pixels
 uniform float uLines;   // lignes de la bande (balayage, bruit par ligne)
 uniform float uBloomOn;
+uniform float uGrain;
 uniform float uHead;    // commutation des têtes
 uniform float uTracking;
 uniform float uSignal;  // perte de signal
@@ -72,7 +75,16 @@ uniform float uBright;
 uniform float uCam;     // 0 : à l'œil nu, 1 : au caméscope
 uniform float uBox;     // largeur visible de l'image (4:3 au caméscope, 1 sinon)
 uniform float uNight;   // mode nuit du caméscope (0 à 1)
+uniform float uNightGain; // son gain (0 : l'ancien, qui écrasait les gris)
 uniform float uCctv;    // caméra de surveillance (0 à 1)
+uniform vec3 uMotion;   // flou de course (runblur.js) : glissement du regard (x, y), fuite vers les bords (z)
+uniform float uSat;     // étalonnage : saturation, contraste, teinte des ombres et des lumières (setGrade)
+uniform float uContrast;
+uniform float uFin;
+uniform float uShade;   // l'œil habitué au noir : relève la pénombre (setGrade)
+uniform vec3 uLow;
+uniform vec3 uHigh;
+uniform float uRaw;     // diagnostic (gfx.js) : l'image de la scène telle quelle
 varying vec2 vUv;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -112,6 +124,10 @@ vec3 smpte(vec2 p) {
 }
 
 void main() {
+  if (uRaw > 0.5) {
+    gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb, 1.0);
+    return;
+  }
   // les bandes noires du format 4:3
   vec2 fuv = vec2((vUv.x - 0.5) / uBox + 0.5, vUv.y);
   if (fuv.x < 0.0 || fuv.x > 1.0) {
@@ -182,26 +198,59 @@ void main() {
   // 2. L'IMAGE DU CAMÉSCOPE
   // bavure des couleurs (rouge et bleu décalés) et flou horizontal de la bande magnétique
   float ca = dg0 * 0.0035 + cm * 0.0018 + dg * 0.007 + trk * 0.004;
+  // l'objectif décale aussi un peu les couleurs vers les bords (un pixel ou deux dans les coins)
+  vec2 lens = cs * r2 * 0.003;
   vec3 col;
-  col.r = grab(uv + vec2(ca, 0.0)).r;
+  col.r = grab(uv + vec2(ca, 0.0) + lens).r;
   col.g = grab(uv).g;
-  col.b = grab(uv - vec2(ca * 1.4, 0.0)).b;
+  col.b = grab(uv - vec2(ca * 1.4, 0.0) - lens).b;
+  // flou de course : l'image filée le long de son mouvement, avant la courbe de l'image (un néon laisse une vraie
+  // traînée). Le centre, qui ne bouge pas, reste net. Rien n'est calculé quand on ne court pas
+  // shortcut: la main et la lampe filent un peu avec le décor ; les épargner demande la profondeur de l'image
+  if (uMotion.z > 0.0 && uFreeze < 0.5) {
+    vec2 asp = vec2(uRes.x * uBox / uRes.y, 1.0);
+    vec2 p = cs * asp;
+    vec2 d = p * length(p) * uMotion.z + uMotion.xy;
+    float len = length(d);
+    d *= min(1.0, 0.035 / max(len, 1e-5));
+    d /= asp;
+    float j = hash(vUv * uRes + fract(uTime) * 37.0); // départ décalé d'un pixel à l'autre : du grain, pas des fantômes
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 8; i++) acc += grab(uv + d * ((float(i) + j) / 8.0 - 0.5));
+    col = mix(col, acc / 8.0, smoothstep(0.0005, 0.003, len));
+  }
   vec3 blur = (grab(uv + vec2(0.0035, 0.0)) + grab(uv - vec2(0.0035, 0.0)) + grab(uv + vec2(0.007, 0.0)) + grab(uv - vec2(0.007, 0.0))) * 0.25;
   col = mix(col, blur, cm * 0.16 + dg * 0.12 + trk * 0.15);
   // mise au point qui cherche
   if (uFocus > 0.001) col = mix(col, texture2D(tFocus, S(uv)).rgb, smoothstep(0.0, 0.35, uFocus));
   // halo des néons et des lumières vives (il bave plus sur la bande)
-  if (uBloomOn > 0.5) col += texture2D(tBloom, S(uv)).rgb * (1.1 + cm * 0.5);
+  if (uBloomOn > 0.0) col += texture2D(tBloom, S(uv)).rgb * (mix(1.1, 0.8, uFin) + cm * 0.5) * uBloomOn;
   // balance des blancs du caméscope
   col *= uWhite;
 
-  col = aces(col * uExposure);
+  col *= uExposure;
+  // les hautes lumières s'arrondissent avant la courbe, toutes couleurs ensemble : une ampoule garde sa teinte et son
+  // modelé, au lieu d'un disque blanc
+  float pk = max(col.r, max(col.g, col.b));
+  if (pk > 0.9) {
+    float q = 0.9 + 1.5 * (1.0 - exp(-(pk - 0.9) / 1.5));
+    col = mix(col, mix(col * (q / pk), vec3(q), 0.03 * smoothstep(0.9, 3.0, pk)), uFin);
+  }
+  col = aces(col);
   col = pow(col, vec3(1.0 / 2.2));
 
-  // étalonnage : jaune franc et un peu vert comme dans les vidéos, noirs bien noirs
+  // étalonnage, propre à chaque niveau (setGrade) : saturation, teinte des ombres et des lumières, courbe en S, noirs
+  // bien noirs
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(lum), col, 1.08);
-  col = col * vec3(1.0, 1.0, 0.86) + vec3(0.003, 0.003, 0.002);
+  col = mix(vec3(lum), col, uSat);
+  col = col * mix(uLow, uHigh, smoothstep(0.0, 0.6, lum)) + vec3(0.003, 0.003, 0.002);
+  // la pénombre, relevée d'un facteur qui s'éteint vite (rien au-dessus d'un quart de blanc) : le noir reste noir, mais on
+  // devine un mur ou un angle lampe éteinte
+  col *= 1.0 + uShade * exp(-dot(col, vec3(0.299, 0.587, 0.114)) * 12.0);
+  if (uContrast > 0.0) {
+    vec3 cc = clamp(col, 0.0, 1.0);
+    col = mix(col, cc * cc * (3.0 - 2.0 * cc), uContrast * smoothstep(0.1, 0.4, lum)); // les noirs gardent leurs détails
+  }
 
   // mire de barres (enregistrée sur la bande : elle subit les mêmes défauts)
   if (uBars > 0.001) {
@@ -282,7 +331,9 @@ void main() {
   // mode nuit : vert monochrome, gain poussé à fond
   if (uNight > 0.001) {
     float ln = dot(col, vec3(0.299, 0.587, 0.114));
-    vec3 ng = vec3(0.42, 1.0, 0.46) * pow(ln, 0.85) * 1.0 + vec3(0.0, 0.025, 0.0);
+    // le gain du capteur relève les gris sans toucher au noir : les volumes et les matières restent lisibles
+    ln = mix(pow(ln, 0.85), pow(1.0 - exp(-ln * 4.2), 1.3), uNightGain);
+    vec3 ng = vec3(0.42, 1.0, 0.46) * ln + vec3(0.0, 0.025, 0.0);
     col = mix(col, ng, uNight);
   }
   // caméra de surveillance : un noir et blanc un peu vert, contrasté, une barre plus claire qui remonte lentement
@@ -296,9 +347,10 @@ void main() {
   float cyc = uLines * 0.4;
   float sAmp = 0.06 * cm * clamp((uRes.y / cyc - 1.8) / 0.8, 0.0, 1.0);
   col *= 1.0 - sAmp + sAmp * sin(vUv.y * cyc * 6.2831853);
-  // grain : à peine à l'œil nu ; fort au caméscope, et plus encore dans le noir et en mode nuit
+  // grain : à peine à l'œil nu (ce peu-là reste toujours : sans lui, les dégradés sombres font des bandes) ; fort au
+  // caméscope, et plus encore dans le noir et en mode nuit ; réglé sur « fort », il se voit aussi à l'œil nu
   float gain = clamp((uExposure - 1.0) * 0.06, 0.0, 0.04);
-  col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * (0.006 + dg0 * 0.05 + cm * (0.03 + gain) + uNight * 0.09 + dg * 0.18);
+  col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * (0.006 + uGrain * (dg0 * 0.05 + cm * (0.03 + gain) + uNight * mix(0.09, 0.055, uNightGain) + dg * 0.18) + max(uGrain - 1.0, 0.0) * 0.03);
   col += band * dg * 0.05;
   // parasites blancs : seulement quand l'entité est là
   if (dg > 0.05 && hash(vec2(floor(vUv.x * 160.0), floor(vUv.y * 120.0) + floor(uTime * 20.0))) > 1.0 - dg * 0.004) col += soft > 0.5 ? 0.2 : 0.5;
@@ -314,6 +366,7 @@ void main() {
 const brightShader = `
 uniform sampler2D tDiffuse;
 uniform vec2 uTexel;
+uniform float uFin;
 varying vec2 vUv;
 void main() {
   vec3 c = vec3(0.0);
@@ -322,7 +375,11 @@ void main() {
   c += texture2D(tDiffuse, vUv + uTexel * vec2(-1.0, 1.0)).rgb;
   c += texture2D(tDiffuse, vUv + uTexel * vec2(1.0, 1.0)).rgb;
   c *= 0.25;
-  gl_FragColor = vec4(max(c - vec3(1.0), 0.0), 1.0);
+  // ce qui dépasse le blanc, sans changer sa teinte : ôté couleur par couleur, il ne restait que du rouge autour d'une
+  // ampoule chaude. Le seuil est doux (rien ne s'allume d'un coup)
+  float m = max(c.r, max(c.g, c.b));
+  float k = max(m - 1.0, 0.0);
+  gl_FragColor = vec4(mix(max(c - vec3(1.0), 0.0), c * (k * k / (k + 0.6) / max(m, 1e-4)), uFin), 1.0);
 }`;
 // flou séparable (halo et mise au point)
 const blurShader = `
@@ -372,7 +429,8 @@ export function createVhsFilter(renderer) {
   // mise au point : la scène floutée en demi-définition (deux passes seulement quand le flou est demandé)
   const focusA = half();
   const focusB = half();
-  const bright = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: target.texture }, uTexel: { value: new THREE.Vector2() } }, vertexShader, fragmentShader: brightShader, depthTest: false, depthWrite: false });
+  const uFin = { value: 1 }; // la finition (gfx.js) : le même pour le halo et la passe finale
+  const bright = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: target.texture }, uTexel: { value: new THREE.Vector2() }, uFin }, vertexShader, fragmentShader: brightShader, depthTest: false, depthWrite: false });
   const blurMat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } }, vertexShader, fragmentShader: blurShader, depthTest: false, depthWrite: false });
   const material = new THREE.ShaderMaterial({
     uniforms: {
@@ -384,7 +442,8 @@ export function createVhsFilter(renderer) {
       uExposure: { value: 1.2 },
       uRes: { value: new THREE.Vector2(1, 1) },
       uLines: { value: LINES },
-      uBloomOn: { value: 1 },
+      uBloomOn: { value: 1 }, // la force du halo (0 : aucun)
+      uGrain: { value: 1 }, // la force du grain
       uHead: { value: FX_DEFAULTS.headSwitch },
       uTracking: { value: 0 },
       uSignal: { value: 0 },
@@ -400,7 +459,16 @@ export function createVhsFilter(renderer) {
       uCam: { value: 0 },
       uBox: { value: 1 },
       uNight: { value: 0 },
+      uNightGain: { value: 1 },
       uCctv: { value: 0 },
+      uMotion: { value: new THREE.Vector3() },
+      uSat: { value: GRADE.sat },
+      uContrast: { value: GRADE.contrast },
+      uShade: { value: GRADE.shade },
+      uFin,
+      uLow: { value: new THREE.Vector3(...GRADE.low) },
+      uHigh: { value: new THREE.Vector3(...GRADE.high) },
+      uRaw: { value: 0 },
     },
     vertexShader,
     fragmentShader,
@@ -411,6 +479,10 @@ export function createVhsFilter(renderer) {
   // brume en volume (Level 1) : calculée d'après la profondeur de l'image, puis posée par-dessus la scène
   // (lumière diffusée ajoutée, ce qu'elle cache assombri). La scène la fournit avec setFog
   let fogFn = null;
+  let fogOn = true;
+  let airFn = null; // l'air de la pièce (setAir) : occlusion et poussière, sous la brume
+  let airOn = true;
+  let raw = false; // diagnostic : ni brume, ni courbe d'image (gfx.js) ; 'air' : avec l'occlusion quand même
   let fogRT = null;
   let fogRT2 = null;
   // flou de la brume (horizontal puis vertical) qui ne traverse pas les contours : un pixel ne prend que ses voisins
@@ -444,24 +516,26 @@ void main() {
     depthTest: false,
     depthWrite: false,
   });
+  // l'air posé sur la scène, dans une image à part : fondre dans la cible à 4 échantillons obligeait la carte graphique à
+  // la recharger et à la résoudre une seconde fois, ce qui coûtait presque autant que la scène
   const fogComp = new THREE.ShaderMaterial({
-    uniforms: { tFog: { value: null } },
+    uniforms: { tDiffuse: { value: target.texture }, tFog: { value: null } },
     vertexShader,
-    fragmentShader: `uniform sampler2D tFog;
+    fragmentShader: `uniform sampler2D tDiffuse;
+uniform sampler2D tFog;
 varying vec2 vUv;
 void main() {
-  gl_FragColor = texture2D(tFog, vUv);
+  vec4 f = texture2D(tFog, vUv);
+  gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb * (1.0 - f.a) + f.rgb, 1.0);
 }`,
     depthTest: false,
     depthWrite: false,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha: THREE.ZeroFactor,
-    blendDstAlpha: THREE.OneFactor,
   });
+  let comp = null; // (créée avec la profondeur, voir needDepth)
+  let lit = target.texture; // l'image de la scène que lisent le halo, la mesure de la lumière et la passe finale
   const fogSize = () => {
     if (!fogRT) return;
+    if (comp.width !== target.width || comp.height !== target.height) comp.setSize(target.width, target.height);
     // en pleine définition, la brume (douce) se calcule en demi-définition ; au-delà de 1100 lignes, au tiers (5.25)
     const k = target.height > 1100 ? 3 : target.height > 760 ? 2 : 1;
     const w = Math.max(1, Math.round(target.width / k));
@@ -470,6 +544,15 @@ void main() {
       fogRT.setSize(w, h);
       fogRT2.setSize(w, h);
     }
+  };
+  const needDepth = () => {
+    if (target.depthTexture) return;
+    target.depthTexture = new THREE.DepthTexture(target.width, target.height);
+    target.dispose(); // la cible se refait au prochain rendu, avec sa profondeur en texture
+    fogRT = half();
+    fogRT2 = half();
+    comp = half();
+    fogSize();
   };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
@@ -570,6 +653,15 @@ void main() {
     get quality() {
       return quality;
     },
+    get fogOn() {
+      return !!fogFn && fogOn;
+    },
+    set fogOn(v) {
+      fogOn = v;
+    },
+    set raw(v) {
+      raw = v;
+    },
     // largeur de chaque bande noire, en pixels CSS du canvas (pour y caler l'interface)
     get bars() {
       return ((1 - U.uBox.value) * cw) / 2;
@@ -595,9 +687,14 @@ void main() {
       tapeLines = QUALITY[quality];
       fullOk = quality === 'high';
       wantLines = fullOk ? MAX_LINES : tapeLines;
-      bloomOn = quality !== 'low';
-      U.uBloomOn.value = bloomOn ? 1 : 0;
+      api.setLook(quality === 'low' ? 0 : 1, 1); // (le toboggan et l'escalier n'ont que cette qualité ; la scène règle ensuite les siens)
       applySize();
+    },
+    // les réglages du joueur : la force du halo des lampes et celle du grain (1 : normale)
+    setLook(halo, grain) {
+      bloomOn = halo > 0;
+      U.uBloomOn.value = halo;
+      U.uGrain.value = grain;
     },
     // résolution dynamique : n lignes de rendu (240 à 1080, arrondi à 8). Le balayage reste calé sur la qualité,
     // et la taille ne change qu'au plus toutes les 0,5 s (appliquée au rendu suivant)
@@ -622,17 +719,35 @@ void main() {
     // brume cette image). La profondeur de la scène devient alors une texture (lue par la brume)
     setFog(fn) {
       fogFn = typeof fn === 'function' ? fn : null;
-      if (fogFn && !target.depthTexture) {
-        target.depthTexture = new THREE.DepthTexture(target.width, target.height);
-        target.dispose(); // la cible se refait au prochain rendu, avec sa profondeur en texture
-        fogRT = half();
-        fogRT2 = half();
-        fogSize();
-      }
+      if (fogFn) needDepth();
+    },
+    // l'air de la pièce, au même format : fn(camera, profondeur) rend son matériau (ou null)
+    setAir(fn) {
+      airFn = fn;
+      needDepth();
+    },
+    get airOn() {
+      return airOn;
+    },
+    set airOn(v) {
+      airOn = v;
     },
     // l'éblouissement large autour des lumières vives (0 : le halo serré seul, comme aux autres niveaux)
     setGlare(k) {
       glare = clamp(num(k, 0), 0, 2);
+    },
+    // l'étalonnage du niveau : saturation, contraste (0 à 1), pénombre relevée (shade), teinte des ombres (low) et des lumières (high)
+    setGrade(g = {}) {
+      const { sat, contrast, shade, low, high } = { ...GRADE, ...g };
+      U.uSat.value = sat;
+      U.uContrast.value = contrast;
+      U.uShade.value = shade;
+      U.uLow.value.fromArray(low);
+      U.uHigh.value.fromArray(high);
+    },
+    // le flou de course de cette image (runblur.js) ; z à 0 : aucun
+    setMotion(v) {
+      U.uMotion.value.fromArray(v);
     },
     getFx() {
       return { ...fx, white: [...fx.white] };
@@ -704,11 +819,23 @@ void main() {
         renderer.setRenderTarget(target);
         renderer.render(scene, camera);
         hasFrame = true;
-        const fm = fogFn && target.depthTexture ? fogFn(camera, target.depthTexture) : null;
-        if (fm) {
-          quad.material = fm;
+        const am = airFn && airOn && (!raw || raw === 'air') ? airFn(camera, target.depthTexture) : null;
+        const fm = fogFn && fogOn && !raw ? fogFn(camera, target.depthTexture) : null;
+        if (am || fm) {
           renderer.setRenderTarget(fogRT);
-          renderer.render(post, cam);
+          const auto = renderer.autoClear;
+          renderer.autoClear = false;
+          if (am) {
+            quad.material = am;
+            renderer.render(post, cam);
+          }
+          if (fm) {
+            // la brume devant l'air (prémultipliée), ou seule
+            fm.blending = am ? THREE.CustomBlending : THREE.NoBlending;
+            quad.material = fm;
+            renderer.render(post, cam);
+          }
+          renderer.autoClear = auto;
           const B = fogBlur.uniforms;
           B.tDepth.value = target.depthTexture;
           B.uNF.value.set(camera.near, camera.far);
@@ -721,20 +848,18 @@ void main() {
           B.uDir.value.set(0, 1 / fogRT.height);
           renderer.setRenderTarget(fogRT);
           renderer.render(post, cam);
-          // posée sur l'image de la scène, sans l'effacer
           quad.material = fogComp;
           fogComp.uniforms.tFog.value = fogRT.texture;
-          const ac = renderer.autoClear;
-          renderer.autoClear = false;
-          renderer.setRenderTarget(target);
+          renderer.setRenderTarget(comp);
           renderer.render(post, cam);
-          renderer.autoClear = ac;
         }
+        lit = am || fm ? comp.texture : target.texture;
+        bright.uniforms.tDiffuse.value = U.tDiffuse.value = lit;
         // la mesure de la lumière (voir meter)
         if (t - meterT > 0.25 && !meterBusy && renderer.readRenderTargetPixelsAsync) {
           meterT = t;
           quad.material = meterMat;
-          meterMat.uniforms.tDiffuse.value = target.texture;
+          meterMat.uniforms.tDiffuse.value = lit;
           renderer.setRenderTarget(meterRT);
           renderer.render(post, cam);
           meterBusy = true;
@@ -785,7 +910,7 @@ void main() {
         const fh = focusA.height;
         for (let i = 0; i < 2; i++) {
           const rad = (0.5 + 1.6 * focus) * (1 + i); // en pixels de demi-définition
-          pass(blurMat, i ? focusB.texture : target.texture, dirTmp.set(rad / fw, 0), focusA);
+          pass(blurMat, i ? focusB.texture : lit, dirTmp.set(rad / fw, 0), focusA);
           pass(blurMat, focusA.texture, dirTmp.set(0, rad / fh), focusB);
         }
       }
@@ -794,7 +919,7 @@ void main() {
       renderer.render(post, cam);
     },
     dispose() {
-      for (const rt of [target, bloomA, bloomB, bloomC, bloomC2, bloomD, bloomD2, focusA, focusB, fogRT, fogRT2, meterRT]) if (rt) rt.dispose();
+      for (const rt of [target, bloomA, bloomB, bloomC, bloomC2, bloomD, bloomD2, focusA, focusB, fogRT, fogRT2, comp, meterRT]) if (rt) rt.dispose();
       for (const m of [material, bright, blurMat, addMat, addBlend, fogComp, fogBlur, meterMat]) m.dispose();
       quad.geometry.dispose();
     },

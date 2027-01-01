@@ -161,7 +161,7 @@ export function buildPlant({ map, group, bin, lambert, phong, M, tx, CEIL, at, r
   };
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 20);
-  const cylGeoS = new THREE.CylinderGeometry(1, 1, 1, 10);
+  const cylGeoS = new THREE.CylinderGeometry(1, 1, 1, 18);
   const torusGeo = new THREE.TorusGeometry(1, 0.1, 6, 24);
   const sphGeo = new THREE.SphereGeometry(1, 14, 10);
   const planeGeo = new THREE.PlaneGeometry(1, 1);
@@ -604,7 +604,7 @@ export function buildPlant({ map, group, bin, lambert, phong, M, tx, CEIL, at, r
     // le boîtier des voyants d'appel : du côté opposé aux boutons
     f.box(bin('lift-callbox', unitBox, P_.black), 0.99, 1.42, 0.03, 0.13, 0.3, 0.06);
     const callLamps = [];
-    for (const [y, off] of [[1.5, '#3a0805'], [1.34, '#06300f']]) {
+    for (const [y, off] of [[1.5, '#0f0302'], [1.34, '#030d04']]) {
       f.cyl(bin('pn-bezel', cylGeoS, M.handle), 'z', 0.99, y, 0.062, 0.036, 0.012);
       const m = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: off }));
       const [x, z] = f.P(0.99, 0.068);
@@ -620,7 +620,7 @@ export function buildPlant({ map, group, bin, lambert, phong, M, tx, CEIL, at, r
     f.box(bin('lift-arm', unitBox, M.frame), GX, GY - 0.05, 0.09, 0.05, 0.05, 0.18);
     f.box(bin('lift-armplate', unitBox, M.frame), GX, GY - 0.05, 0.005, 0.12, 0.14, 0.01);
     f.cyl(bin('lift-gbase', cylGeoS, P_.black), 'y', GX, GY, 0.17, 0.075, 0.06);
-    const domeMat = new THREE.MeshBasicMaterial({ color: '#4a2206' });
+    const domeMat = new THREE.MeshBasicMaterial({ color: '#120802' });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
     const [gx, gz] = f.P(GX, 0.17);
     dome.position.set(gx, GY + 0.03, gz);
@@ -667,14 +667,14 @@ export function buildPlant({ map, group, bin, lambert, phong, M, tx, CEIL, at, r
           face = Math.pow(Math.max(0, (Math.cos(L.a) * dx + Math.sin(L.a) * dz) / dl), 4) * L.k;
         }
         const hot = face * 11 + L.k * 0.8;
-        L.domeMat.color.setRGB(0.29 + hot, 0.13 + 0.4 * hot, 0.02 + 0.05 * hot);
+        L.domeMat.color.setRGB(0.006 + hot, 0.003 + 0.4 * hot, 0.05 * hot);
         const [red, green] = L.callLamps;
         if (L.open > 0.5) {
-          red.material.color.set('#3a0805');
+          red.material.color.set('#0f0302');
           green.material.color.setRGB(0.3, 2.4, 0.7);
         } else {
           red.material.color.setRGB(2.4 * L.blink, 0.2 * L.blink, 0.1 * L.blink);
-          green.material.color.set('#06300f');
+          green.material.color.set('#030d04');
         }
       }
       for (const fl of flick) {

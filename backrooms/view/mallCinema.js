@@ -255,9 +255,9 @@ export function drawMallCinema({ map, fi, floors, G, MATS, baked, model, group, 
   mat('cineAlu', baked(phong({ color: '#a4a8ab', specular: '#eef0f2', shininess: 90 }), { spec: 0.8, gloss: 150, mask: 0 }));
   mat('cineFilm', baked(phong({ color: '#1d1611', specular: '#5a4a3a', shininess: 60 }), { spec: 0.5, gloss: 90, mask: 0 }));
   mat('cineLens', baked(phong({ color: '#0c1220', specular: '#9fb4ff', shininess: 140 }), { spec: 1.2, gloss: 260, mask: 0 }));
-  const canMat = baked(phong({ color: '#8b8f92', specular: '#d8dadc', shininess: 70, emissive: '#3a3c3e', emissiveIntensity: 0.25 }), { spec: 0.6, gloss: 110, mask: 0 });
+  const canMat = baked(phong({ color: '#8b8f92', specular: '#d8dadc', shininess: 70 }), { spec: 0.6, gloss: 110, mask: 0 });
   const labelMats = new Map();
-  const labelMat = (tex) => labelMats.get(tex) || labelMats.set(tex, baked(lam({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.12 }))).get(tex);
+  const labelMat = (tex) => labelMats.get(tex) || labelMats.set(tex, baked(lam({ map: tex }))).get(tex);
 
   const put = (k, geo, x, y, z) => G.add(k, geo.translate(x, y, z));
   const H = B.ceil;
@@ -309,7 +309,7 @@ export function drawMallCinema({ map, fi, floors, G, MATS, baked, model, group, 
   const spin = [];
   const filmParts = [];
   // le voyant de la lampe, sur la porte
-  const lampGlass = new THREE.Mesh(new THREE.CircleGeometry(0.022, 14).rotateY(-PI / 2), new THREE.MeshBasicMaterial({ color: '#0d0a08' }));
+  const lampGlass = new THREE.Mesh(new THREE.CircleGeometry(0.022, 14).rotateY(-PI / 2), new THREE.MeshBasicMaterial({ color: '#040302' }));
   lampGlass.position.set(K.x0 - 0.006, 1.62, pz - 0.2);
   group.add(lampGlass);
 
@@ -426,7 +426,7 @@ export function drawMallCinema({ map, fi, floors, G, MATS, baked, model, group, 
     g.fillText('PROJECTION', 128, 46);
     g.font = 'bold 17px "Arial Narrow", Arial, sans-serif';
     g.fillText('S T A F F   O N L Y', 128, 74);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.26).rotateY(-PI / 2), baked(lam({ map: texOf(c), emissive: '#ffffff', emissiveMap: texOf(c), emissiveIntensity: 0.1 })));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.26).rotateY(-PI / 2), baked(lam({ map: texOf(c) })));
     m.position.set(B.x0 - 2.5 - 0.012, 2.52, B.z0 + 1.25);
     group.add(m);
   }
