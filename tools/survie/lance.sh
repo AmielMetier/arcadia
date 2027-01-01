@@ -1,0 +1,3 @@
+#!/bin/bash
+# tools/survie/lance.sh <nom> [photo <dossier>] [brouillon] : une créature, avec le Blender de BLENDER=…
+timeout 560 "${BLENDER:-blender}" -b --factory-startup -P "$(dirname "$0")/betes.py" -- "$@" 2>&1 | grep -v "WARN\|Warning\|Saved:\|INFO\|multiprocessing\|^$\|hash\|Blender quit"

@@ -1,0 +1,34 @@
+// survival/engine/flore.js — ce qui pousse et ce qui se ramasse, tiré de la graine : même forêt chez tous, rien à envoyer.
+// Le monde est coupé en carrés de CEL mètres ; chaque chose a un numéro (case × 64 + rang) qui sert à dire « coupé ».
+import { hash2, noise2, mulberry } from './rng.js'; import { M, BIOMES as B } from './archipel.js'; import { FLORE } from './donnees.js';
+export const CEL = 24, NC = Math.ceil(2 * M / CEL);
+// biome -> [essence, nombre moyen par case, taille mini, taille maxi, regroupement 0..1]
+const PEUPLE = {
+  [B.plage]: [['palmier', 1.3, .8, 1.25, .8], ['galet', 1.5, .8, 1.3, 0], ['branche', .9, .8, 1.3, 0], ['rocher', .22, .6, 1.2, .3], ['buisson', .35, .8, 1.1, .5]],
+  [B.jungle]: [['jungle', 3.6, .75, 1.35, .25], ['feuillu', 2.1, .8, 1.3, .3], ['palmier', 1, .9, 1.3, .6], ['banane', 3.4, .8, 1.3, .6], ['fougere', 8, .8, 1.6, .4], ['buisson', 2.6, .8, 1.4, .3], ['rocher', .35, .7, 1.4, .2], ['bloc', .1, .7, 1.2, 0], ['branche', .5, .8, 1.3, 0], ['galet', .3, .8, 1.2, 0]],
+  [B.prairie]: [['feuillu', .55, .9, 1.5, .8], ['buisson', 1.5, .8, 1.25, .5], ['rocher', .35, .7, 1.4, .3], ['bloc', .07, .8, 1.3, 0], ['fougere', .7, .7, 1.1, .6], ['branche', .3, .8, 1.2, 0], ['galet', .4, .8, 1.2, 0]],
+  [B.montagne]: [['sapin', .9, .6, 1.1, .5], ['rocher', 1, .8, 1.7, .2], ['bloc', .4, .8, 1.5, 0], ['galet', .8, .8, 1.2, 0]],
+  [B.volcan]: [['mort', .7, .8, 1.3, .4], ['rocher', .8, .8, 1.6, .2], ['bloc', .3, .8, 1.5, 0], ['galet', .6, .8, 1.2, 0]],
+  [B.neige]: [['sapin', 2.6, .7, 1.4, .6], ['rocher', .4, .8, 1.5, .2], ['bloc', .14, .8, 1.5, 0], ['branche', .3, .8, 1.2, 0], ['mort', .15, .8, 1.2, 0]],
+  [B.savane]: [['acacia', .5, .8, 1.35, .6], ['buisson', .7, .8, 1.1, .6], ['rocher', .5, .8, 1.6, .3], ['bloc', .2, .9, 1.6, 0], ['branche', .4, .8, 1.3, 0], ['galet', .4, .8, 1.2, 0], ['mort', .12, .8, 1.2, 0]],
+  [B.marais]: [['mangrove', 2.6, .8, 1.4, .3], ['roseau', 3.2, .8, 1.3, .7], ['fougere', 1.8, .8, 1.3, .4], ['buisson', .7, .8, 1.2, .3], ['mort', .25, .9, 1.3, 0], ['branche', .5, .8, 1.3, 0]],
+  [B.sequoia]: [['sequoia', .7, .75, 1.35, 0], ['sapin', .7, .6, 1.1, .5], ['fougere', 8, .8, 1.7, .2], ['buisson', .9, .8, 1.2, .4], ['rocher', .35, .8, 1.5, .2], ['branche', .6, .8, 1.4, 0]],
+};
+export class Flore {
+  constructor(carte, graine = 7) { this.c = carte; this.g = graine; this.cases = new Map(); }
+  /** contenu d'une case : [{ id, k, x, y, z, s taille, r orientation }] */
+  la(i, j) {
+    const cle = j * NC + i; let L = this.cases.get(cle); if (L) return L; L = []; if (i < 0 || j < 0 || i >= NC || j >= NC) return L;
+    const R = mulberry(Math.floor(hash2(i, j, this.g) * 4294967296)), c = this.c, x0 = i * CEL - M, z0 = j * CEL - M, pris = []; let n = 0;
+    const b0 = c.biome(x0 + CEL / 2, z0 + CEL / 2), P = new Set([b0, c.biome(x0 + 3, z0 + 3), c.biome(x0 + CEL - 3, z0 + CEL - 3)]);
+    for (const b of P) for (const [k, nb, a, e, gr] of PEUPLE[b] || []) {
+      const d = gr ? Math.max(0, 1 + gr * 2.4 * noise2(x0 / 46, z0 / 46, k.length * 31 + k.charCodeAt(0))) : 1, q = nb * d; let m = Math.floor(q) + (R() < q % 1 ? 1 : 0), f = FLORE[k];
+      while (m-- > 0 && n < 63) { const x = x0 + R() * CEL, z = z0 + R() * CEL, s = a + (e - a) * R(), r = R() * 6.283, id = cle * 64 + n++; if (c.biome(x, z) !== b) continue; const y = c.hauteur(x, z), eau = c.eau(x, z); if (y < eau + (k === 'mangrove' ? -.9 : k === 'roseau' ? -.6 : .35)) continue; const p = c.pente(x, z); if (p > (f.roc ? 1.3 : k === 'sapin' ? 1 : .72)) continue;
+        const ray = (f.r || .35) * s + (f.main ? .5 : 1.3); if (pris.some((o) => (o[0] - x) ** 2 + (o[1] - z) ** 2 < (o[2] + ray) ** 2 * (f.main ? .35 : 1))) continue; pris.push([x, z, ray]); L.push({ id, k, x, y: y - (f.roc ? .12 * s : .04), z, s, r }); }
+    }
+    if (this.cases.size > 9000) this.cases.clear(); this.cases.set(cle, L); return L;
+  }
+  ici(x, z) { return this.la(Math.floor((x + M) / CEL), Math.floor((z + M) / CEL)); }
+  autour(x, z, r, f) { const a = Math.floor((x - r + M) / CEL), b = Math.floor((x + r + M) / CEL), c = Math.floor((z - r + M) / CEL), d = Math.floor((z + r + M) / CEL); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) for (const o of this.la(i, j)) { const u = o.x - x, v = o.z - z; if (u * u + v * v < r * r) f(o, u * u + v * v); } }
+  trouve(id) { const c = Math.floor(id / 64); return this.la(c % NC, Math.floor(c / NC)).find((o) => o.id === id); }
+}

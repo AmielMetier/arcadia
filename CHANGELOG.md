@@ -1,5 +1,15 @@
 # Journal des versions — Arcadia
 
+## 5.208 — 1er janvier 2027
+- **Arcadia Survival** — nouveau grand jeu, seul ou jusqu'à 6 : tu t'échoues sans rien sur un archipel peuplé de dinosaures, et il faut y vivre.
+  - Sept îles à explorer, chacune avec son climat : jungle, savane, neige, volcan, marais, forêt d'arbres géants et récif
+  - Dix créatures, du petit Compsognathus au Tyrannosaure ; huit se montent, dont une qui vole et deux qui nagent
+  - Endors une bête, nourris-la, selle-la : elle te suit, porte tes affaires et se bat pour toi
+  - Ramasse, fabrique, construis ta maison en chaume puis en bois, et prends la mer sur un radeau à voile
+  - Faim, soif, froid, orage et nuit noire : un feu et des vêtements de peau changent tout
+  - Ton monde est gardé d'une partie à l'autre, et tes potes peuvent le rejoindre quand ils veulent
+- **Accueil** — les grands jeux tiennent maintenant sur une seule ligne.
+
 ## 5.207 — 1er janvier 2027
 - **Cyber Kart GP** — place aux tournois : des coupes de plusieurs circuits avec points, podium et médailles, et un mode Élimination où les derniers sortent un par un. La course libre reste là.
   - Un circuit de coupe se court en un seul tour, à peu près deux minutes

@@ -218,12 +218,21 @@ Jeu de réflexes et de rythme (`synapse/`), à jouer chacun de son côté : six 
 - **Réglages** : filtre des doubles appuis, Temps large (plus de temps, tempos plus lents), calage du son (casque sans fil), animations réduites ; une erreur remet la série à zéro sans retirer de points
 - `?debug` expose `__synapse` (`start('pulse' | 'aiguillage' | 'reseau' | 'double' | 'trace' | 'voix' | 'session')`, `state()`, `end()`) ; `?seed` ; `?fakemic` remplace le micro, `__synapse.say(dB)` règle sa force.
 
+## Arcadia Survival
+Survie, apprivoisement et construction sur un archipel peuplé de dinosaures, en 3D (`survival/`), de 1 à 6 joueurs. Plan et étapes : [docs/ARCADIA-SURVIVAL.md](docs/ARCADIA-SURVIVAL.md).
+
+- **L'archipel** : sept îles et neuf îlots sur 3 km de côté, onze milieux du récif à la neige
+- **Dix créatures**, dont huit qu'on selle et qu'on monte, à endormir puis à nourrir pour les gagner
+- **Survie** : faim, soif, froid, souffle, charge, nourriture qui se gâte ; 50 niveaux, 43 recettes, maisons de chaume et de bois, radeau à voile
+- **À plusieurs** : un seul monde tenu par l'hôte, arrivées à tout moment, relève d'hôte, sauvegarde automatique ; combats entre joueurs en option
+- Créatures sculptées et décors faits par les scripts de `tools/survie/` ; matières Poly Haven et corps MakeHuman (CC0), crédits dans `survival/LICENSE.txt`
+
 ## Pour les développeurs
 - Site statique (GitHub Pages), sans étape de build.
 - `?local` dans l'adresse : réseau simulé entre onglets du même navigateur, pratique pour tester à plusieurs.
 - `node tools/check-board.mjs` vérifie le plateau ; `node tools/test-rules.mjs` teste le moteur de DavidSimulator ;
   `node tools/bot-arena.mjs 100 expert,normal,normal,facile` fait s'affronter les niveaux de bots ;
-  `node tools/test-calcul.mjs` teste le moteur de Tête de Calcul ; `node tools/test-filrouge.mjs` celui de Fil Rouge ;
+  `node tools/test-survival.mjs` teste le moteur et le réseau d'Arcadia Survival ; `node tools/test-calcul.mjs` teste le moteur de Tête de Calcul ; `node tools/test-filrouge.mjs` celui de Fil Rouge ;
   `node tools/test-outbreak.mjs` fait jouer des parties d'Outbreak par les équipiers IA ;
   `node tools/test-convoy.mjs` teste le moteur de Convoy Storm (chute, échelle, chaudière, caisses, froid, loups, gares, cartes, aiguillages et levier, voie courbe, tunnels, paysages et leurs ressources, nuit, moments forts, rôles, reprise) et le fait jouer par un pilote automatique.
   `node tools/test-minigolf.mjs` construit les 72 trous de Mini-Golf Party et vérifie qu'un bot expert les termine ;

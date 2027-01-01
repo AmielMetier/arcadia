@@ -400,6 +400,20 @@
       ]
     },
     {
+      "id": "survival",
+      "title": "Arcadia Survival",
+      "maxPlayers": 6,
+      "engine": "Three.js / WebGL 2 (survie en monde ouvert, l'hôte fait autorité)",
+      "crashReasons": [
+        "WebGL 2 absent ou carte graphique perdue pendant la partie",
+        "Stockage local plein : le monde de l'hôte ne s'enregistre pas"
+      ],
+      "expulsionReasons": [
+        "EXP_HOST_STOPPED_GAME : l'hôte a ramené le salon à l'accueil",
+        "EXP_PEER_LEFT_MIDGAME : un survivant s'est déconnecté"
+      ]
+    },
+    {
       "id": "synapse",
       "title": "Synapse",
       "maxPlayers": 6,

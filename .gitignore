@@ -1,2 +1,4 @@
 .cache-pokeapi/
 node_modules/
+__pycache__/
+survival/models/brut/

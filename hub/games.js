@@ -355,6 +355,24 @@ window.HUB_GAMES = [
     cover: 'backrooms/img/affiche.jpg?v=4', // affiche 960 × 540 : scène Blender (tools/affiches/)
   },
   {
+    id: 'survival',
+    pc: true, // clavier et souris, aucune commande tactile : désactivé sur mobile, voir HUB_MOBILE en bas
+    title: 'Arcadia Survival',
+    pitch: 'Échoue sur une plage, apprivoise un dinosaure, explore sept îles.', // une phrase courte : vignette et vitrine (la fiche montre desc)
+    tag: 'Survie et dinosaures, jusqu\'à 6',
+    desc: 'Tu t\'échoues sans rien sur un archipel peuplé de dinosaures. Ramasse, fabrique, construis un abri, tiens face au froid et aux prédateurs. Endors un Tricératops ou un Utahraptor, apprivoise-le, selle-le et pars en radeau vers les autres îles : jungle, savane, neige, volcan, marais et récif. Le monde est gardé d\'une partie à l\'autre.',
+    url: 'survival/',
+    minPlayers: 1, maxPlayers: 6,
+    big: true, // « Gros jeux » : un jeu beaucoup plus complet, rangé à part à l'accueil et dans le salon
+    accent: '#e6a84c',
+    icon: '🦖',
+    settings: [
+      { key: 'mode', label: 'Entre joueurs', options: [['coop', 'Coopération'], ['pvp', 'Combats permis']], def: 'coop' },
+      { key: 'diff', label: 'Difficulté', options: [['paisible', 'Paisible'], ['normale', 'Normale'], ['sauvage', 'Sauvage']], def: 'normale' },
+    ],
+    cover: 'survival/img/affiche.jpg?v=1', // affiche 960 × 540 : image du jeu (tools/survie/film.mjs)
+  },
+  {
     id: 'casino',
     title: 'Arcadia Casino',
     pitch: 'Machines à sous, roulette, blackjack et baccara, avec de l\'argent pour de faux.',
@@ -417,6 +435,9 @@ window.HUB_GAMES = [
 /* Fiche de présentation de chaque jeu : catégorie, durée d'une partie, commandes et astuces.
    Affichée sur l'écran de chargement commun, dans le menu Arcadia en jeu et pour les filtres de l'accueil. */
 window.HUB_GAME_INFO = {
+  survival: { genre: 'action', time: 'Plusieurs heures',
+    keys: [['ZQSD + souris', 'Se déplacer, regarder'], ['Clic', 'Frapper, tirer, poser'], ['Clic droit', 'Manger, boire, viser'], ['E', 'Ramasser, ouvrir, monter · tenir pour donner un ordre'], ['Tab · K · M', 'Sac et fabrication · savoirs · carte'], ['1 à 8', 'Choisir un objet'], ['Espace · Maj · C', 'Sauter · courir · s\'accroupir'], ['V', 'Première personne']],
+    tips: ['Ramasse des galets et des branches sur la plage : la pioche vient avec.', 'Un feu réchauffe, éclaire et cuit la viande.', 'Pour apprivoiser : endors la bête au gourdin ou à la flèche somnifère, puis mets à manger dans son sac.', 'Les mares d\'eau douce sont marquées d\'une goutte sur la carte.', 'Pose un couchage : c\'est là que tu te réveilles si tu meurs.', 'Le radeau porte ta tribu et son bagage d\'île en île.'] },
   casino: { genre: 'party', time: '10–30 min',
     keys: [['ZQSD + souris', 'Se déplacer, regarder'], ['E', 'Jouer devant toi, ou parler à quelqu\'un'], ['Tab', 'Aller directement à un jeu'], ['L', 'Classement'], ['C', 'Tes statistiques'], ['Échap', 'Quitter la table']],
     tips: ['Tu reçois 5 € fictifs chaque jour : rien ne s\'achète, rien ne se gagne pour de vrai.', 'La grande roue est gratuite toutes les 3 heures.', 'Touche J : les trois défis du jour rapportent jusqu\'à quelques euros fictifs.', 'Tab ouvre la liste des jeux : pas besoin de traverser la salle.', 'Les gens de la salle ont tous quelque chose à raconter : E pour leur parler.'] },

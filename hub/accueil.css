@@ -64,7 +64,7 @@ video.trailer.in{opacity:1}
 .filters button:hover{color:var(--txt);background:var(--surf2)}
 .filters button.on{background:var(--surf3);color:var(--txt)}
 .games{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 20px}
-.bigshelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.bigshelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 20px}
 .game{display:flex;flex-direction:column;min-width:0;padding:0;border:0;border-radius:var(--r);background:none;color:var(--txt);font:inherit;text-align:left}
 .game .cv{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;border-radius:var(--r);background:var(--surf2);transition:box-shadow .15s}
 .game .cv img{position:relative;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .35s ease,transform .5s var(--ease)}
@@ -201,6 +201,7 @@ body.fiche-open{overflow:hidden}
   .room{grid-template-columns:240px minmax(0,1fr)}.room>div:last-child{grid-template-columns:minmax(0,1fr) 340px}
 }
 @media(max-width:1120px){
+  .bigshelf{grid-template-columns:repeat(2,minmax(0,1fr))}
   .games{grid-template-columns:repeat(3,minmax(0,1fr))}
   .home{grid-template-columns:minmax(0,1fr) 330px}
   .sp-cta{flex-direction:column}

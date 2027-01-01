@@ -1,0 +1,7 @@
+Arcadia Survival : origine des images et des modèles (les sons ont leur fichier : sons/LICENSE.txt)
+
+Créatures, outils, constructions, radeau, tenues, arbres, plantes, archipel : faits pour le jeu par les scripts de tools/survie/ et par le code du jeu.
+
+Poly Haven (polyhaven.com), CC0 1.0 : matières du sol, écorces, bois, chaume, cuir, toile, roche (liste dans tools/survie/textures.py) et une partie des bouquets de la planche de feuilles (tools/survie/feuillages.py).
+
+MakeHuman / MPFB (makehumancommunity.org), éléments CC0 1.0 : corps, peau, cheveux, sourcils et yeux des deux survivants. Les vêtements sont faits par tools/survie/humains.py.
