@@ -1,5 +1,17 @@
 # Journal des versions — Arcadia
 
+## 5.210 — 2 janvier 2027
+- **Arcadia Survival** — la vie sauvage arrive : onze nouvelles créatures, 21 en tout. Carnotaurus, Spinosaurus, Yutyrannus, Stegosaurus, Ankylosaurus, Therizinosaurus, Gallimimus, Sarcosuchus, Mammouth laineux, Ichthyosaurus et Arthropleura.
+  - Presque toutes s'apprivoisent et se montent ; le Spinosaurus et le Sarcosuchus passent de la terre à l'eau
+- **Arcadia Survival** — les bêtes vivent en groupe : les troupeaux se déplacent et fuient ensemble, les meutes t'encerclent, et un Mammouth blessé rameute les autres.
+  - Certaines te préviennent avant de charger : si elle gronde, recule
+  - Des anciens, plus gros et bien plus coriaces, gardent leur territoire
+- **Arcadia Survival** — les dinosaures font plus mal, environ un quart de dégâts en plus.
+- **Arcadia Survival** — sept grottes à explorer, réparties sur six îles : calcaire, glace, lave, racines… Prends une torche. Il y a des coffres, des fresques, et quelque chose de gros au fond.
+- **Arcadia Survival** — des nids dans la nature : tu peux voler les œufs, si les parents regardent ailleurs. Avec, on cuisine des pâtées qui apprivoisent plus vite.
+- **Arcadia Survival** — la pêche : fabrique une canne, lance, ferre quand le bouchon plonge, et lâche du fil quand ça tire trop.
+- **Arcadia Survival** — un carnet (touche J) garde les espèces que tu as vues, ce qu'elles aiment manger, tes plus belles prises et les grottes trouvées.
+
 ## 5.209 — 1er janvier 2027
 - **Arcadia Survival** — le jeu se joue maintenant à la première personne : tu vois tes mains, tes outils, tes bras qui nagent et les rênes de ta monture.
   - Sur une monture, V passe en vue de dos

@@ -1,0 +1,10 @@
+// survival/view/nids.js — les nids autour du joueur : boue, branchages et herbe, et les œufs qu'il y reste.
+import * as THREE from '../../shared/vendor/three/three.module.min.js'; import { formes, MAT } from './outils.js'; import { oeufDe } from '../engine/nids.js'; import { mulberry } from '../engine/rng.js';
+const MX = 16, MO = 64, LOIN = 170;
+export function creerNids(scene, w, reste) {
+  const fait = (k, n) => formes(k).map(([m, g]) => { const o = new THREE.InstancedMesh(g, MAT[m], n); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.count = 0; scene.add(o); return o; }), nid = fait('nid', MX), oe = { oeuf: fait('oeuf', MO), oeufg: fait('oeufg', MO) }, O = new THREE.Object3D(), tous = [...nid, ...oe.oeuf, ...oe.oeufg]; let px = 1e9, pz = 0;
+  return { /** refait : un œuf a changé */ maj(x, z, refait) {
+    if (!refait && Math.hypot(x - px, z - pz) < 12) return; px = x; pz = z; const L = w.nids.map((n) => [Math.hypot(n.x - x, n.z - z), n]).filter((q) => q[0] < LOIN).sort((a, b) => a[0] - b[0]).slice(0, MX), k = { oeuf: 0, oeufg: 0 };
+    L.forEach(([, n], i) => { const R = mulberry(n.id * 131), e = .7, a = (w.c.hauteur(n.x + e, n.z) - w.c.hauteur(n.x - e, n.z)) / 2 / e, b = (w.c.hauteur(n.x, n.z + e) - w.c.hauteur(n.x, n.z - e)) / 2 / e; O.position.set(n.x, n.y, n.z); O.up.set(0, 1, 0); O.quaternion.setFromUnitVectors(O.up, new THREE.Vector3(-a, 1, -b).normalize()); O.rotateY(R() * 6.28); O.scale.setScalar(n.r); O.updateMatrix(); for (const m of nid) m.setMatrixAt(i, O.matrix); const M = O.matrix.clone(), t = oeufDe(n.e), c = reste(n); for (let q = 0; q < c; q++) { if (k[t] >= MO) break; const A = q * 2.4 + R(), d = n.r * (c > 1 ? .3 : .05); O.position.set(Math.cos(A) * d / n.r, .15 + .02 / n.r, Math.sin(A) * d / n.r).applyMatrix4(M); O.rotation.set((R() - .5) * 1.3, R() * 6, (R() - .5) * 1.3); O.scale.setScalar(1 + R() * .18); O.updateMatrix(); for (const m of oe[t]) m.setMatrixAt(k[t], O.matrix); k[t]++; } });
+    for (const m of nid) m.count = L.length; for (const t in oe) for (const m of oe[t]) m.count = k[t]; for (const m of tous) m.instanceMatrix.needsUpdate = true; } };
+}

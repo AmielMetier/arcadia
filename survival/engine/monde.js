@@ -1,9 +1,9 @@
 // survival/engine/monde.js — ce sur quoi on marche et ce qui arrête : relief, troncs, roches, maisons. Puis le déplacement,
 // le même chez tous : à pied, à la nage, sur une monture, à la barre du radeau.
-import { Flore } from './flore.js'; import { FLORE, POSES, COTE, HMUR, ESPECES } from './donnees.js'; import { clamp } from './rng.js'; import { M } from './archipel.js';
+import { Flore } from './flore.js'; import { FLORE, POSES, COTE, HMUR, ESPECES } from './donnees.js'; import { clamp } from './rng.js'; import { M } from './archipel.js'; import { ZG, GROTTES, grotteEn, bloque } from './grottes.js'; import { nidsDe } from './nids.js';
 const G = 22, CP = 8;
 export class Monde {
-  constructor(carte) { this.c = carte; this.flore = new Flore(carte); this.coupes = new Map(); this.poses = new Map(); this.grille = new Map(); this.bateaux = new Map(); }
+  constructor(carte) { this.c = carte; this.flore = new Flore(carte); this.coupes = new Map(); this.poses = new Map(); this.grille = new Map(); this.bateaux = new Map(); for (const G of GROTTES) G.y = carte.hauteur(G.x, G.z); this.nids = nidsDe(carte); }
   cle(x, z) { return Math.floor(x / CP) * 4096 + Math.floor(z / CP); }
   ajoutePose(p) { this.retirePose(p.id); this.poses.set(p.id, p); const k = this.cle(p.x, p.z); let L = this.grille.get(k); if (!L) this.grille.set(k, L = []); L.push(p); p._k = k; }
   retirePose(id) { const p = this.poses.get(id); if (!p) return; this.poses.delete(id); const L = this.grille.get(p._k); if (L) { const i = L.indexOf(p); if (i >= 0) L.splice(i, 1); } }
@@ -19,6 +19,7 @@ export class Monde {
   /** repousse un cercle (rayon r, pieds y, hauteur ht) hors des troncs, roches et murs ; rend vrai s'il a touché */
   pousse(p, r, ht = 1.8, gros = false) {
     let t = false;
+    if (p.x > ZG) { const g = grotteEn(p.x), m = -.55 - r, d = g.d(p.x, p.z); if (d > m) { let a = g.d(p.x + .3, p.z) - g.d(p.x - .3, p.z), b = g.d(p.x, p.z + .3) - g.d(p.x, p.z - .3); const l = Math.hypot(a, b); if (l > 1e-4) { const q = Math.min(d - m, .8) / l; p.x -= a * q; p.z -= b * q; t = true; } } } else if (bloque(p, r)) t = true;
     this.flore.autour(p.x, p.z, 4.5, (o, d2) => { const f = FLORE[o.k]; if (!f.r || this.coupes.has(o.id) || (gros && !f.roc && f.r * o.s < .6)) return; if (f.roc && p.y > o.y + f.r * o.s * .78 - .5) return; const R = f.r * o.s * (f.roc ? .86 : 1) + r; if (d2 < R * R && d2 > 1e-9) { const d = Math.sqrt(d2); p.x = o.x + (p.x - o.x) / d * R; p.z = o.z + (p.z - o.z) / d * R; t = true; } });
     this.posesPres(p.x, p.z, (q) => { const P = POSES[q.t]; if (P.k === 'mur' || P.k === 'porte') { if (p.y > q.y + HMUR - .3 || p.y + ht < q.y + .2) return; const [a, b] = this.local(q, p.x, p.z), e = .1 + r; if (Math.abs(b) > e || Math.abs(a) > COTE / 2 + r) return; if (P.k === 'porte') { const l = .52 - Math.min(r, .3) * .4; if (q.o && Math.abs(a) < l) return; } let na = a, nb = b; if (Math.abs(a) > COTE / 2) na = Math.sign(a) * (COTE / 2 + r); else nb = (b < 0 ? -1 : 1) * e; const c = Math.cos(q.r), s = Math.sin(q.r); p.x = q.x + na * c + nb * s; p.z = q.z - na * s + nb * c; t = true; }
       else if (P.k === 'meuble' && q.t !== 'couche') { if (p.y > q.y + 1 || p.y + ht < q.y) return; const a = p.x - q.x, b = p.z - q.z, d = Math.hypot(a, b), R = P.r * .8 + r; if (d < R && d > 1e-6) { p.x = q.x + a / d * R; p.z = q.z + b / d * R; t = true; } }
@@ -26,7 +27,7 @@ export class Monde {
     return t;
   }
   /** sous un toit ? (pluie, froid) */
-  abri(x, z, y) { let t = false; this.posesPres(x, z, (p) => { if (!t && POSES[p.t].k === 'toit' && p.y > y + 1) { const [a, b] = this.local(p, x, z); t = Math.abs(a) < COTE / 2 && Math.abs(b) < COTE / 2; } }); return t; }
+  abri(x, z, y) { if (x > ZG) return true; let t = false; this.posesPres(x, z, (p) => { if (!t && POSES[p.t].k === 'toit' && p.y > y + 1) { const [a, b] = this.local(p, x, z); t = Math.abs(a) < COTE / 2 && Math.abs(b) < COTE / 2; } }); return t; }
   /** premier obstacle sur un rayon (flèche, vue) : distance, ou l */
   rayon(ox, oy, oz, dx, dy, dz, l) { for (let d = .5; d < l; d += .5) { const x = ox + dx * d, y = oy + dy * d, z = oz + dz * d; if (y < this.c.hauteur(x, z)) return d; } return l; }
 }
@@ -44,7 +45,7 @@ export function marche(p, e, dt, w, vit = 1) {
   }
   // recul d'un coup reçu (kx, kz) : il s'éteint tout seul, plus vite dans l'eau
   const kx = p.kx || 0, kz = p.kz || 0; if (kx || kz) { const a = Math.exp(-(nage ? 5 : p.sol ? 4.2 : 1.6) * dt); p.kx = Math.abs(kx) < .15 ? 0 : kx * a; p.kz = Math.abs(kz) < .15 ? 0 : kz * a; }
-  const h0 = w.sol(p.x, p.z, p.y); let nx = clamp(p.x + (p.vx + kx) * dt, -LIM, LIM), nz = clamp(p.z + (p.vz + kz) * dt, -LIM, LIM); const q = { x: nx, y: p.y, z: nz }; w.pousse(q, .34); nx = q.x; nz = q.z; let h = w.sol(nx, nz, p.y); const d = Math.hypot(nx - p.x, nz - p.z);
+  const h0 = w.sol(p.x, p.z, p.y); let nx = p.x > ZG ? p.x + (p.vx + kx) * dt : clamp(p.x + (p.vx + kx) * dt, -LIM, LIM), nz = clamp(p.z + (p.vz + kz) * dt, -LIM, LIM); const q = { x: nx, y: p.y, z: nz }; w.pousse(q, .34); nx = q.x; nz = q.z; let h = w.sol(nx, nz, p.y); const d = Math.hypot(nx - p.x, nz - p.z);
   if (p.sol && d > 1e-5 && h - h0 > d * 1.5 && h - h0 > .05 && h - h0 < 3) { const gx = w.sol(nx, p.z, p.y) - h0, gz = w.sol(p.x, nz, p.y) - h0; if (gx < Math.abs(nx - p.x) * 1.5 + .02) { nz = p.z; } else if (gz < Math.abs(nz - p.z) * 1.5 + .02) nx = p.x; else { nx = p.x; nz = p.z; } h = w.sol(nx, nz, p.y); }
   p.x = nx; p.z = nz;
   if (p.nage) { if (p.y < h + .1) { p.y = h + .1; if (p.vy < 0) p.vy = 0; } }
@@ -61,7 +62,7 @@ export function chevauche(c, e, dt, w, vit = 1) {
   }
   const q = { x: clamp(c.x + k * c.v * dt, -LIM, LIM), y: c.y, z: clamp(c.z + s * c.v * dt, -LIM, LIM) };
   if (E.mer) { if (C.fond(q.x, q.z) < E.h * 1.05) { c.v *= .3; return; } c.x = q.x; c.z = q.z; const eau = C.eau(c.x, c.z), m = Math.sin(e.incl) * c.v + (e.saut ? 3 : 0) - (e.acc ? 3 : 0); c.vy += (m - c.vy) * (1 - Math.exp(-3 * dt)); c.y = clamp(c.y + c.vy * dt, C.hauteur(c.x, c.z) + .3, eau - E.h * .62); return; }
-  w.pousse(q, E.r * .8, E.h, E.r > 1); const h = w.sol(q.x, q.z, c.y + .6), m = Math.hypot(q.x - c.x, q.z - c.z); if (h - c.y > m * 1.7 + .05 && h - c.y > .5 || C.fond(q.x, q.z) > E.h * 2.2) { c.v *= .5; } else { c.x = q.x; c.z = q.z; }
+  w.pousse(q, E.r * .8, E.h, E.r > 1); const h = w.sol(q.x, q.z, c.y + .6), m = Math.hypot(q.x - c.x, q.z - c.z); if (h - c.y > m * 1.7 + .05 && h - c.y > .5 || C.fond(q.x, q.z) > E.h * (E.amphi ? 99 : 2.2)) { c.v *= .5; } else { c.x = q.x; c.z = q.z; }
   c.vy -= G * dt; y = c.y + c.vy * dt; const g = Math.max(w.sol(c.x, c.z, c.y + .6), C.eau(c.x, c.z) - E.h * .68); if (y <= g || c.y - g < .5 && c.vy < 0) { c.y += (g - c.y) * Math.min(1, dt * 14); if (Math.abs(g - c.y) > 2) c.y = g; c.vy = e.saut && !E.mer && E.r < 1 && c.v > 1 ? 7.5 : 0; } else c.y = y;
 }
 /** à la barre du radeau */

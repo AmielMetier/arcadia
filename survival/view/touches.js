@@ -2,7 +2,7 @@
 export const ACTIONS = [
   ['Se déplacer', [['KeyW', 'Avancer'], ['KeyS', 'Reculer'], ['KeyA', 'Aller à gauche'], ['KeyD', 'Aller à droite'], ['ShiftLeft', 'Courir'], ['Space', 'Sauter, remonter dans l’eau'], ['KeyC', 'S’accroupir, plonger']]],
   ['Agir', [['KeyE', 'Ramasser, ouvrir, monter'], ['KeyF', 'Boire à la gourde, sac d’une bête'], ['KeyR', 'Tourner une construction'], ['KeyT', 'Appeler la bête la plus proche'], ['KeyV', 'Vue de dos sur une monture'], ['AltLeft', 'Tirer une flèche somnifère']]],
-  ['Écrans', [['Tab', 'Sac et fabrication'], ['KeyK', 'Savoirs'], ['KeyM', 'Carte'], ['KeyB', 'Créatures'], ['KeyL', 'Tribu'], ['Enter', 'Écrire aux autres']]],
+  ['Écrans', [['Tab', 'Sac et fabrication'], ['KeyK', 'Savoirs'], ['KeyM', 'Carte'], ['KeyB', 'Créatures'], ['KeyJ', 'Carnet'], ['KeyL', 'Tribu'], ['Enter', 'Écrire aux autres']]],
 ];
 const TOUS = ACTIONS.flatMap(([, l]) => l.map(([k]) => k)), FR = { KeyW: 'Z', KeyZ: 'W', KeyA: 'Q', KeyQ: 'A', Semicolon: 'M', KeyM: ',' }, MOTS = { ShiftLeft: 'Maj', ShiftRight: 'Maj droite', Space: 'Espace', Tab: 'Tab', AltLeft: 'Alt', AltRight: 'Alt Gr', ControlLeft: 'Ctrl', ControlRight: 'Ctrl droite', Enter: 'Entrée', Backspace: 'Retour', CapsLock: 'Verr. maj', ArrowUp: 'Haut', ArrowDown: 'Bas', ArrowLeft: 'Gauche', ArrowRight: 'Droite', Backquote: '²', Escape: 'Échap' };
 let plan = null; const fr = /^fr/i.test(navigator.language || 'fr');
@@ -11,7 +11,7 @@ export const planClavier = async () => { try { plan = await navigator.keyboard.g
 const lu = (c) => { const k = plan?.get(c); return k && (!/^Key[^M]$/.test(c) || /^[a-zà-ÿ]$/i.test(k)) ? k : ''; };
 /** ce qui est écrit sur la touche, selon le clavier du joueur */
 export const nomCode = (c) => MOTS[c] || (lu(c) || (fr && FR[c]) || c.replace(/^(Key|Digit|Numpad)/, '')).toUpperCase();
-let T0 = null; const CLE = { E: 'KeyE', F: 'KeyF', K: 'KeyK', M: 'KeyM', B: 'KeyB', C: 'KeyC', R: 'KeyR', T: 'KeyT', V: 'KeyV', L: 'KeyL', Tab: 'Tab' };
+let T0 = null; const CLE = { E: 'KeyE', F: 'KeyF', K: 'KeyK', M: 'KeyM', B: 'KeyB', C: 'KeyC', R: 'KeyR', T: 'KeyT', V: 'KeyV', L: 'KeyL', J: 'KeyJ', Tab: 'Tab' };
 /** remplace {E}, {Tab}… par la touche du joueur */
 export const tx = (s) => s.replace(/\{(\w+)\}/g, (m, k) => CLE[k] && T0 ? T0.nom(CLE[k]) : k);
 /** C : { action: code choisi } */

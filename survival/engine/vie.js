@@ -1,0 +1,65 @@
+// survival/engine/vie.js — la vie sauvage : troupeaux et meutes, nids et leurs parents, anciens et leurs territoires, grottes, pêche, bestiaire.
+// Ces méthodes s'ajoutent à celles de Sim (sim.js), comme les tribus.
+import { ESPECES, OBJETS, PRISES, DANGER, CARNET } from './donnees.js'; import { clamp } from './rng.js'; import { oeufDe } from './nids.js'; import { GROTTES, ZG, numG, grotte, grotteEn, bouche, devant } from './grottes.js';
+const TAU = Math.PI * 2, D2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2, rond = (v, k = 100) => Math.round(v * k) / k;
+export const ESPN = Object.keys(CARNET).length, PONTE = 1100, COFFRE = 2400, REPOP = 900; // secondes : un œuf revient, un coffre se remplit, une grotte se repeuple
+/** ce qu'il y a dans un coffre de grotte : or = celui de la dernière salle */
+function tresor(G, or, R) {
+  const k = G.niv, L = [['cuite', 4 + R() * 6], [R() < .5 ? 'flechesom' : 'fleche', (or ? 14 : 6) + R() * 8], ['kerat', (or ? 18 : 5) * k * (.7 + R() * .6)]], un = (t) => t[Math.floor(R() * t.length)];
+  if (or) { L.push([un([['s_raptor', 's_anky', 's_galli'], ['s_stego', 's_croco', 's_trike', 's_plesio'], ['s_carno', 's_mammouth', 's_ptera', 's_mega']][k - 1]), 1], [un(['t_peau', 'j_peau', 'h_peau', 'p_peau']), 1], ['pateeg', k], ['ambre', 1]); } else L.push([un(['patee', 'somnif', 'peau', 'silex']), 3 + R() * 5], [un(['h_peau', 'p_peau', 'torche', 'lance', 'hache', 'arc']), 1]);
+  return L.map(([i, n]) => [i, Math.max(1, Math.round(OBJETS[i].p === 1 ? 1 : n))]);
+}
+export const VIE = {
+  // ---- groupes : un chef (le premier né, puis le plus fort), les autres ne s'en éloignent pas
+  chef(b) { if (!b.grp) return null; const c = this.b.get(b.grp); if (c && !c.mort && !c.ko && !c.maitre) return c; let m = null; for (const o of this.b.values()) if (o.grp === b.grp && !o.mort && !o.ko && !o.maitre && (!m || o.niv > m.niv)) m = o; if (!m) { b.grp = 0; return null; } const g = b.grp; for (const o of this.b.values()) if (o.grp === g) o.grp = m.id; return m; },
+  /** ceux qui réagissent ensemble */
+  siens(b) { const L = [], E = ESPECES[b.e]; if (!b.grp && !E.meute) return L; for (const o of this.b.values()) if (o !== b && o.e === b.e && !o.maitre && !o.mort && !o.ko && (b.grp && o.grp === b.grp ? D2(o, b) < 3600 : E.meute && D2(o, b) < 900)) L.push(o); return L; },
+  /** tout le groupe prend le même état : fuite ou charge. En chasse, chacun son côté */
+  ensemble(b) { let n = 0; for (const o of this.siens(b)) { if (o.etat === 'chasse' && b.etat === 'fuit') continue; o.etat = b.etat; o.cible = b.cible; o.fx = b.fx; o.fz = b.fz; o.fin = b.fin; n++; o.flanc = n % 2 ? 1 : -1; } if (n) b.flanc = 0; },
+  /** vieux mâle, vieille femelle : plus grands, bien plus forts, ils tiennent un territoire */
+  ancien(b) { b.anc = 1; b.niv = Math.max(8, Math.round(b.niv * 1.3) + 4); this.force(b); b.vie = b.viem; b.hx = b.x; b.hz = b.z; b.ray = 34; b.fv++; return b; },
+  /** intrus sur un territoire ou près d'un nid : on prévient, puis on charge. Rend vrai si l'affaire est prise en main */
+  garde_(b, E, pj, pm, acc) {
+    if (!b.ray) return false; if (!pj || pj.monte && ESPECES[this.b.get(pj.monte)?.e]?.vole) return b.etat === 'menace' ? (b.etat = 'errer', false) : false; const d = Math.hypot(pj.x - b.hx, pj.z - b.hz), r = b.ray * (acc ? .55 : 1);
+    if (d > r * 1.25 || Math.abs(pj.y - b.y) > 12 || !this.voit(b, pj)) { if (b.etat === 'menace') b.etat = 'errer'; b.avert = 0; return false; }
+    if (d < r * .55 || pm < 4 + E.r * 1.5 || (b.avert && this.t - b.avert > 3.6)) { if (d < r) { b.etat = 'chasse'; b.cible = 'j' + pj.id; b.fin = this.t + 16; b.avert = 0; for (const o of this.b.values()) if (o !== b && o.nid && o.nid === b.nid && !o.mort) { o.etat = 'chasse'; o.cible = b.cible; o.fin = b.fin; } return true; } }
+    if (!b.avert) { b.avert = this.t; this.dit('cri', { id: b.id }); } b.etat = 'menace'; b.tx = pj.x; b.tz = pj.z; return true;
+  },
+  /** dans une grotte, les murs cachent */
+  voit(b, c) { if (b.x < ZG) return true; const g = grotteEn(b.x), n = Math.ceil(Math.sqrt(D2(b, c)) / 1.2); for (let i = 1; i < n; i++) if (g.d(b.x + (c.x - b.x) * i / n, b.z + (c.z - b.z) * i / n) > -.25) return false; return true; },
+  // ---- nids
+  oeufs(n) { const s = this.nids.get(n.id); return s ? s.n : n.n; },
+  parents() {
+    for (const n of this.w.nids) { const s = this.nids.get(n.id); if (s && s.n < n.n && this.t > s.t) { s.n++; s.t = this.t + PONTE; this.dit('nid', { id: n.id, n: s.n }); if (s.n >= n.n && !s.mort) this.nids.delete(n.id); } let m = 1e9; for (const j of this.j.values()) if (!j.mort) m = Math.min(m, D2(n, j)); if (m > 25600 || m < 2200 || !this.oeufs(n) || (s?.mort && this.t < s.mort)) continue;
+      let p = false; for (const b of this.b.values()) if (b.nid === n.id && !b.mort) { p = true; break; } if (p) continue; const E = ESPECES[n.e], k = E.r < 1 || this.R() < .4 ? 2 : 1, niv = 2 + Math.round(this.R() * 9 * (DANGER[this.c.biome(n.x, n.z)] || 1) * this.o.diff); for (let q = 0; q < k; q++) { const a = this.R() * TAU, b = this.nait(n.e, n.x + Math.cos(a) * (E.r + 2.4), n.z + Math.sin(a) * (E.r + 2.4), niv); b.nid = n.id; b.hx = n.x; b.hz = n.z; b.ray = 9 + E.r * 4.5; b.sexe = q; } }
+  },
+  c_oeuf(j, c) { const n = this.w.nids.find((q) => q.id === c.id); if (!n || j.monte || Math.hypot(n.x - j.x, n.z - j.z) > 3.6 + n.r) return; const k = this.oeufs(n); if (!k || this.t < (j.cr || 0)) return; j.cr = this.t + .5; if (!this.gagne(j, oeufDe(n.e), 1)) return; const s = this.nids.get(n.id) || { n: k, t: 0 }; s.n = k - 1; s.t = this.t + PONTE; this.nids.set(n.id, s); this.dit('nid', { id: n.id, n: s.n }); this.dit('cueille', { j: j.id, x: rond(n.x), y: rond(n.y), z: rond(n.z) }); this.xpj(j, 6 + ESPECES[n.e].xp * .15); this.fait(j, 'oeuf'); for (const b of this.b.values()) if (b.nid === n.id && !b.mort && !b.ko && !b.maitre && D2(b, j) < 3600) { b.etat = 'chasse'; b.cible = 'j' + j.id; b.fin = this.t + 26; b.fu = 1; this.dit('cri', { id: b.id }); } },
+  // ---- bestiaire : [vu, abattu, apprivoisé] par espèce
+  carnet(j, e, k) { const q = j.bet[e] || (j.bet[e] = [0, 0, 0]), neuf = !q[0]; if (k === 0 && !neuf) return; q[0] = 1; if (k) q[k]++; j.rev++; if (neuf) { this.xpj(j, 6 + Math.sqrt(ESPECES[e].xp) * 2); this.dit('espece', { e, n: Object.keys(j.bet).length }, j.id); this.fait(j, 'especes', Object.keys(j.bet).length); } },
+  observe(j) { if (j.mort) return; for (const b of this.b.values()) if (!j.bet[b.e]?.[0]) { const E = ESPECES[b.e], d = D2(b, j); if (d < (24 + E.r * 16) ** 2 && (!E.mer || (j.f & 8) || d < 400) && Math.cos(Math.atan2(-(b.z - j.z), b.x - j.x) - (j.capv ?? j.cap)) > .5 && this.voit(b, j)) this.carnet(j, b.e, 0); } },
+  // ---- grottes
+  deplace(j, x, z, cap) { const ox = j.x, oz = j.z; j.x = x; j.z = z; j.y = this.c.hauteur(x, z); j.cap = cap; this.dit('recale', { x: rond(x), y: rond(j.y), z: rond(z), cap: rond(cap), d: 1 }, j.id); let n = 0; for (const b of this.b.values()) if (b.maitre && b.suit === j.nom && b.ordre === 'suit' && !b.ko && !b.mort && !b.cav && ESPECES[b.e].r <= .85 && !ESPECES[b.e].mer && (b.x - ox) ** 2 + (b.z - oz) ** 2 < 400) { b.x = x + Math.cos(cap + 2.4) * (1 + n * .5); b.z = z - Math.sin(cap + 2.4) * (1 + n * .5); b.y = j.y; b.vol = false; b.etat = 'attend'; n++; } },
+  c_grotte(j) {
+    if (j.monte || j.rad) { this.dit('dit', { t: 'Trop étroit pour une monture : descends d’abord.' }, j.id); return; } if (this.t < (j.tg || 0)) return;
+    if (j.x > ZG) { const g = grotteEn(j.x); if (Math.hypot(g.porte.x - j.x, g.porte.z - j.z) > 4.5) return; j.tg = this.t + 1; const p = devant(g.G, 2.6); this.deplace(j, p.x, p.z, g.G.cap); this.dit('grotte', { s: 1, n: g.G.nom }, j.id); return; }
+    const q = bouche(j.x, j.z); if (!q || Math.abs(q[2]) > 3 || q[1] > 4.5 || Math.abs(j.y - q[0].y) > 4) return; const i = GROTTES.indexOf(q[0]), g = grotte(i), G = q[0]; j.tg = this.t + 1; this.habite(i); this.deplace(j, g.debut.x, g.debut.z, g.debut.cap); const neuf = !j.gro.includes(i); if (neuf) { j.gro.push(i); this.xpj(j, 30 + G.niv * 20); j.rev++; } this.fait(j, 'grotte'); this.dit('grotte', { n: G.nom, i, neuf: neuf ? 1 : 0 }, j.id);
+  },
+  /** remet ses habitants dans une grotte vide depuis longtemps */
+  habite(i) { const s = this.gro.get(i); for (const j of this.j.values()) if (!j.mort && numG(j.x) === i) return; if (s && this.t < s) return; for (const b of this.b.values()) if (!b.maitre && numG(b.x) === i) this.b.delete(b.id); this.gro.set(i, this.t + REPOP); if (this.o.sansBetes) return; const g = grotte(i), ch = {}; for (const q of g.betes) { const b = this.nait(q.e, q.x, q.z, Math.max(1, Math.round((g.G.niv * 5 + this.R() * 5) * this.o.diff)), q.y); b.y = q.y; b.hx = q.x; b.hz = q.z; b.gt = 1; if (q.anc) { this.ancien(b); b.ray = q.ray; } else { b.grp = ch[q.gr] ??= b.id; } } },
+  c_coffre(j, c) { const g = grotteEn(j.x), q = g?.coffres.find((o) => o.id === c.id); if (!q || Math.hypot(q.x - j.x, q.z - j.z) > 4) return; const k = q.id + '|' + j.nom, t = this.cof.get(k); if (t > this.t) { this.dit('dit', { t: 'Tu l’as déjà vidé. Il faudra repasser plus tard.' }, j.id); return; } const deja = t !== undefined; this.cof.set(k, this.t + COFFRE); this.dit('coffre', { id: q.id, x: rond(q.x), y: rond(q.y), z: rond(q.z) }); for (const [i, n] of tresor(g.G, q.or, this.R)) if (i !== 'ambre' || !deja) this.gagne(j, i, n); this.xpj(j, (q.or ? 60 : 20) * g.G.niv * (deja ? .4 : 1)); this.fait(j, 'coffre'); },
+  c_fresque(j) { const g = grotteEn(j.x), p = g?.fresque; if (!p || Math.hypot(p.x - j.x, p.z - j.z) > 6) return; if (!j.fre.includes(g.i)) { j.fre.push(g.i); this.xpj(j, 40 + 30 * g.G.niv); j.rev++; } this.dit('fresque', { t: g.G.fr, n: g.G.nom }, j.id); },
+  // ---- pêche : e 0 attend, 1 ça mord, 2 il tire
+  c_peche(j, c) {
+    const P = j.pe, O = this.dessus(j); if (c.a === 'lance') { if (P || !O?.peche || j.monte || (j.f & 2) || !Number.isFinite(c.x) || !Number.isFinite(c.z) || Math.hypot(c.x - j.x, c.z - j.z) > 19 || this.t < (j.cd || 0)) return; if (this.c.fond(c.x, c.z) < .45) { this.dit('dit', { t: 'Pas assez d’eau ici.' }, j.id); return; } j.cd = this.t + .8; j.pe = { x: c.x, z: c.z, jx: j.x, jz: j.z, e: 0, t: this.t + 2.5 + this.R() * (this.meteo.k === 'pluie' ? 5 : 9) }; this.dit('peche', { j: j.id, x: rond(c.x), y: rond(this.c.eau(c.x, c.z)), z: rond(c.z) }); return; }
+    if (!P) return; if (c.a === 'ferre') { if (P.e === 1) { P.e = 2; P.t = this.t; this.dit('ferre', { f: PRISES[P.p].f }, j.id); } else if (P.e === 0) this.range(j); return; } if (c.a === 'perdu' && P.e === 2) { this.dit('dit', { t: 'La ligne a lâché, il était trop fort.' }, j.id); this.use(j); this.range(j); return; }
+    if (c.a === 'pris' && P.e === 2 && this.t - P.t > .3 * PRISES[P.p].f) { const F = PRISES[P.p], k = rond(F.kg[0] + (F.kg[1] - F.kg[0]) * Math.pow(this.R(), 2.2), 10) || .1; this.range(j); this.use(j); if (F.lot) { const [i, n] = F.lot[Math.floor(this.R() * F.lot.length)]; this.gagne(j, i, n); if (this.R() < .08) this.gagne(j, 'ambre', 1); } else this.gagne(j, 'poissonc', clamp(Math.round(1 + Math.pow(k, .62)), 1, 26)); const r = j.pri[P.p] || (j.pri[P.p] = [0, 0]), rec = !F.lot && k > r[1] && r[0] > 0; r[0]++; r[1] = Math.max(r[1], k); this.xpj(j, 3 + F.f * F.f * 2.6); this.fait(j, 'peche'); j.rev++; this.dit('pris', { j: j.id, p: P.p, kg: F.lot ? 0 : k, r: rec ? 1 : 0, n: r[0] }); }
+  },
+  range(j) { if (!j.pe) return; j.pe = null; this.dit('finpeche', { j: j.id }); },
+  pecheurs() { for (const j of this.j.values()) { const P = j.pe; if (!P) continue; if (j.mort || j.monte || (j.f & 2) || !this.dessus(j)?.peche || (!j.rad && Math.hypot(j.x - P.jx, j.z - P.jz) > 5) || Math.hypot(j.x - P.x, j.z - P.z) > 24 || (P.e === 2 && this.t - P.t > 25)) { this.range(j); continue; } if (this.t < P.t || P.e === 2) continue; if (P.e === 1) { P.e = 0; P.t = this.t + 2 + this.R() * 7; this.dit('rate', { j: j.id }); continue; } P.p = this.prise(P.x, P.z); if (!P.p) { P.t = this.t + 6; continue; } P.e = 1; P.t = this.t + 1.5; this.dit('mord', { j: j.id, x: rond(P.x), y: rond(this.c.eau(P.x, P.z)), z: rond(P.z), f: PRISES[P.p].f }); } },
+  prise(x, z) { const d = this.c.douce(x, z) ? 'douce' : 'mer', f = this.c.fond(x, z); let s = 0; const L = Object.entries(PRISES).filter(([, q]) => (q.eau === d || q.eau === 'tout') && f >= q.fond); for (const [, q] of L) s += q.p; let r = this.R() * s; for (const [k, q] of L) if ((r -= q.p) <= 0) return k; return ''; },
+  // ---- un peu de vie au fil des heures : le chef mène les siens boire
+  but(b, E) {
+    if (!E.mer && !E.vole && !b.ray && this.R() < .22) for (const L of this.c.lacs) { const d = Math.hypot(L.x - b.x, L.z - b.z); if (d < 170 && d > L.r * .6) { b.tx = L.x; b.tz = L.z; b.ft = this.t + 60; b.soif = 1; return; } } b.soif = 0;
+    const a = b.cap + (this.R() - .5) * 2.6, d = b.ray ? 3 + this.R() * b.ray * .5 : 12 + this.R() * 30, h = b.ray || b.gt; b.tx = (h ? b.hx : b.x) + Math.cos(a) * (b.gt && !b.ray ? 1 + this.R() * 4 : d); b.tz = (h ? b.hz : b.z) - Math.sin(a) * (b.gt && !b.ray ? 1 + this.R() * 4 : d);
+  },
+};

@@ -1,6 +1,6 @@
 // survival/engine/flore.js — ce qui pousse et ce qui se ramasse, tiré de la graine : même forêt chez tous, rien à envoyer.
 // Le monde est coupé en carrés de CEL mètres ; chaque chose a un numéro (case × 64 + rang) qui sert à dire « coupé ».
-import { hash2, noise2, mulberry } from './rng.js'; import { M, BIOMES as B } from './archipel.js'; import { FLORE } from './donnees.js';
+import { hash2, noise2, mulberry } from './rng.js'; import { M, BIOMES as B } from './archipel.js'; import { FLORE } from './donnees.js'; import { ZG, IDG, bouche, grotte, grotteEn } from './grottes.js';
 export const CEL = 24, NC = Math.ceil(2 * M / CEL);
 // biome -> [essence, nombre moyen par case, taille mini, taille maxi, regroupement 0..1]
 const PEUPLE = {
@@ -23,12 +23,12 @@ export class Flore {
     const b0 = c.biome(x0 + CEL / 2, z0 + CEL / 2), P = new Set([b0, c.biome(x0 + 3, z0 + 3), c.biome(x0 + CEL - 3, z0 + CEL - 3)]);
     for (const b of P) for (const [k, nb, a, e, gr] of PEUPLE[b] || []) {
       const d = gr ? Math.max(0, 1 + gr * 2.4 * noise2(x0 / 46, z0 / 46, k.length * 31 + k.charCodeAt(0))) : 1, q = nb * d; let m = Math.floor(q) + (R() < q % 1 ? 1 : 0), f = FLORE[k];
-      while (m-- > 0 && n < 63) { const x = x0 + R() * CEL, z = z0 + R() * CEL, s = a + (e - a) * R(), r = R() * 6.283, id = cle * 64 + n++; if (c.biome(x, z) !== b) continue; const y = c.hauteur(x, z), eau = c.eau(x, z); if (y < eau + (k === 'mangrove' ? -.9 : k === 'roseau' ? -.6 : .35)) continue; const p = c.pente(x, z); if (p > (f.roc ? 1.3 : k === 'sapin' ? 1 : .72)) continue;
+      while (m-- > 0 && n < 63) { const x = x0 + R() * CEL, z = z0 + R() * CEL, s = a + (e - a) * R(), r = R() * 6.283, id = cle * 64 + n++; if (c.biome(x, z) !== b) continue; const bo = bouche(x, z, 15); if (bo && (Math.hypot(bo[1] + 5, bo[2]) < 9.5 || bo[1] > -2 && Math.abs(bo[2]) < 2.6)) continue; const y = c.hauteur(x, z), eau = c.eau(x, z); if (y < eau + (k === 'mangrove' ? -.9 : k === 'roseau' ? -.6 : .35)) continue; const p = c.pente(x, z); if (p > (f.roc ? 1.3 : k === 'sapin' ? 1 : .72)) continue;
         const ray = (f.r || .35) * s + (f.main ? .5 : 1.3); if (pris.some((o) => (o[0] - x) ** 2 + (o[1] - z) ** 2 < (o[2] + ray) ** 2 * (f.main ? .35 : 1))) continue; pris.push([x, z, ray]); L.push({ id, k, x, y: y - (f.roc ? .12 * s : .04), z, s, r }); }
     }
     if (this.cases.size > 9000) this.cases.clear(); this.cases.set(cle, L); return L;
   }
   ici(x, z) { return this.la(Math.floor((x + M) / CEL), Math.floor((z + M) / CEL)); }
-  autour(x, z, r, f) { const a = Math.floor((x - r + M) / CEL), b = Math.floor((x + r + M) / CEL), c = Math.floor((z - r + M) / CEL), d = Math.floor((z + r + M) / CEL); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) for (const o of this.la(i, j)) { const u = o.x - x, v = o.z - z; if (u * u + v * v < r * r) f(o, u * u + v * v); } }
-  trouve(id) { const c = Math.floor(id / 64); return this.la(c % NC, Math.floor(c / NC)).find((o) => o.id === id); }
+  autour(x, z, r, f) { if (x > ZG) { for (const o of grotteEn(x).flore) { const u = o.x - x, v = o.z - z; if (u * u + v * v < r * r) f(o, u * u + v * v); } return; } const a = Math.floor((x - r + M) / CEL), b = Math.floor((x + r + M) / CEL), c = Math.floor((z - r + M) / CEL), d = Math.floor((z + r + M) / CEL); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) for (const o of this.la(i, j)) { const u = o.x - x, v = o.z - z; if (u * u + v * v < r * r) f(o, u * u + v * v); } }
+  trouve(id) { if (id >= IDG) return grotte(Math.floor((id - IDG) / 256))?.flore.find((o) => o.id === id); const c = Math.floor(id / 64); return this.la(c % NC, Math.floor(c / NC)).find((o) => o.id === id); }
 }
