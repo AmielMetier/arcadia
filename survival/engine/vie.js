@@ -11,9 +11,11 @@ function tresor(G, or, R) {
 }
 export const VIE = {
   // ---- groupes : un chef (le premier né, puis le plus fort), les autres ne s'en éloignent pas
+  /** un petit compagnon ramène de quoi, tant que sa besace n'est pas pleine */
+  rapporte(b, E) { b.dn ??= this.t + E.don[2] * .5; if (this.t < b.dn) return; b.dn = this.t + E.don[2]; b.inv ||= Array(20).fill(null); if (this.nombre(b.inv, E.don[0]) >= E.don[1] * 6) return; this.donne(b.inv, E.don[0], E.don[1]); b.rev++; },
   chef(b) { if (!b.grp) return null; const c = this.b.get(b.grp); if (c && !c.mort && !c.ko && !c.maitre) return c; let m = null; for (const o of this.b.values()) if (o.grp === b.grp && !o.mort && !o.ko && !o.maitre && (!m || o.niv > m.niv)) m = o; if (!m) { b.grp = 0; return null; } const g = b.grp; for (const o of this.b.values()) if (o.grp === g) o.grp = m.id; return m; },
-  /** ceux qui réagissent ensemble */
-  siens(b) { const L = [], E = ESPECES[b.e]; if (!b.grp && !E.meute) return L; for (const o of this.b.values()) if (o !== b && o.e === b.e && !o.maitre && !o.mort && !o.ko && (b.grp && o.grp === b.grp ? D2(o, b) < 3600 : E.meute && D2(o, b) < 900)) L.push(o); return L; },
+  /** ceux qui réagissent ensemble ; une bête solitaire (solo) n'a personne */
+  siens(b) { const L = [], E = ESPECES[b.e]; if (b.solo || (!b.grp && !E.meute)) return L; for (const o of this.b.values()) if (o !== b && o.e === b.e && !o.solo && !o.maitre && !o.mort && !o.ko && (b.grp && o.grp === b.grp ? D2(o, b) < 3600 : E.meute && D2(o, b) < 900)) L.push(o); return L; },
   /** tout le groupe prend le même état : fuite ou charge. En chasse, chacun son côté */
   ensemble(b) { let n = 0; for (const o of this.siens(b)) { if (o.etat === 'chasse' && b.etat === 'fuit') continue; o.etat = b.etat; o.cible = b.cible; o.fx = b.fx; o.fz = b.fz; o.fin = b.fin; n++; o.flanc = n % 2 ? 1 : -1; } if (n) b.flanc = 0; },
   /** vieux mâle, vieille femelle : plus grands, bien plus forts, ils tiennent un territoire */
@@ -60,6 +62,6 @@ export const VIE = {
   // ---- un peu de vie au fil des heures : le chef mène les siens boire
   but(b, E) {
     if (!E.mer && !E.vole && !b.ray && this.R() < .22) for (const L of this.c.lacs) { const d = Math.hypot(L.x - b.x, L.z - b.z); if (d < 170 && d > L.r * .6) { b.tx = L.x; b.tz = L.z; b.ft = this.t + 60; b.soif = 1; return; } } b.soif = 0;
-    const a = b.cap + (this.R() - .5) * 2.6, d = b.ray ? 3 + this.R() * b.ray * .5 : 12 + this.R() * 30, h = b.ray || b.gt; b.tx = (h ? b.hx : b.x) + Math.cos(a) * (b.gt && !b.ray ? 1 + this.R() * 4 : d); b.tz = (h ? b.hz : b.z) - Math.sin(a) * (b.gt && !b.ray ? 1 + this.R() * 4 : d);
+    const a = b.cap + (this.R() - .5) * 2.6, d = b.ray ? 3 + this.R() * b.ray * .5 : b.solo ? 30 + this.R() * 45 : 12 + this.R() * 30, h = b.ray || b.gt; b.tx = (h ? b.hx : b.x) + Math.cos(a) * (b.gt && !b.ray ? 1 + this.R() * 4 : d); b.tz = (h ? b.hz : b.z) - Math.sin(a) * (b.gt && !b.ray ? 1 + this.R() * 4 : d);
   },
 };

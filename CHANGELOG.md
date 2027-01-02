@@ -1,5 +1,19 @@
 # Journal des versions — Arcadia
 
+## 5.211 — 2 janvier 2027
+- **Arcadia Survival** — le Moyen Âge commence. Cherche les rochers veinés de rouille en montagne, sur le volcan ou dans les grottes, bâtis une forge et fonds ton premier lingot de fer. L'acier vient plus tard.
+  - Haches et pioches de fer puis d'acier : moins de coups, bien plus de ressources
+  - Épées, masse d'armes, arbalète qui se recharge, et une faucille pour le blé
+  - Cottes de mailles et armures d'acier, visibles sur toi et sur tes amis
+  - Un bouclier : garde le clic droit enfoncé pour parer
+  - L'enclume répare tes outils et tes armes au lieu de les laisser casser
+- **Arcadia Survival** — maisons de pierre avec portes ferrées et meurtrières, moulin à vent qui fait la farine du pain, et un vrai voilier pour huit, avec une grande cale.
+- **Arcadia Survival** — on voit enfin ses coups : chaque outil et chaque arme a son geste, avec l'élan, l'impact et le retour.
+- **Arcadia Survival** — six petites bêtes rarement vues dans un jeu : Psittacosaurus, Caudipteryx, Repenomamus, Leptictidium, Longisquama et Confuciusornis. Elles s'apprivoisent à la main.
+- **Arcadia Survival** — plus de vie partout : papillons, libellules, sauterelles, scarabées, grenouilles, lézards, crabes, poissons de récif, lucioles la nuit, et des mouches autour des carcasses.
+- **Arcadia Survival** — les dinosaures ne sont plus tous en groupe : on croise aussi des bêtes solitaires, qui errent de leur côté.
+- **Arcadia Survival** — les rochers ne flottent plus sur les pentes.
+
 ## 5.210 — 2 janvier 2027
 - **Arcadia Survival** — la vie sauvage arrive : onze nouvelles créatures, 21 en tout. Carnotaurus, Spinosaurus, Yutyrannus, Stegosaurus, Ankylosaurus, Therizinosaurus, Gallimimus, Sarcosuchus, Mammouth laineux, Ichthyosaurus et Arthropleura.
   - Presque toutes s'apprivoisent et se montent ; le Spinosaurus et le Sarcosuchus passent de la terre à l'eau

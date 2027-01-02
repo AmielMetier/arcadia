@@ -1,7 +1,7 @@
 // survival/view/coups.js — les coups reçus, à l'écran : traces de griffes, de crocs ou de choc selon l'animal, éclaboussures, et l'arc qui dit d'où ça vient.
 import { mulberry, lerp, noise2 } from '../engine/rng.js';
 /** ce que laisse chaque espèce : griffe (entailles parallèles), croc (rangées de dents), choc (coup sourd : corne, queue, patte) */
-export const TRACE = { compy: 'griffe', raptor: 'griffe', ptera: 'griffe', rex: 'croc', mega: 'croc', plesio: 'croc', trike: 'choc', para: 'choc', brachio: 'choc', carno: 'croc', yuty: 'croc', spino: 'croc', croco: 'croc', theri: 'griffe', arthro: 'griffe', galli: 'choc', stego: 'choc', anky: 'choc', mammouth: 'choc', ichtyo: 'choc' };
+export const TRACE = { compy: 'griffe', raptor: 'griffe', ptera: 'griffe', rex: 'croc', mega: 'croc', plesio: 'croc', trike: 'choc', para: 'choc', brachio: 'choc', carno: 'croc', yuty: 'croc', spino: 'croc', croco: 'croc', theri: 'griffe', arthro: 'griffe', galli: 'choc', stego: 'choc', anky: 'choc', mammouth: 'choc', ichtyo: 'choc', psitta: 'croc', caudi: 'croc', repeno: 'croc', lepti: 'croc', longi: 'croc', confu: 'croc' };
 const L = 640, lisse = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** image d'une trace : on peint une épaisseur floue, un bruit en ronge les bords, puis elle est éclairée comme un liquide */
 function dessine(t, g) { const R = mulberry(g * 977 + 13), c = document.createElement('canvas'); c.width = c.height = L; const x = c.getContext('2d', { willReadFrequently: true }); x.lineCap = 'round'; x.fillStyle = '#000'; x.fillRect(0, 0, L, L); x.globalCompositeOperation = 'lighter';

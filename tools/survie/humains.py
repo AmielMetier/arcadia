@@ -28,7 +28,7 @@ def modele(nom, src, vue=None):
     import bpy, bmesh, math, numpy as np
     from mathutils import Vector as V, Matrix
     if os.environ.get('PYLIB'):  # Blender allégé : modules manquants
-        import types; sys.modules['_asyncio'] = None; sys.path += [os.environ['PYLIB'], os.path.dirname(os.environ['PYLIB'])]
+        import types; sys.modules['asyncio'] = types.ModuleType('asyncio'); sys.path += [os.environ['PYLIB'], os.path.dirname(os.environ['PYLIB'])]
         try: import bpy.utils.previews
         except ImportError:
             class Vues(dict):
@@ -54,7 +54,7 @@ def modele(nom, src, vue=None):
     bras = sou([k for k in OS if any(x in k for x in ('upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]); main = sou([k for k in OS if any(x in k for x in ('hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]); avb = sou([k for k in OS if 'lowerarm' in k]); tete = sou(['head']); cou = sou(['neck_01']); jamb = sou([k for k in OS if any(x in k for x in ('thigh', 'calf', 'foot', 'ball'))]); pied = sou([k for k in OS if 'foot' in k or 'ball' in k])
     Z = {k: TETE[k].z for k in OS}; ent = Z['thigh_l'] - .075; tai = Z['spine_01'] + .03; gen = Z['calf_l']; chev = Z['foot_l']; epa = Z['upperarm_l']; z = co[:, 2]; print('repères', round(ent, 2), round(tai, 2), round(gen, 2), round(chev, 2), round(epa, 2), 'taille', round(z[corps].max(), 2))
     FA = [tuple(p.vertices) for p in me.polygons]; uvb = me.uv_layers[0].data; PIE = []; fc = lambda m: [i for i, f in enumerate(FA) if all(m[j] for j in f)]
-    def piece(nm, masque, pousse=.006, ep=.005, teinte=(1, 1, 1), tissu=0, lis=2, frange=0, bords=None, evase=0, bosse=0):
+    def piece(nm, masque, pousse=.006, ep=.005, teinte=(1, 1, 1), tissu=0, lis=2, frange=0, bords=None, evase=0, bosse=0, forme=None):
         """taille un vêtement dans une surface du corps : copie, écarte, épaissit, ourle, et coud une frange"""
         L = fc(masque); ids = sorted({j for i in L for j in FA[i]}); ix = {j: k for k, j in enumerate(ids)}; bm = bmesh.new(); lay = bm.verts.layers.int.new('src'); vs = []
         for j in ids: v = bm.verts.new(co[j] + no[j] * pousse); v[lay] = j; vs.append(v)
@@ -67,7 +67,7 @@ def modele(nom, src, vue=None):
             for v in b: v.co = v.co.lerp(N[v], .5)
         bm.normal_update(); z0 = min(v.co.z for v in bm.verts); z1 = max(v.co.z for v in bm.verts)
         for v in bm.verts:
-            a = v.co; pl = math.sin(math.atan2(a.y, a.x) * 23 + a.z * 9) * bosse; v.co = a + v.normal * (pl + evase * ((z1 - a.z) / (z1 - z0 + 1e-6)) ** 2)
+            a = v.co; pl = math.sin(math.atan2(a.y, a.x) * 23 + a.z * 9) * bosse; v.co = a + v.normal * (pl + evase * ((z1 - a.z) / (z1 - z0 + 1e-6)) ** 2 + (forme(a) if forme else 0))
         bm.normal_update(); base_ = [(v.co.copy(), v.normal.copy(), v[lay], v.is_boundary) for v in bm.verts]; F = [[v.index for v in f.verts] for f in bm.faces]; bm.verts.index_update(); F = [[v.index for v in f.verts] for f in bm.faces]; B_ = [(e.verts[0].index, e.verts[1].index, e.link_faces[0]) for e in bm.edges if e.is_boundary]; B_ = [(a, b) if any(list(c_.verts)[k].index == a and list(c_.verts)[(k + 1) % len(c_.verts)].index == b for k in range(len(c_.verts))) else (b, a) for a, b, c_ in B_]
         v_ = [x[0] for x in base_]; s_ = [x[2] for x in base_]; k = len(v_); v_ += [x[0] - x[1] * ep for x in base_]; s_ += s_[:k]; c_ = [np.array(teinte) * (.62 if x[3] else 1) * R.uniform(.9, 1.06) for x in base_]; c_ += [c * .4 for c in c_[:k]]; F2 = [f for f in F] + [(b, a, a + k, b + k) for a, b in B_]
         if frange:
@@ -95,9 +95,9 @@ def modele(nom, src, vue=None):
         PIE.append((nm, v_, f_, s_, c_, tissu))
     def joint(nm, k):
         """réunit les k derniers morceaux à la pièce du même nom"""
-        L = [p for p in PIE if p[0] == nm]; v_, f_, s_, c_ = [], [], [], []
-        for p in L: b = len(v_); v_ += p[1]; f_ += [tuple(j + b for j in f) for f in p[2]]; s_ += p[3]; c_ += p[4]
-        PIE[:] = [p for p in PIE if p[0] != nm] + [(nm, v_, f_, s_, c_, L[0][5])]
+        L = [p for p in PIE if p[0] == nm]; v_, f_, s_, c_, t_ = [], [], [], [], []
+        for p in L: b = len(v_); t_ += p[5] if isinstance(p[5], list) else [p[5]] * len(p[2]); v_ += p[1]; f_ += [tuple(j + b for j in f) for f in p[2]]; s_ += p[3]; c_ += p[4]
+        PIE[:] = [p for p in PIE if p[0] != nm] + [(nm, v_, f_, s_, c_, t_)]
     tronc = lib & (bras < .3) & (cou < .5); cv = lambda k: co[:, 0] * k > 0
     anneau('j_fibre', tronc, tai - .02, .035, .007, (.55, .4, .22), 0, ecart=.008); anneau('t_fibre', lib & (bras < .3) & (cou < .6), epa + .035, .02, .006, (.6, .45, .25), 0, ecart=.006)
     for nm, h, e in (('t_peau', .045, .016),): anneau(nm, tronc, tai + .0, h, .008, (.42, .3, .22), 1, ecart=e)
@@ -112,6 +112,63 @@ def modele(nom, src, vue=None):
         if i: f_ += [((i - 1) * 12 + j, (i - 1) * 12 + (j + 1) % 12, i * 12 + (j + 1) % 12, i * 12 + j) for j in range(12)]
     for nm, ti, cc in (('t_peau', 1, (.6, .45, .34)), ('j_fibre', 0, (.6, .46, .28))): PIE.append((nm, list(v_), list(f_), [near] * len(v_), [np.array(cc) * (1.1 - i / len(v_) * .5) for i in range(len(v_))], ti))
     for nm in ('t_peau', 'p_peau', 'p_fibre', 'j_fibre', 't_fibre', 'j_peau'): joint(nm, 0)
+    # ---- le Moyen Âge : mailles et fer, puis plates d'acier (2 mailles, 3 plaque, 4 cuir sous le métal)
+    def grille(nm, P_, ep, teinte, st, poids):
+        """une tôle : grille de points, épaissie vers l'intérieur, chaque point suit le point du corps le plus proche"""
+        a, b = len(P_), len(P_[0]); X = np.array(P_, float); du = np.gradient(X, axis=0); dv = np.gradient(X, axis=1); N_ = np.cross(du, dv); N_ /= np.linalg.norm(N_, axis=2, keepdims=True) + 1e-9; c = X.reshape(-1, 3).mean(0); N_ *= np.sign(((X - c) * N_).sum()) or 1; idx = np.nonzero(poids)[0]; f = lambda i, j: i * b + j; v_ = [V(p) for p in X.reshape(-1, 3)] + [V(p) for p in (X - N_ * ep).reshape(-1, 3)]; k = a * b; s_ = [int(idx[np.argmin(((co[idx] - np.array(p)) ** 2).sum(1))]) for p in v_[:k]]; F_ = []
+        for i in range(a - 1):
+            for j in range(b - 1): F_ += [(f(i, j), f(i + 1, j), f(i + 1, j + 1), f(i, j + 1)), (k + f(i, j), k + f(i, j + 1), k + f(i + 1, j + 1), k + f(i + 1, j))]
+        for i in range(a - 1): F_ += [(f(i, 0), k + f(i, 0), k + f(i + 1, 0), f(i + 1, 0)), (f(i, b - 1), f(i + 1, b - 1), k + f(i + 1, b - 1), k + f(i, b - 1))]
+        for j in range(b - 1): F_ += [(f(0, j), f(0, j + 1), k + f(0, j + 1), k + f(0, j)), (f(a - 1, j), k + f(a - 1, j), k + f(a - 1, j + 1), f(a - 1, j + 1))]
+        bd = [(1.25 if i in (0, a - 1) or j in (0, b - 1) else R.uniform(.9, 1.02)) for i in range(a) for j in range(b)]; PIE.append((nm, v_, F_, s_ * 2, [np.array(teinte) * x for x in bd] + [np.array(teinte) * .35] * k, st))
+    def tour(c, ax, dev, r, h0, h1, an, prof, n_=22, m_=7, ov=1.):
+        """bande bombée autour d'un axe : dev = le côté couvert, an = demi-angle, prof(u) = rayon le long de la bande"""
+        ax = np.array(ax, float); ax /= np.linalg.norm(ax); d = np.array(dev, float); d -= ax * (d @ ax); d /= np.linalg.norm(d); w = np.cross(ax, d); return [[np.array(c) + ax * (h0 + (h1 - h0) * i / (m_ - 1)) + (d * math.cos(t) + w * math.sin(t) * ov) * r * prof(i / (m_ - 1)) for t in [(-1 + 2 * j / (n_ - 1)) * an for j in range(n_)]] for i in range(m_)]
+    def moule(c, ax, dev, h0, h1, an, marge, masque, prof=lambda u: 1, n_=24, m_=12, lis=3, centre=0):
+        """comme tour, mais épouse le corps : rayon mesuré dans chaque direction, puis lissé ; an peut dépendre de la hauteur"""
+        ax = np.array(ax, float); ax /= np.linalg.norm(ax); d = np.array(dev, float); d -= ax * (d @ ax); d /= np.linalg.norm(d); w = np.cross(ax, d); c = np.array(c, float); q_ = co[masque] - c; h = q_ @ ax; t_ = np.arctan2(q_ @ w, q_ @ d); r_ = np.hypot(q_ @ w, q_ @ d); an_ = an if callable(an) else (lambda u: an); G_ = np.zeros((m_, n_)); A2 = np.zeros((m_, n_))
+        for i in range(m_):
+            for j in range(n_):
+                u = i / (m_ - 1); A2[i, j] = (-1 + 2 * j / (n_ - 1)) * an_(u); k = (np.abs(h - (h0 + (h1 - h0) * u)) < .035) & (np.abs((t_ - A2[i, j] + math.pi) % (2 * math.pi) - math.pi) < .28); G_[i, j] = r_[k].max() if k.any() else np.nan
+        G_[np.isnan(G_)] = np.nanmean(G_)
+        for _ in range(lis): E2 = np.pad(G_, 1, mode='edge'); G_ = (E2[1:-1, 1:-1] * 2 + E2[:-2, 1:-1] + E2[2:, 1:-1] + E2[1:-1, :-2] + E2[1:-1, 2:]) / 6
+        return [[c + ax * (h0 + (h1 - h0) * i / (m_ - 1)) + (d * math.cos(A2[i, j]) + w * math.sin(A2[i, j])) * (G_[i, j] + marge) * (prof(i / (m_ - 1)) + centre * math.exp(-(A2[i, j] / .13) ** 2)) for j in range(n_)] for i in range(m_)]
+    FE, AC, CU, MA = (.5, .48, .46), (.74, .75, .77), (.34, .22, .15), (.52, .51, .5); bm_t = lib & (main < .15) & (z > ent - .03) & (cou < .6) & (z < epa + .085); jmb = lib & (jamb > .05) & (z < tai) & (z > chev + .03); pd = corps & (z < chev + .24) & (jamb > .5); ttr = corps & ((tete > .5) | (cou > .45)); ry = lambda m, k: float(np.percentile(np.hypot(co[m][:, 0] - k[0], co[m][:, 1] - k[1]), 92))
+    for nm in ('t_fer', 't_acier'): piece(nm, bm_t, .02, .008, MA, 2, 5, bosse=.002)
+    for nm, e_ in (('t_fer', .2), ('t_acier', .3)): piece(nm, jupe & (z > gen + e_) & (z < tai + .01), .014, .007, MA, 2, 2, evase=.03, bosse=.005)
+    for nm in ('j_fer', 'j_acier'): piece(nm, jmb, .014, .007, MA, 2, 3, bosse=.0015)
+    for nm in ('p_fer', 'p_acier'): piece(nm, pd, .022, .01, CU, 4, 16)
+    for nm in ('h_fer', 'h_acier'): piece(nm, ttr & ~visage, .018, .008, MA, 2, 5)
+    anneau('t_fer', tronc, tai, .05, .008, CU, 4, ecart=.018); anneau('t_acier', tronc, tai + .005, .04, .008, CU, 4, ecart=.03); anneau('j_fer', tronc, tai - .02, .035, .006, CU, 4, ecart=.01)
+    cr = co[corps & (z > hz - .1)].mean(0); hx, hy = np.abs(co[corps & (z > hz - .09) & (z < hz - .05)] - cr)[:, :2].max(0) + .02; cu = lambda t, r, h: cr * (1, 1, 0) + np.array([math.sin(t) * hx * r, -math.cos(t) * hy * r, h])
+    # le casque : calotte conique à nervures, bandeau, nasal
+    zb = hz - .09; cal = [(1.0, 0), (1.0, .03), (.97, .055), (.87, .085), (.68, .113), (.42, .137), (.16, .152), (.012, .158)]
+    grille('h_fer', [[cu(t, r * (1 + .018 * max(0, math.cos(t * 4)) ** 30), zb + h) for t in np.linspace(-math.pi, math.pi, 65)] for r, h in cal], .006, FE, 3, tete > .9); grille('h_fer', [[cu(t, 1.03 + .02 * (i % 3 == 1), zb - .006 + i * .0125) for t in np.linspace(-math.pi, math.pi, 49)] for i in range(4)], .006, (.62, .58, .5), 3, tete > .9)
+    grille('h_fer', [[cu(0, 1.05 + .07 * u, zb + .02 - .085 * u) + np.array([x * (.012 + .006 * u), .004 * abs(x) * 2, 0]) for x in np.linspace(-1, 1, 5)] for u in np.linspace(0, 1, 7)], .005, (.62, .58, .5), 3, tete > .9)
+    # le heaume : une seule tôle, fente en T, arête au milieu
+    za = hz - .245; H_ = [(.9, 0), (.88, .03), (.9, .06), (.95, .09), (.99, .12), (1.0, .145), (1.0, .158), (1.0, .185), (.96, .212), (.86, .236), (.69, .257), (.45, .273), (.18, .282), (.012, .284)]; th = sorted(set([round(x, 4) for x in np.linspace(-math.pi, math.pi, 57)] + [-.95, -.13, .13, .95])); hp = lambda t, r, h: cu(t, r * (1 + .1 * math.exp(-(t / .16) ** 2) * (h > .05) + (.05 if abs(t) < 1 and h < .14 else 0)), za + h)
+    def heaume(t0, t1, i0, i1): T_ = [t for t in th if t0 - 1e-6 <= t <= t1 + 1e-6]; grille('h_acier', [[hp(t, *H_[i]) for t in T_] for i in range(i0, i1 + 1)], .006, AC, 3, tete > .9)
+    heaume(-math.pi, -.95, 0, 6); heaume(.95, math.pi, 0, 6); heaume(-.95, -.13, 0, 4); heaume(.13, .95, 0, 4); heaume(-math.pi, math.pi, 6, 13)
+    grille('h_acier', [[cr * (1, 1, 0) + np.array([x * (.005 + .002 * u), 0, za]) + np.array([0, -math.cos(a) * hy * 1.0, .17 + math.sin(a) * .118]) for x in (-1, -.4, .4, 1) for u in (1,)] for a in np.linspace(.1, math.pi - .1, 26)], .012, (.8, .68, .42), 3, tete > .9)
+    # le plastron : taillé dans le torse, lissé, arête au milieu ; dossière comprise
+    trc = lib & (bras < .25) & (cou < .25) & (z > tai - .05) & (z < epa + .05); c0_ = co[trc].mean(0) * (1, 1, 0); eg = lambda u: 1.5 if u < .5 else 1.5 - .85 * min(1, (u - .5) / .42) ** .8
+    for dv_ in ((0, -1, 0), (0, 1, 0)): grille('t_acier', moule(c0_, (0, 0, 1), dv_, tai - .01, epa + .005, eg, .031, trc, lambda u: 1 + .03 * (u > .96) + .03 * (u < .05), 41, 22, 6, .09 if dv_[1] < 0 else -.03), .007, AC, 3, trc)
+    for k in range(3): anneau('t_acier', tronc, tai - .035 - k * .042, .055, .006, AC, 3, ecart=.034 + k * .007, n_=48)
+    for sg, l in ((1, 'l'), (-1, 'r')):
+        S_ = np.array(TETE['upperarm_' + l]); E_ = np.array(TETE['lowerarm_' + l]); W_ = np.array(TETE['hand_' + l]); a1 = (E_ - S_) / np.linalg.norm(E_ - S_); a2 = (W_ - E_) / np.linalg.norm(W_ - E_); ha = np.array((sg * .35, 0, 1.)); bm_ = corps & cv(sg) & (bras > .3) & (main < .3); K_ = np.array(TETE['calf_' + l]); A_ = np.array(TETE['foot_' + l]); C_ = np.array(TETE['thigh_' + l]); ax2 = (A_ - K_) / np.linalg.norm(A_ - K_); ax1 = (K_ - C_) / np.linalg.norm(K_ - C_); jb = corps & cv(sg) & (jamb > .5); av_ = (sg * .12, -1, 0)
+        grille('t_fer', tour(S_, a1, ha, .088, -.045, .085, 1.5, lambda u: .55 + .5 * math.sin(min(1, .15 + u * 1.0) * math.pi * .5), m_=9), .006, FE, 3, bm_)
+        for k in range(3): grille('t_acier', tour(S_ + a1 * (k * .04 - .0), a1, ha, .104 - k * .007, -.06 if k == 0 else -.012, .05, 1.75 - k * .12, (lambda u: .42 + .6 * math.sin(min(1, .1 + u) * math.pi * .5)) if k == 0 else (lambda u: .97 + .06 * u), m_=9), .006, AC, 3, bm_)
+        grille('t_acier', tour(E_, a2 * .5 + a1 * .5, (sg * .4, 1, .2), .066, -.05, .05, 1.5, lambda u: .8 + .26 * math.sin(u * math.pi), m_=9), .006, AC, 3, bm_); grille('t_acier', tour(E_, a2, (0, -1, .2), .0525, .065, np.linalg.norm(W_ - E_) - .02, 3.12, lambda u: 1.0 - .2 * u + .06 * (u > .93), m_=12, n_=28), .005, AC, 3, bm_); grille('t_fer', tour(E_, a2, (sg * .3, .5, 1), .052, .08, np.linalg.norm(W_ - E_) - .03, 1.5, lambda u: 1.0 - .2 * u, m_=8), .005, FE, 3, bm_)
+        grille('j_acier', moule(C_, ax1, (sg * .25, -1, 0), .12, np.linalg.norm(K_ - C_) - .05, 1.35, .019, jb, lambda u: 1 + .04 * (u < .05)), .006, AC, 3, jb); grille('j_fer', tour(K_, ax1, av_, .074, -.06, .055, 1.35, lambda u: .82 + .24 * math.sin(u * math.pi), m_=9), .006, FE, 3, jb)
+        for h0, h1, r_ in ((-.1, -.035, .078), (-.055, .055, .082), (.03, .095, .074)): grille('j_acier', tour(K_, ax1, av_, r_, h0, h1, 1.5, lambda u: .9 + .14 * math.sin(u * math.pi), m_=8), .006, AC, 3, jb)
+        L_ = np.linalg.norm(A_ - K_); grille('p_acier', moule(K_, ax2, av_, .09, L_ - .03, 2.9, .03, jb, lambda u: 1 + .05 * (u < .05) + .06 * (u > .95), 34, 14, 3, .05), .006, AC, 3, jb); grille('p_fer', moule(K_, ax2, av_, L_ - .24, L_ - .05, 1.1, .034, jb, lambda u: 1 + .05 * (u < .08)), .005, FE, 3, jb)
+        bo_ = lambda q: math.sqrt(max(.02, 1 - (max(0, q - .7) / .3) ** 2)); B_ = np.array(TETE['ball_' + l]); po = corps & cv(sg) & (z < chev + .05); fx = co[po]; lw = float(np.abs(fx[:, 0] - B_[0]).max()); y0, y1 = float(A_[1]) - .0, float(fx[:, 1].min()) - .03
+        for nm, n_, t_ in (('p_acier', 6, AC), ('p_fer', 1, FE)):
+            for k in range(n_):
+                q0 = k / n_; q1 = (k + 1.25) / n_; 
+                if nm == 'p_fer': q0, q1 = .62, 1.
+                grille(nm, [[np.array([A_[0] + (B_[0] - A_[0]) * 1.25 * q + math.sin(t) * (lw + .028) * bo_(q), y0 + (y1 - y0) * min(1, q), .008 + math.cos(t) * ((chev + .05) * (1 - q) ** 1.15 + .058) * bo_(q)]) for t in np.linspace(-1.45, 1.45, 13)] for q in np.linspace(q0, min(1.0, q1), 5 if n_ > 1 else 9)], .005, t_, 3, po)
+    for nm in ('t_fer', 't_acier', 'j_fer', 'j_acier', 'p_fer', 'p_acier', 'h_fer', 'h_acier'): joint(nm, 0)
     # chapeau tressé
     c0 = co[corps & (z > hz - .07)].mean(0); v_, F_, c_ = [], [], []
     for i, (r, dz) in enumerate(((.012, .19), (.06, .16), (.105, .1), (.122, .035), (.16, .012), (.22, -.008), (.27, -.03), (.266, -.036), (.16, .004), (.115, .028))):
@@ -142,20 +199,20 @@ def modele(nom, src, vue=None):
     for k, o in P.items():
         m = plat(o); u0, u1, v0, v1 = ZONE[k]; g2 = {g.index: g.name for g in o.vertex_groups}; w = [{g2[g.group]: g.weight for g in v.groups} for v in m.vertices]; out.append(ajoute(k, [v.co for v in m.vertices], [tuple(p.vertices) for p in m.polygons], [(u0 + (u1 - u0) * (m.uv_layers[0].data[l].uv[0] % 1.0001), v0 + (v1 - v0) * (m.uv_layers[0].data[l].uv[1] % 1.0001)) for p in m.polygons for l in p.loop_indices], w if k == 'cheveux' and q['chev'] == 'braid01' else [{'head': 1}] * len(w), np.ones((len(w), 3)), 'tete'))
     for nm, v_, F_, s_, c_, ti in PIE:
-        uv = []
-        for f in F_:
-            p = [v_[j] for j in f]; nn = (p[1] - p[0]).cross(p[2] - p[0]); ax = max(range(3), key=lambda k: abs(nn[k])); ot = [k for k in range(3) if k != ax]; uv += [(x[ot[0]] / .42, x[ot[1]] / .42) for x in p]
-        o = ajoute(nm, v_, F_, uv, [gr[j] for j in s_] if s_ else [{'head': 1}] * len(v_), c_, 'peau' if ti else 'fibre'); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(o.data); bm.free(); out.append(o)
+        uv = []; tl = ti if isinstance(ti, list) else [ti] * len(F_)
+        for f, st in zip(F_, tl):
+            p = [v_[j] for j in f]; nn = (p[1] - p[0]).cross(p[2] - p[0]); ax = max(range(3), key=lambda k: abs(nn[k])); ot = [k for k in range(3) if k != ax]; uv += [(x[ot[0]] / .42 + {3: 50, 4: -50}.get(st, 0), x[ot[1]] / .42) for x in p]
+        o = ajoute(nm, v_, F_, uv, [gr[j] for j in s_] if s_ else [{'head': 1}] * len(v_), c_, 'metal' if max(tl) > 1 else 'peau' if max(tl) else 'fibre'); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(o.data); bm.free(); out.append(o)
     bpy.ops.object.select_all(action='DESELECT')
     for o in [arm] + out: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(BR, nom + '.glb'), use_selection=True, export_format='GLB', export_animations=False, export_skins=True, export_vertex_color='ACTIVE', export_yup=True); print('écrit', nom, [(o.name, len(o.data.polygons)) for o in out])
     if vue:
         for o in [base, rig] + list(P.values()): o.hide_render = True
-        for k, c in (('corps', (.55, .36, .26)), ('tete', (.12, .07, .04)), ('fibre', (.42, .33, .19)), ('peau', (.22, .12, .06))):
+        for k, c in (('corps', (.55, .36, .26)), ('tete', (.12, .07, .04)), ('fibre', (.42, .33, .19)), ('peau', (.22, .12, .06)), ('metal', (.5, .5, .52))):
             if k in mats: mats[k].node_tree.nodes['Principled BSDF'].inputs[0].default_value = (*c, 1); mats[k].node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .7
         import importlib; sys.path.insert(0, ICI); from sculpt import photo
-        for i, hid in enumerate((('t_peau', 'j_peau', 'p_peau', 'h_peau', 'h_fibre', 't_fibre', 'j_fibre', 'p_fibre'), ('t_peau', 'j_peau', 'p_peau', 'h_peau', 'dessous', 'dessous2'), ('t_fibre', 'j_fibre', 'p_fibre', 'h_fibre', 'dessous', 'dessous2'))):
-            for o in out: o.hide_render = o.name in hid
+        for i, su in enumerate(('dessous', 'fibre', 'peau', 'fer', 'acier')):
+            for o in out: o.hide_render = (o.name[:2] in ('h_', 't_', 'j_', 'p_') and not o.name.endswith('_' + su)) or (o.name.startswith('dessous') and i > 0)
             photo(f'{nom}_{i}', (0, 0, .93), 4.6, .08, -.5, 26, 520, 900, 24, vue)
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]

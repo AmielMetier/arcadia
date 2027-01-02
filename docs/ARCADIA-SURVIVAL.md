@@ -1,7 +1,7 @@
 # Arcadia Survival — plan du jeu
 
 Survie, apprivoisement et construction dans un archipel peuplé de dinosaures, en 3D, de 1 à 6 joueurs. Dossier : `survival/`.
-État : **étapes 1 et 2 faites**. C'est un jeu original : il reprend les plaisirs du genre, mais sa carte, ses modèles, ses textes, son interface et ses règles sont à nous.
+État : **étapes 1 à 3 faites**. C'est un jeu original : il reprend les plaisirs du genre, mais sa carte, ses modèles, ses textes, son interface et ses règles sont à nous.
 
 Choix d'Amiel : vrais noms de dinosaures, archipel neuf (rien d'Island Rush), vrais biomes, bateaux et bêtes marines, équipement qui va de la
 préhistoire au Moyen Âge puis à l'époque moderne, **jamais futuriste** ; coop avec combats entre joueurs en option ; réaliste stylisé ; longue progression.
@@ -31,11 +31,22 @@ préhistoire au Moyen Âge puis à l'époque moderne, **jamais futuriste** ; coo
 - **Carnet** : espèces vues, tuées, apprivoisées et ce qu'elles aiment, records de pêche, grottes trouvées.
 - 76 objets, 57 recettes. Dégâts des bêtes relevés d'un quart environ.
 
+## Ce que l'étape 3 ajoute
+
+- **Fer et acier** : filons veinés de rouille (montagne, volcan, neige, grottes), forge à charbon, établi, enclume. Fer vers le niveau 20, acier au niveau 36, 60 niveaux au plus.
+- **Outils et armes de métal** : pioches, haches, faucille, épées, masse, arbalète à carreaux. Récolte : 15 par coup en pierre, 24 en fer, 32 en acier. L'enclume répare.
+- **Se protéger** : mailles et plates (un coup de 40 : 40 à nu, 21 en peau, 14 en mailles, 10 en acier), bouclier et parade au clic droit, qui coûte de l'endurance.
+- **Bâtir** : maison de pierre (fondation, mur, meurtrière, porte ferrée, terrasse), moulin à vent (blé, farine, pain).
+- **Naviguer** : voilier de huit places, plus rapide que le radeau, grande cale.
+- **Petite faune** : six espèces à apprivoiser à la main (Psittacosaurus, Caudipteryx, Repenomamus, Leptictidium, Longisquama, Confuciusornis), et une dizaine de petites bêtes de décor propres à chaque écran.
+- **Solitaires** : une partie des bêtes naît seule et erre loin des groupes.
+- **Gestes de frappe** refaits pour chaque outil, chez soi comme chez les autres.
+- 27 créatures, 116 objets, 91 recettes.
+
 ## Étapes suivantes
 
 | N° | Étape | On y gagne | C'est fini quand |
 |---|---|---|---|
-| 3 | Le Moyen Âge | fer et forge, épée, arbalète, armure, maison de pierre, voilier, moulin | on passe du bois à l'acier en une quinzaine d'heures |
 | 4 | Le long cours | élevage, petits, lignées, métiers des bêtes, sauvegarde en ligne | un monde gardé des semaines sans perte |
 | 5 | L'époque moderne | armes à feu, poudre, moteurs, bateau à moteur, électricité simple, béton | chaque âge garde son utilité |
 | 6 | Les géants | un maître par grande île, ses reliques, une fin | chacun battu à 1, à 3 et à 6 |
@@ -47,7 +58,7 @@ Chaque étape finit par quelque chose de jouable, testé, mis en ligne après l'
 
 - Moteur sans DOM dans `survival/engine/`, testé par `node tools/test-survival.mjs`. L'hôte fait autorité ; chacun est maître de ses propres pas, de sa monture et du radeau qu'il barre, l'hôte refusant les bonds.
 - Carte calculée d'avance (`tools/survie/archipel.mjs`) ; on ne sauvegarde que les différences.
-- Tout le jeu pèse environ 23 Mo, pour un budget de 60.
+- Tout le jeu pèse environ 62 Mo ; un long premier chargement est accepté.
 - Mesuré à l'étape 1 sur un portable à puce graphique intégrée, en 1600 × 900 : 55 à 60 images par seconde. Objectif : ne jamais passer sous 30.
 - Clavier et souris seulement : désactivé sur téléphone (`pc: true`).
 
